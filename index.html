@@ -17,10 +17,21 @@
       <div id="waveBanner"></div>
       <div id="goalText" class="hud-box top-left"></div>
       <div class="hud-box top-right"><span class="coin-icon"></span><span id="coinText">0</span></div>
-      <div class="hud-box bottom-left health">
-        <span class="label">Health</span>
-        <div class="bar"><div id="healthFill"></div></div>
-        <span id="healthText">100</span>
+      <div class="bottom-left vitals">
+        <div class="hud-box health">
+          <span class="label">Health</span>
+          <div class="bar"><div id="healthFill"></div></div>
+          <span id="healthText">100</span>
+        </div>
+        <div id="armorBox" class="hud-box armor" hidden>
+          <span class="label">Armor</span>
+          <div class="bar"><div id="armorFill"></div></div>
+          <span id="armorText">0</span>
+        </div>
+      </div>
+      <div class="hud-box bottom-right gun-box">
+        <span id="gunName" class="label">Pistol</span>
+        <span id="ammoText">∞</span>
       </div>
     </div>
 
@@ -41,8 +52,11 @@
         <p class="stat">Level <b id="deathLevel"></b></p>
         <p class="stat">Coins this level <b id="deathLevelCoins"></b></p>
         <p class="stat">Total coins <b id="deathTotalCoins"></b></p>
-        <p class="hint">You'll respawn at your last checkpoint.</p>
-        <button id="tryAgainBtn" class="primary">Try Again</button>
+        <p class="hint">You'll respawn at your last checkpoint. Enemies you killed since then come back.</p>
+        <div class="row">
+          <button id="shopBtn">Shop</button>
+          <button id="tryAgainBtn" class="primary">Try Again</button>
+        </div>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>
 
@@ -63,9 +77,29 @@
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>
 
+      <div id="shopPanel" class="panel wide" hidden>
+        <h2>Shop</h2>
+        <p class="stat">Coins <b id="shopCoins"></b></p>
+        <div class="tabs" role="tablist">
+          <button class="tab" data-tab="guns">Guns</button>
+          <button class="tab" data-tab="upgrades">Upgrades</button>
+          <button class="tab" data-tab="armor">Armor</button>
+        </div>
+        <div id="shopList" class="shop-list"></div>
+        <button id="shopBackBtn" class="primary">Back</button>
+      </div>
+
+      <div id="loadoutPanel" class="panel" hidden>
+        <h2>Pick a gun</h2>
+        <p class="hint">You always have the pistol. Pick one more to bring.</p>
+        <div id="loadoutList" class="loadout-list"></div>
+        <button id="loadoutBackBtn" class="link">Back</button>
+        <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
+      </div>
+
       <div id="settingsPanel" class="panel" hidden>
         <h2>Controls</h2>
-        <p class="hint">Click an action, then press a key or mouse button.</p>
+        <p class="hint">Click an action, then press a key, click a mouse button or scroll the wheel.</p>
         <div id="bindingList"></div>
         <p id="bindingMessage" class="hint" aria-live="polite"></p>
         <label class="slider">
@@ -77,6 +111,17 @@
         <div class="row">
           <button id="resetBtn">Reset to defaults</button>
           <button id="backBtn" class="primary">Back</button>
+        </div>
+        <div class="danger-zone">
+          <button id="resetProgressBtn" class="danger">Reset Progress</button>
+          <div id="resetConfirm" hidden>
+            <p class="hint warn">Are you sure? This wipes your coins, guns, upgrades, armor and level progress. Your controls are kept.</p>
+            <div class="row">
+              <button id="resetNoBtn">Cancel</button>
+              <button id="resetYesBtn" class="danger">Yes, reset</button>
+            </div>
+          </div>
+          <p id="resetMessage" class="hint" aria-live="polite"></p>
         </div>
       </div>
     </div>

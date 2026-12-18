@@ -39,6 +39,7 @@ export const CONFIG = {
   levelLimits: {
     maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
     maxSpitters: 3, // and never more than this many per level
+    maxDonuts: 1, // placed donuts per level
   },
 
   enemies: {
@@ -54,26 +55,97 @@ export const CONFIG = {
     bannerTime: 2,
   },
 
-  pistol: {
-    damage: 20,
-    fireInterval: 0.25, // minimum time between shots
+  // Every gun. `ammo: null` means unlimited. Damage, fire rate and ammo can be
+  // upgraded in the shop (see `upgrades`).
+  guns: {
     shotBuffer: 0.1, // a click this long before the gun is ready still fires
-    range: 100,
+    switchTime: 0.25, // time to swap guns
+    emptySwitchDelay: 0.5, // after running dry, switch to the pistol after this long
     flashTime: 0.06,
-    flashIntensity: 2.5, // brightness of the muzzle flash light
-    recoilKick: 0.06, // view-model kick back per shot
+    flashIntensity: 2.5, // brightness of the one shared muzzle flash light
+    pistol: {
+      name: 'Pistol',
+      price: 0,
+      damage: 20,
+      fireInterval: 0.25, // minimum time between shots
+      auto: false, // true: keeps firing while Shoot is held
+      ammo: null,
+      range: 100,
+      recoilKick: 0.06,
+    },
+    shotgun: {
+      name: 'Sprinkle Shotgun',
+      price: 30,
+      damage: 12, // per pellet
+      pellets: 8,
+      spread: (7 * Math.PI) / 180, // cone half-angle
+      falloffStart: 6, // full damage up to here...
+      falloffEnd: 20, // ...down to falloffMin of it by here
+      falloffMin: 0.3,
+      fireInterval: 0.9,
+      auto: false,
+      ammo: 20,
+      range: 40,
+      recoilKick: 0.14,
+    },
+    whisk: {
+      name: 'Whisk Blaster',
+      price: 40,
+      damage: 12,
+      spread: (1.5 * Math.PI) / 180,
+      fireInterval: 0.08,
+      auto: true,
+      ammo: 150,
+      range: 100,
+      recoilKick: 0.03,
+    },
+    baguette: {
+      name: 'Baguette Launcher',
+      price: 60,
+      damage: 90, // at the center of the blast
+      fireInterval: 1.2,
+      auto: false,
+      ammo: 8,
+      projectileSpeed: 22,
+      lifetime: 4,
+      splashRadius: 4,
+      splashMin: 0.25, // share of the damage at the edge of the blast
+      selfDamageScale: 0.5, // your own blasts hurt you this much
+      recoilKick: 0.12,
+    },
+  },
+
+  // Shop upgrades. Each has 3 levels; prices are for level 1, 2, 3.
+  upgrades: {
+    gunPrices: [10, 20, 35],
+    damageStep: 0.15, // +15% damage per level
+    fireRateStep: 0.15, // +15% shots per second per level
+    ammoStep: 0.25, // +25% ammo capacity per level (not the pistol)
+    maxHealth: { step: 25, prices: [15, 30, 50] },
+    moveSpeed: { step: 0.5, prices: [15, 30, 50] }, // m/s per level
+  },
+
+  armor: {
+    levels: [25, 50, 75, 100], // starting armor each life at armor level 1..4
+    prices: [15, 30, 50, 75],
+    absorb: 2 / 3, // armor takes this share of incoming damage until it runs out
+  },
+
+  ammoPickup: {
+    share: 1 / 3, // refills this share of your second gun's capacity
+    pickupRadius: 1.2,
   },
 
   moldyDough: {
-    health: 60,
+    health: 70,
     speed: 3.5,
     size: [1.2, 1.2, 1.2], // collision box
     attackRange: 1.6, // center to center, horizontal
     attackWindup: 0.35, // delay before the first hit after reaching you
     attackCooldown: 1,
     damage: 15,
-    coins: [1, 2], // min, max dropped
-    donutChance: 0.2, // chance to also drop a healing donut
+    coins: [1, 3], // min, max dropped
+    donutChance: 1 / 12, // chance to also drop a healing donut
   },
 
   crumbSpitter: {
@@ -86,7 +158,7 @@ export const CONFIG = {
     fireInterval: 2,
     firstShotDelay: 1.2, // after spawning
     mouthHeight: 1.2, // where crumbs come from, above its feet
-    coins: [2, 3],
+    coins: [3, 4],
   },
 
   crumb: {

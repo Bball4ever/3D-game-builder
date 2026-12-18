@@ -13,6 +13,7 @@ export const SYMBOLS = {
   m: { cell: 'floor', thing: 'moldyDough' },
   s: { cell: 'floor', thing: 'crumbSpitter' },
   d: { cell: 'floor', thing: 'donut' },
+  a: { cell: 'floor', thing: 'ammo' },
   '=': { cell: 'counter' },
   f: { cell: 'flour' },
   O: { cell: 'oven' },
@@ -137,7 +138,7 @@ export function reachableFrom(level, col, row) {
 
 /**
  * Design checks beyond parsing: the recipe and exit can be reached on foot,
- * and Crumb Spitters stay rare. Returns a list of problem messages.
+ * Crumb Spitters stay rare and there are few placed donuts. Returns a list of problem messages.
  */
 export function checkLevel(level, limits) {
   const problems = [];
@@ -158,6 +159,10 @@ export function checkLevel(level, limits) {
       `${level.file}: ${spitters} of ${enemies.length} enemies are Crumb Spitters; ` +
         `at most ${Math.round(limits.maxSpitterShare * 100)}% are allowed.`,
     );
+  }
+  const donuts = level.things.filter((t) => t.type === 'donut').length;
+  if (donuts > limits.maxDonuts) {
+    problems.push(`${level.file}: ${donuts} placed donuts; the limit is ${limits.maxDonuts} per level.`);
   }
   return problems;
 }

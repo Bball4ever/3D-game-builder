@@ -32,6 +32,7 @@ const menu = createMenu(canvas, {
   onNextLevel: () => game.nextLevel(),
   onPlayAgain: () => game.startLevel(0),
   onRestart: () => game.startLevel(0),
+  onResetProgress: () => game.resetProgress(),
 });
 game = createGame({ scene, input, hud, menu });
 

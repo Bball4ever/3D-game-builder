@@ -1,0 +1,295 @@
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CONFIG } from '../config.js';
+import { gunStats } from './shop.js';
+
+const G = CONFIG.guns;
+const REST = new Vector3(0.2, -0.19, 0.5); // view-model position relative to the camera
+const IMPACT_TIME = 0.08;
+
+function material(scene, name, color, emissive = false) {
+  const mat = new StandardMaterial(name, scene);
+  if (emissive) {
+    mat.emissiveColor = new Color3(...color);
+    mat.disableLighting = true;
+  } else {
+    mat.diffuseColor = new Color3(...color);
+  }
+  return mat;
+}
+
+/**
+ * View models for every gun, built from simple shapes. Each part is
+ * [shape, options, position, material, rotation?]. `muzzle` is where the flash
+ * goes, relative to the model.
+ */
+function gunModels(scene) {
+  const m = {
+    metal: material(scene, 'gunMetal', [0.22, 0.22, 0.25]),
+    grip: material(scene, 'gunGrip', [0.45, 0.28, 0.16]),
+    pink: material(scene, 'gunPink', [0.95, 0.55, 0.7]),
+    cream: material(scene, 'gunCream', [0.98, 0.93, 0.82]),
+    wire: material(scene, 'gunWire', [0.78, 0.8, 0.84]),
+    crust: material(scene, 'gunCrust', [0.78, 0.5, 0.2]),
+    crumb: material(scene, 'gunCrumb', [0.96, 0.85, 0.6]),
+    sprinkles: [
+      material(scene, 'sprinkleBlue', [0.3, 0.6, 1], true),
+      material(scene, 'sprinkleYellow', [1, 0.85, 0.2], true),
+      material(scene, 'sprinkleGreen', [0.4, 0.9, 0.4], true),
+    ],
+  };
+  const box = (width, height, depth) => ['box', { width, height, depth }];
+  const cyl = (diameter, height) => ['cyl', { diameter, height, tessellation: 12 }];
+  const X = [Math.PI / 2, 0, 0]; // lay a cylinder along the barrel
+
+  const sprinkleDots = [];
+  for (let i = 0; i < 9; i++) {
+    sprinkleDots.push([
+      box(0.012, 0.012, 0.03),
+      [(i % 3) * 0.025 - 0.025, 0.045, 0.1 - Math.floor(i / 3) * 0.06],
+      m.sprinkles[i % 3],
+      [0, i * 0.7, 0],
+    ]);
+  }
+  const whiskLoops = [];
+  for (let i = 0; i < 4; i++) {
+    whiskLoops.push([
+      ['torus', { diameter: 0.1, thickness: 0.006, tessellation: 16 }],
+      [0, 0.005, 0.2],
+      m.wire,
+      [0, (i * Math.PI) / 4, Math.PI / 2],
+    ]);
+  }
+
+  return {
+    pistol: {
+      muzzle: [0, 0.003, 0.24],
+      parts: [
+        [box(0.055, 0.06, 0.24), [0, 0, 0.04], m.metal],
+        [box(0.05, 0.11, 0.065), [0, -0.075, -0.045], m.grip],
+        [box(0.03, 0.03, 0.05), [0, 0.003, 0.18], m.metal],
+      ],
+    },
+    shotgun: {
+      muzzle: [0, 0.01, 0.34],
+      parts: [
+        [box(0.09, 0.08, 0.36), [0, 0, 0.08], m.pink],
+        [cyl(0.05, 0.1), [0, 0.01, 0.28], m.cream, X],
+        [box(0.06, 0.12, 0.07), [0, -0.09, -0.06], m.grip],
+        [box(0.07, 0.04, 0.1), [0, -0.05, 0.12], m.cream], // pump
+        ...sprinkleDots,
+      ],
+    },
+    whisk: {
+      muzzle: [0, 0.005, 0.32],
+      parts: [
+        [cyl(0.04, 0.2), [0, 0, 0], m.grip, X],
+        [cyl(0.025, 0.06), [0, 0, 0.12], m.wire, X],
+        ...whiskLoops,
+        [box(0.05, 0.1, 0.05), [0, -0.07, -0.04], m.grip],
+      ],
+    },
+    baguette: {
+      muzzle: [0, 0.01, 0.42],
+      parts: [
+        [['capsule', { radius: 0.05, height: 0.5, tessellation: 10 }], [0, 0.01, 0.15], m.crust, X],
+        [cyl(0.075, 0.03), [0, 0.01, 0.39], m.crumb, X], // open end
+        [box(0.05, 0.11, 0.06), [0, -0.08, -0.02], m.grip],
+        [box(0.02, 0.02, 0.2), [0, 0.065, 0.1], m.metal], // sight rail
+      ],
+    },
+  };
+}
+
+function makeShape(scene, [shape, opts]) {
+  if (shape === 'box') return MeshBuilder.CreateBox('gunPart', opts, scene);
+  if (shape === 'cyl') return MeshBuilder.CreateCylinder('gunPart', opts, scene);
+  if (shape === 'torus') return MeshBuilder.CreateTorus('gunPart', opts, scene);
+  return MeshBuilder.CreateCapsule('gunPart', opts, scene);
+}
+
+/**
+ * The guns you carry: the pistol (slot 1) plus your loadout pick (slot 2).
+ * Handles view models, fire timing, ammo, switching, the muzzle flash and the
+ * impact spark. What a shot hits is worked out by the game (see game.js).
+ * Every mesh and the one flash light are created once and reused.
+ */
+export function createGuns(scene, camera) {
+  const models = {};
+  for (const [id, def] of Object.entries(gunModels(scene))) {
+    const root = new TransformNode(`gun_${id}`, scene);
+    root.parent = camera;
+    root.position.copyFrom(REST);
+    for (const [shape, pos, mat, rot] of def.parts) {
+      const mesh = makeShape(scene, shape);
+      mesh.parent = root;
+      mesh.position.set(...pos);
+      if (rot) mesh.rotation.set(...rot);
+      mesh.material = mat;
+      mesh.renderingGroupId = 1; // drawn over the world so it never clips into walls
+      mesh.isPickable = false;
+    }
+    root.setEnabled(false);
+    models[id] = { root, muzzle: def.muzzle };
+  }
+
+  // Muzzle flash: one glowing shape and one light, moved to the gun in hand.
+  const flash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.08, segments: 6 }, scene);
+  flash.scaling.set(1, 1, 1.6);
+  flash.material = material(scene, 'flashMat', [1, 0.85, 0.4], true);
+  flash.renderingGroupId = 1;
+  flash.isPickable = false;
+  flash.isVisible = false;
+  const light = new PointLight('muzzleLight', Vector3.Zero(), scene);
+  light.parent = flash;
+  light.diffuse = new Color3(1, 0.75, 0.35);
+  light.specular = Color3.Black();
+  light.range = 12;
+  light.intensity = 0; // stays in the scene; only its brightness changes
+
+  // Spark where a shot lands.
+  const impact = MeshBuilder.CreateSphere('impact', { diameter: 0.18, segments: 6 }, scene);
+  impact.material = material(scene, 'impactMat', [1, 0.95, 0.7], true);
+  impact.isPickable = false;
+  impact.isVisible = false;
+
+  let carried = []; // [{ id, stats, ammo }]
+  let activeIndex = 0;
+  let visible = true;
+  let cooldown = 0;
+  let shotBuffer = 0;
+  let switchTimer = 0;
+  let emptyTimer = 0;
+  let flashTimer = 0;
+  let impactTimer = 0;
+  let recoil = 0;
+
+  function showActive() {
+    for (const [id, model] of Object.entries(models)) {
+      model.root.setEnabled(visible && id === carried[activeIndex]?.id);
+    }
+    const model = models[carried[activeIndex]?.id];
+    if (model) {
+      flash.parent = model.root;
+      flash.position.set(...model.muzzle);
+    }
+  }
+
+  /** Switch to slot `index` (0 = pistol). */
+  function select(index) {
+    if (index === activeIndex || !carried[index]) return;
+    activeIndex = index;
+    switchTimer = G.switchTime;
+    shotBuffer = 0;
+    emptyTimer = 0;
+    showActive();
+  }
+
+  function reset() {
+    cooldown = shotBuffer = switchTimer = emptyTimer = flashTimer = impactTimer = recoil = 0;
+    flash.isVisible = impact.isVisible = false;
+    light.intensity = 0;
+  }
+
+  return {
+    /** Start a life: the pistol plus `loadoutId` (or null), all with full ammo. */
+    equip(loadoutId) {
+      carried = ['pistol', loadoutId]
+        .filter(Boolean)
+        .map((id) => {
+          const stats = gunStats(id);
+          return { id, stats, ammo: stats.ammo };
+        });
+      activeIndex = 0;
+      reset();
+      showActive();
+    },
+    select,
+    /** Next (+1) or previous (-1) carried gun. */
+    cycle(step) {
+      if (carried.length > 1) select((activeIndex + step + carried.length) % carried.length);
+    },
+    /**
+     * Advance timers. `pressed`: Shoot went down this step; `held`: it's held.
+     * Returns the stats of the gun that fired this step, or null.
+     */
+    tick(dt, pressed, held) {
+      cooldown = Math.max(0, cooldown - dt);
+      if (pressed) shotBuffer = G.shotBuffer;
+      const gun = carried[activeIndex];
+      let fired = null;
+      if (switchTimer > 0) {
+        switchTimer = Math.max(0, switchTimer - dt);
+      } else if (gun) {
+        const wants = shotBuffer > 0 || (gun.stats.auto && held);
+        if (wants && cooldown === 0 && gun.ammo !== 0) {
+          fired = gun.stats;
+          if (gun.ammo !== null) gun.ammo--;
+          shotBuffer = 0;
+          cooldown = gun.stats.fireInterval;
+          flashTimer = G.flashTime;
+          recoil = 1;
+        }
+        // Out of ammo: switch back to the pistol after a moment.
+        if (gun.ammo === 0 && activeIndex !== 0) {
+          emptyTimer += dt;
+          if (emptyTimer >= G.emptySwitchDelay) select(0);
+        }
+      }
+      shotBuffer = Math.max(0, shotBuffer - dt);
+
+      flashTimer = Math.max(0, flashTimer - dt);
+      flash.isVisible = flashTimer > 0;
+      light.intensity = flashTimer > 0 ? G.flashIntensity * (flashTimer / G.flashTime) : 0;
+      impactTimer = Math.max(0, impactTimer - dt);
+      impact.isVisible = impactTimer > 0;
+
+      // Recoil kick, and the gun dips down while switching.
+      const root = models[gun?.id]?.root;
+      if (root) {
+        recoil = Math.max(0, recoil - dt * 8);
+        const dip = switchTimer > 0 ? (switchTimer / G.switchTime) * 0.25 : 0;
+        const kick = gun.stats.recoilKick ?? 0.06;
+        root.position.set(REST.x, REST.y + recoil * 0.02 - dip, REST.z - recoil * kick);
+        root.rotation.x = -recoil * 0.15 + dip;
+      }
+      return fired;
+    },
+    /** The gun in hand: { id, name, ammo, maxAmmo } (ammo null = unlimited). */
+    get active() {
+      const gun = carried[activeIndex];
+      return { id: gun.id, name: gun.stats.name, ammo: gun.ammo, maxAmmo: gun.stats.ammo, slot: activeIndex };
+    },
+    get carried() {
+      return carried;
+    },
+    /** Can an ammo pickup be used (carrying a second gun that isn't full)? */
+    canTakeAmmo() {
+      const gun = carried[1];
+      return !!gun && gun.ammo < gun.stats.ammo;
+    },
+    /** Refill the second gun by a share of its capacity. Returns { name, added }. */
+    addAmmo(share) {
+      const gun = carried[1];
+      if (!gun) return { name: '', added: 0 };
+      const before = gun.ammo;
+      gun.ammo = Math.min(gun.stats.ammo, gun.ammo + Math.ceil(gun.stats.ammo * share));
+      return { name: gun.stats.name, added: gun.ammo - before };
+    },
+    /** Show the spark at a world point. */
+    showImpact([x, y, z]) {
+      impact.position.set(x, y, z);
+      impactTimer = IMPACT_TIME;
+      impact.isVisible = true;
+    },
+    reset,
+    setVisible(v) {
+      visible = v;
+      showActive();
+    },
+  };
+}

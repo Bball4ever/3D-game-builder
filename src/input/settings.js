@@ -28,9 +28,14 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
       // Only keep known actions; new actions keep their defaults.
+      const isSaved = (a) => typeof saved.bindings?.[a.id] === 'string' && !RESERVED_KEYS.includes(saved.bindings[a.id]);
+      for (const a of ACTIONS) if (isSaved(a)) state.bindings[a.id] = saved.bindings[a.id];
+      // A newly added action whose default key you already use elsewhere starts unbound.
       for (const a of ACTIONS) {
-        const code = saved.bindings?.[a.id];
-        if (typeof code === 'string' && !RESERVED_KEYS.includes(code)) state.bindings[a.id] = code;
+        if (isSaved(a)) continue;
+        if (ACTIONS.some((b) => b !== a && isSaved(b) && state.bindings[b.id] === state.bindings[a.id])) {
+          state.bindings[a.id] = null;
+        }
       }
       if (saved.sensitivity !== undefined) state.sensitivity = clampSensitivity(saved.sensitivity);
     }
@@ -57,6 +62,7 @@ export function getBinding(actionId) {
 
 /** Action currently bound to `code`, or undefined. */
 export function actionForCode(code) {
+  if (!code) return undefined;
   return ACTIONS.find((a) => state.bindings[a.id] === code)?.id;
 }
 

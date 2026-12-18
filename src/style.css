@@ -13,6 +13,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   display: flex; flex-direction: column; gap: 10px; min-width: 300px; max-width: 420px;
   padding: 24px; border-radius: 12px; background: rgba(20, 24, 32, 0.92);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); cursor: default; text-align: center;
+  max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
 }
 .panel h1, .panel h2 { margin: 0 0 6px; font-weight: 600; }
 .panel h1 { font-size: 24px; }
@@ -29,7 +30,9 @@ button.primary:hover { background: #3d8cf0; }
 .hint { margin: 0; font-size: 13px; color: #b8c0cc; }
 .hint.warn { color: #ffd479; }
 
-#bindingList { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+#settingsPanel { max-width: 640px; }
+#bindingList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; text-align: left; }
+@media (max-width: 680px) { #bindingList { grid-template-columns: 1fr; } }
 .binding { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .binding button { min-width: 110px; padding: 6px 12px; font-variant-numeric: tabular-nums; }
 .binding button.listening { background: #2f7de1; border-color: #3d8cf0; }
@@ -55,10 +58,19 @@ button.primary:hover { background: #3d8cf0; }
 #hud .top-left { top: 16px; left: 16px; }
 #hud .top-right { top: 16px; right: 16px; font-size: 20px; }
 #hud .bottom-left { bottom: 16px; left: 16px; }
+#hud .bottom-right { bottom: 16px; right: 16px; }
+#hud .vitals { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+#hud .vitals .hud-box { position: static; }
+#hud .vitals .label { width: 52px; }
 #hud .label { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #f3dcc0; }
 #hud .bar { width: 180px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 #healthFill { height: 100%; width: 100%; background: #6fd36f; transition: width 0.15s; }
 #healthFill.low { background: #ff6b5a; }
+#armorFill { height: 100%; width: 0; background: #5aa9ff; transition: width 0.15s; }
+#armorText { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+#hud .gun-box { flex-direction: column; align-items: flex-end; gap: 2px; }
+#ammoText { font-size: 26px; font-variant-numeric: tabular-nums; }
+#ammoText.empty { color: #ff6b5a; }
 #healthText { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-size: 20px; }
 #coinText { font-variant-numeric: tabular-nums; }
 .coin-icon {
@@ -109,3 +121,24 @@ button.link:hover { background: none; color: #fff; }
   background: linear-gradient(to top, rgba(255, 40, 30, 0.45), rgba(255, 30, 20, 0.95));
   clip-path: polygon(50% 0, 100% 100%, 50% 62%, 0 100%);
 }
+
+/* Shop and loadout */
+.panel.wide { max-width: 560px; width: 560px; }
+.tabs { display: flex; gap: 6px; }
+.tab { flex: 1; padding: 8px; background: #2a303c; }
+.tab.active { background: #2f7de1; border-color: #3d8cf0; }
+.shop-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; text-align: left; }
+.shop-heading { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #ffd9a8; }
+.shop-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center;
+  padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.shop-item .name { font-weight: 600; }
+.shop-item .desc { grid-column: 1; font-size: 12px; color: #b8c0cc; }
+.shop-item button { grid-column: 2; grid-row: 1 / span 2; min-width: 110px; padding: 6px 12px; }
+.shop-item button:disabled { opacity: 0.45; cursor: default; background: #3a4150; }
+.shop-item.maxed button { background: none; border-color: transparent; color: #8fe39a; opacity: 1; }
+.shop-empty { margin: 8px 0; color: #b8c0cc; font-size: 14px; }
+.loadout-list { display: flex; flex-direction: column; gap: 6px; }
+.loadout-list button.picked { border-color: #8fe39a; }
+.danger-zone { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a4150; display: flex; flex-direction: column; gap: 8px; }
+button.danger { background: #8e2b25; border-color: #b23a32; }
+button.danger:hover { background: #a8332c; }

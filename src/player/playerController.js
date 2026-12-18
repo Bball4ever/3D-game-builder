@@ -29,6 +29,7 @@ export function createPlayer(scene, input, colliders = []) {
     jumpBufferTimer: 0,
   };
   const prevPos = [0, 0, 0];
+  let walkSpeed = MOVE.walkSpeed; // the shop's speed upgrade changes this
 
   /** Apply mouse movement. Call once per frame while playing. */
   function look() {
@@ -57,8 +58,8 @@ export function createPlayer(scene, input, colliders = []) {
       const cos = Math.cos(state.yaw);
       fx /= len;
       fz /= len;
-      wishX = (fz * sin + fx * cos) * MOVE.walkSpeed;
-      wishZ = (fz * cos - fx * sin) * MOVE.walkSpeed;
+      wishX = (fz * sin + fx * cos) * walkSpeed;
+      wishZ = (fz * cos - fx * sin) * walkSpeed;
     }
 
     // Accelerate toward it: snappy on the ground, limited control in the air
@@ -145,6 +146,10 @@ export function createPlayer(scene, input, colliders = []) {
     /** Collide with a new level's geometry. */
     setColliders(c) {
       colliders = c;
+    },
+    /** Walking speed in m/s (move speed upgrades). */
+    setWalkSpeed(v) {
+      walkSpeed = v;
     },
     half,
     look,

@@ -4,7 +4,7 @@
 //   P  player start       E  exit door (put it in a wall, next to P)
 //   R  secret recipe      C  checkpoint
 //   m  Moldy Dough        s  Crumb Spitter (keep these rare)
-//   d  donut (heals)
+//   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  counter (1 m, jump onto it)       f  flour sacks (0.7 m, jump onto it)
 //   O  oven (2 m, just jumpable)         H  shelf (2.8 m, too tall to jump)
 // Check your map with: npm run check-levels
@@ -14,17 +14,18 @@ name: The Back Kitchen
 ##############################
 #........#.........#.........#
 #..==....#.H.H.H.H.#s...R....#
-#..==..m.#.........#.........#
+#..==..m.#...m.....#.........#
 #........#.........#..f...f.m#
-#...m.........m....#.........#
+#...m......a..m....#.....m...#
 #d.......#.........#.........#
 ####.#########.#########.#####
-   #.#       #.#       #.#    
-   #.#       #.#       #.#    
+   #.#       #.#       #.#
+   #.#       #.#       #.#
 ####.#########.#########.#####
-#............................#
-#..f...m.......C.......O..m..#
-#..f...........m.......O.....#
-#.......====........d........#
-#..P.......m............f....#
+#........m...................#
+#..f...m.......C.....s.O..m..#
+#..f...........m.......O...a.#
+#.......====.................#
+#..P.......m..........m.f....#
 ###E##########################
+
