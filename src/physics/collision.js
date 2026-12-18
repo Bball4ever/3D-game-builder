@@ -124,3 +124,31 @@ export function raycastHit(origin, dir, colliders) {
   }
   return best;
 }
+
+/**
+ * Move a box horizontally by (dx, dz), stepping up onto anything in the way
+ * whose top is at most `stepHeight` above the box's bottom (stairs, ramps
+ * built from small steps, low lips). Mutates `pos`. Returns { hitX, hitZ }
+ * for the move that was kept.
+ */
+export function moveWithStep(pos, half, dx, dz, colliders, stepHeight) {
+  const start = [pos[0], pos[1], pos[2]];
+  const hitX = moveAxis(pos, half, 0, dx, colliders);
+  const hitZ = moveAxis(pos, half, 2, dz, colliders);
+  if (!(hitX || hitZ) || stepHeight <= 0) return { hitX, hitZ };
+  // Try the same move from a little higher, then settle back down.
+  const t = [...start];
+  if (moveAxis(t, half, 1, stepHeight, colliders)) return { hitX, hitZ }; // no headroom
+  const sx = moveAxis(t, half, 0, dx, colliders);
+  const sz = moveAxis(t, half, 2, dz, colliders);
+  moveAxis(t, half, 1, -stepHeight, colliders);
+  const plain = Math.hypot(pos[0] - start[0], pos[2] - start[2]);
+  const stepped = Math.hypot(t[0] - start[0], t[2] - start[2]);
+  if (stepped > plain + 1e-4) {
+    pos[0] = t[0];
+    pos[1] = t[1];
+    pos[2] = t[2];
+    return { hitX: sx, hitZ: sz };
+  }
+  return { hitX, hitZ };
+}

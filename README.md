@@ -25,8 +25,12 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `a` | ammo for your second gun | | |
 | `f` | flour sacks (0.7 m) | `O` | oven (2 m, just jumpable) |
 | `H` | shelf (2.8 m, too tall) | space | outside the level |
+| `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 6 m) |
+| `/` | cutting board ramp | `B` | cookbook stairs |
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a recipe or exit you can't walk to, too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+**Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 1 for now; `.` or a space is 0). Ramps and stairs go up to the one higher cell next to them, at most 2 digits. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
+
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder, ramp or stairs with no higher cell next to it, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ## Develop
 ```bash
@@ -44,7 +48,8 @@ npm run dev
 | `src/input/settings.js` | Key bindings and sensitivity, saved to `localStorage`. Rebinding to a used key swaps the two. |
 | `src/input/input.js` | Keyboard/mouse state. Gameplay asks `input.isDown('jump')` / `input.pressed('shoot')`, never raw keys. |
 | `src/game/game.js` | The game: level loading, fixed-step loop, shooting and splash damage, armor, recipe, checkpoints, exit, death and respawn. |
-| `src/game/pathfinding.js` | Flow field so enemies follow you around walls and through doorways. |
+| `src/game/pathfinding.js` | Flow field so enemies follow you around walls, through doorways and up ramps and stairs. |
+| `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/progress.js` | Saves which level you're on. |
 | `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
@@ -56,7 +61,7 @@ npm run dev
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
 | `src/game/pickups.js` | Coins, healing donuts and ammo. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |
-| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump. |
+| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, ladders, toaster launches. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |

@@ -7,15 +7,20 @@
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  counter (1 m, jump onto it)       f  flour sacks (0.7 m, jump onto it)
 //   O  oven (2 m, just jumpable)         H  shelf (2.8 m, too tall to jump)
+//   L  ladder (put it on the low cell, against one higher cell; enemies can't climb it)
+//   /  cutting board ramp   B  cookbook stairs   (both go up to the one higher cell next to them, up to 2 high)
+//   T  toaster pad (launches you about 6 m up)
+// heights: an optional second grid after the map, the same size. Each digit is how high that
+// cell's floor is (1 = 1 m for now; . or space = 0). Only floor-like cells can be raised.
 // Check your map with: npm run check-levels
 
 name: The Grand Oven Hall
 
      ###############################
-     #.d...........................#
+     #.d.................B.......m.#
      #......H.H.H.H.....m.......a..#
-     #....m........................#
-     #....................H.H.H..m.#
+     #....m............B......L....#
+     #....................HTH.H....#
      #.................m...........###
      #.###############.#############.#
      #.#      ########.#############.###
@@ -39,3 +44,33 @@ name: The Grand Oven Hall
 #...P....#######################s......#
 #........#                     #......m#
 ####E#####                     #########
+
+heights:
+.
+.......................222444444444
+.......................222444444444
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.

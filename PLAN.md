@@ -48,6 +48,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Phase 3, Shop: shop on the death screen with Guns, Upgrades and Armor tabs, Sprinkle Shotgun, Whisk Blaster, Baguette Launcher, ammo and ammo pickups, gun pick before each life, armor, Reset Progress, fewer donuts, more enemies, the new death rule.
 - Step 1, Shop between levels: Shop button on the Level Complete screen, gun pick before the next level, Next/Previous gun toggle with two guns.
 - Step 2, Gun effects: real flying shots (dough pellets, sprinkles, cream streaks), splats on walls, floors and enemies, kill splats for every gun, shotgun sprinkle bursts, flour and crumb baguette blasts, all pooled Babylon instances with caps in the config.
+- Step 3, Heights and climbing: a heights grid in map files (meters per digit in the config), raised floors, ladders (L), cutting board ramps (/), cookbook stairs (B), toaster pads (T), enemies with gravity that use ramps and stairs, a checker that understands heights, automatic wall height per level, and raised areas in all 3 levels.
 
 ## Steps
 
@@ -65,7 +66,7 @@ Every gun should look like what it shoots.
 - Every kill leaves a splat that matches the gun that made it. Splats fade out after a while.
 - Effects come from pools with on screen caps set in the config.
 
-### Step 3: Heights and climbing
+### Step 3: Heights and climbing (done)
 Get a tall, multi level map working before building the real kitchen.
 - The map format gets a way to mark floor heights, so counter tops and shelves become places you can walk around on.
 - Ways to get between heights, each with its own map symbol:
@@ -120,6 +121,18 @@ Things that hurt or slow you but aren't enemies:
 - Custom levels are saved in the browser. A Custom Levels list lets you play, edit or delete them.
 - Copy and paste the map text to share a level.
 - Custom levels don't give coins or count toward progress, so they can't be used to farm coins.
+- Download and Load buttons that save a custom level as a .txt file and load one back in, so levels can be backed up and shared. A downloaded level uses the same format as the real level files, so it can be added to the main game later.
+- Approved custom levels go in src/levels/custom/ in the repo and show up for everyone in a "Zane's Levels" list in the Level Builder menu, separate from the main levels. They don't give coins, like other custom levels.
+
+### Step 8b: Publish levels
+- A Publish button in the Level Builder that saves the level straight into src/levels/custom/ in the GitHub repo, so it shows up in Zane's Levels for everyone after the site redeploys.
+- Publishing needs a GitHub access key. Settings gets a Publisher Key field where I paste it once. The field hides what's typed, and there's a Forget Key button.
+- The key is only saved in my browser. It never goes in the game's code or the repo, and it's only ever sent to GitHub.
+- The key should be a fine grained GitHub token that can only change files in this one repo. When this step starts, walk me through making one.
+- A level has to pass the level checks before it can be published.
+- If a level with the same name already exists, ask whether to replace it or rename it.
+- An Unpublish button that removes a level from Zane's Levels, with an "Are you sure?" check.
+- The Publish and Unpublish buttons only show up when a key is saved.
 
 ### Step 9: More guns
 Ask me to confirm the names first.
