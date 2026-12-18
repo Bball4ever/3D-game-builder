@@ -16,8 +16,8 @@ export function createRockets(scene, { onExplode }) {
   const crust = new StandardMaterial('baguetteMat', scene);
   crust.diffuseColor = new Color3(0.82, 0.55, 0.22);
   crust.emissiveColor = new Color3(0.25, 0.12, 0.02);
-  const fire = new StandardMaterial('blastMat', scene);
-  fire.emissiveColor = new Color3(1, 0.65, 0.25);
+  const fire = new StandardMaterial('blastMat', scene); // a flour cloud
+  fire.emissiveColor = new Color3(0.98, 0.95, 0.88);
   fire.disableLighting = true;
 
   const pool = [];

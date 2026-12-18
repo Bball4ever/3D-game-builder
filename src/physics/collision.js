@@ -83,3 +83,44 @@ export function raycast(origin, dir, colliders) {
   for (const box of colliders) best = Math.min(best, raycastBox(origin, dir, box));
   return best;
 }
+
+/**
+ * Nearest hit of a ray against `colliders`: { t, normal } where normal is the
+ * face that was hit (an axis-aligned unit vector), or null if nothing is hit.
+ */
+export function raycastHit(origin, dir, colliders) {
+  let best = null;
+  for (const box of colliders) {
+    let tMin = 0;
+    let tMax = Infinity;
+    let axis = -1;
+    let missed = false;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(dir[i]) < 1e-12) {
+        if (origin[i] < box.min[i] || origin[i] > box.max[i]) {
+          missed = true;
+          break;
+        }
+        continue;
+      }
+      let t1 = (box.min[i] - origin[i]) / dir[i];
+      let t2 = (box.max[i] - origin[i]) / dir[i];
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      if (t1 > tMin) {
+        tMin = t1;
+        axis = i;
+      }
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) {
+        missed = true;
+        break;
+      }
+    }
+    if (missed || tMin >= (best?.t ?? Infinity)) continue;
+    const normal = [0, 0, 0];
+    if (axis >= 0) normal[axis] = dir[axis] > 0 ? -1 : 1;
+    else normal[1] = 1; // started inside: call it a floor
+    best = { t: tMin, normal };
+  }
+  return best;
+}

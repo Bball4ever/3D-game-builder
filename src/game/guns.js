@@ -280,6 +280,12 @@ export function createGuns(scene, camera) {
       gun.ammo = Math.min(gun.stats.ammo, gun.ammo + Math.ceil(gun.stats.ammo * share));
       return { name: gun.stats.name, added: gun.ammo - before };
     },
+    /** World position of the gun-in-hand's muzzle (where shots are drawn from). */
+    muzzleWorld() {
+      camera.computeWorldMatrix(true);
+      flash.parent?.computeWorldMatrix(true);
+      return flash.computeWorldMatrix(true).getTranslation().asArray();
+    },
     /** Show the spark at a world point. */
     showImpact([x, y, z]) {
       impact.position.set(x, y, z);
