@@ -16,6 +16,7 @@ import {
 } from '../input/settings.js';
 import { CONFIG } from '../config.js';
 import { getCoins } from '../game/wallet.js';
+import { formatTime } from './hud.js';
 import {
   GUN_IDS,
   buy,
@@ -36,6 +37,17 @@ const $ = (id) => document.getElementById(id);
  * Settings rows are built from ACTIONS. `getScreen()` says which game screen
  * is up ('dead', 'complete', 'win' or null) when the mouse is released.
  */
+/** Fill in the time, par and bonus lines of the Level Complete or You Win panel. */
+function showPar(prefix, time, par, bonus) {
+  const t = $(`${prefix}Time`);
+  t.textContent = formatTime(time);
+  t.className = time <= par ? 'made' : 'missed';
+  $(`${prefix}Par`).textContent = formatTime(par);
+  const b = $(`${prefix}Bonus`);
+  b.textContent = bonus ? `+${bonus}` : 'missed par';
+  b.className = bonus ? 'made' : 'missed';
+}
+
 export function createMenu(
   canvas,
   {
@@ -467,14 +479,16 @@ export function createMenu(
       showPanel(deathPanel);
       menu.classList.remove('hidden');
     },
-    showLevelComplete({ levelName, levelCoins, totalCoins }) {
+    showLevelComplete({ levelName, levelCoins, totalCoins, time = 0, par = 0, bonus = 0 }) {
       $('completeLevel').textContent = levelName;
+      showPar('complete', time, par, bonus);
       $('completeLevelCoins').textContent = String(levelCoins);
       $('completeTotalCoins').textContent = String(totalCoins);
       showPanel(completePanel);
       menu.classList.remove('hidden');
     },
-    showWin({ totalCoins }) {
+    showWin({ totalCoins, time = 0, par = 0, bonus = 0 }) {
+      showPar('win', time, par, bonus);
       $('winTotalCoins').textContent = String(totalCoins);
       showPanel(winPanel);
       menu.classList.remove('hidden');

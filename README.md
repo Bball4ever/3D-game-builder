@@ -28,19 +28,25 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `H` | cereal box (2.8 m, too tall) | space | outside the level |
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
 | `/` | cutting board ramp (a straight line of cells) | `B` | cookbook stairs (a straight line of cells) |
+| `X` | mixer (spinning blades hurt and knock you back) | `U` | pressure cooker (shoot it and it blows up) |
+
+**Par time.** Every map needs a `par:` line above the grid, like `par: 120, bonus 10`: beat that many seconds and you get that many bonus coins. The clock only runs while you're playing (not on the death screen, in the shop, on the gun pick or paused), and it keeps going across deaths. The HUD shows your time and the par time; the Level Complete screen shows both and the bonus.
 
 **Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 2 now; `.` or a space is 0): 1 = box (2 m, jumpable), 3 = counter (6 m), 5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Clutter (`= f O H`) can sit on raised cells too. A ramp or stairs is a straight line of `/` or `B` cells, with a lower floor cell at one end and a higher one at the other; leave their heights blank. Ramps can be at most `maxRampSlope` steep (30°) and stairs `maxStairSlope` (40°), so a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs, and 6 m takes 6 cells of ramp or 4 of stairs. Each cookbook step is `stairStep` high (0.25 m), a normal step for you. Anything steeper than the limit can't be walked up and slides you back down. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
 
-**Looks.** After the heights you can add a `looks:` line and a third grid the same size, with one letter per raised cell for what it looks like. It never changes how it plays:
+**Looks.** After the heights you can add a `looks:` line and a third grid the same size, with one letter per cell for what it looks like. Most letters only change the look; the ones marked **plays** are kitchen hazards:
 
 | Letter | Look | Letter | Look |
 | --- | --- | --- | --- |
 | `c` | counter (the default) | `i` | kitchen island |
-| `s` | stove with burner rings | `k` | sink |
-| `f` | fridge | `h` | shelf with jars |
+| `s` | stove. **Plays:** its burners flare up in a wave and hurt anyone on them, and its sides over lower floor get hot ovens | `k` | sink |
+| `f` | fridge (a tall block), or on `#` walls next to `w`: walk-in fridge walls | `h` | shelf with jars |
 | `b` | cardboard box | `.` | default |
+| `w` | **plays:** walk-in fridge floor (floor cells only). The longer you stay, the slower you get; enemies too | `g` | **plays:** grease spill (floor cells only). You barely grip and keep sliding |
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease grip, cooker blast) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
+
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ## Develop
 ```bash
@@ -59,6 +65,7 @@ npm run dev
 | `src/input/input.js` | Keyboard/mouse state. Gameplay asks `input.isDown('jump')` / `input.pressed('shoot')`, never raw keys. |
 | `src/game/game.js` | The game: level loading, fixed-step loop, shooting and splash damage, armor, recipe, checkpoints, exit, death and respawn. |
 | `src/game/pathfinding.js` | Flow field so enemies follow you around walls, through doorways and up ramps and stairs. |
+| `src/game/hazards.js` | Kitchen hazards: stove burners, ovens, walk-in fridges, mixers, grease and pressure cookers. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/progress.js` | Saves which level you're on. |
 | `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash. |

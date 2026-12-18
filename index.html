@@ -16,6 +16,7 @@
       <div id="hitMarker"><span></span><span></span><span></span><span></span></div>
       <div id="waveBanner"></div>
       <div id="goalText" class="hud-box top-left"></div>
+      <div id="parTimer" class="hud-box top-left-2"></div>
       <div class="hud-box top-right"><span class="coin-icon"></span><span id="coinText">0</span></div>
       <div class="bottom-left vitals">
         <div class="hud-box health">
@@ -63,6 +64,9 @@
       <div id="completePanel" class="panel" hidden>
         <h1 class="good">Level Complete</h1>
         <p class="stat">Level <b id="completeLevel"></b></p>
+        <p class="stat">Your time <b id="completeTime"></b></p>
+        <p class="stat">Par time <b id="completePar"></b></p>
+        <p class="stat">Par bonus <b id="completeBonus"></b></p>
         <p class="stat">Coins this level <b id="completeLevelCoins"></b></p>
         <p class="stat">Total coins <b id="completeTotalCoins"></b></p>
         <div class="row">
@@ -75,6 +79,9 @@
       <div id="winPanel" class="panel" hidden>
         <h1 class="good">You Win!</h1>
         <p class="hint">You escaped with every secret recipe.</p>
+        <p class="stat">Last level time <b id="winTime"></b></p>
+        <p class="stat">Par time <b id="winPar"></b></p>
+        <p class="stat">Par bonus <b id="winBonus"></b></p>
         <p class="stat">Total coins <b id="winTotalCoins"></b></p>
         <button id="playAgainBtn" class="primary">Play Again</button>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>

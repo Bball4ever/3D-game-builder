@@ -14,6 +14,7 @@ import { createParticles } from './particles.js';
 import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
 import { createPickups } from './pickups.js';
+import { createHazards } from './hazards.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadLevelIndex, saveLevelIndex } from './progress.js';
 import { getLoadout, playerStats, resetShop } from './shop.js';
@@ -61,6 +62,7 @@ export function createGame({ scene, input, hud, menu }) {
     takenIds: new Set(), // map donuts picked up
     coins: 0, // coins picked up in this level
     nearExit: false,
+    time: 0, // seconds played on this level (only while playing, across deaths), for the par time
   };
 
   const enemies = createEnemies(scene, {
@@ -77,6 +79,22 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => LEVELS[lvl.index];
 
+  const hazards = createHazards({
+    hurtPlayer: (amount, from) => damagePlayer(amount, from),
+    hurtEnemy: (e, amount) => damageEnemy(e, amount, 'hazard'),
+    blast: (point, stats) => explode(point, stats),
+    burst: (point) => {
+      particles.burst('bit_flour', point, FX.blastFlour, { speed: 6, up: 5, gravity: 2, size: 1.4 });
+      particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 8, up: 6 });
+    },
+  });
+  /** Shots and baguettes hit enemies and pressure cookers, whichever is nearer. */
+  function hitTarget(origin, dir) {
+    const e = enemies.raycastEnemies(origin, dir);
+    const c = hazards.raycastCookers(origin, dir);
+    return (c?.t ?? Infinity) < (e?.t ?? Infinity) ? c : e;
+  }
+
   // --- Shot effects: flying shots, splats and bursts -------------------------
   const FX = CONFIG.effects;
   const looks = createLooks(scene);
@@ -87,6 +105,11 @@ export function createGame({ scene, input, hud, menu }) {
   const shots = createShots(looks, {
     onHitEnemy(shot, enemy, point) {
       const { stats } = shot;
+      if (enemy.isCooker) {
+        hazards.damageCooker(enemy, stats.damage * falloff(stats, shot.traveled));
+        guns.showImpact(point);
+        return;
+      }
       const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled), stats.id);
       stepHits.hit = true;
       stepHits.killed ||= killed;
@@ -189,6 +212,7 @@ export function createGame({ scene, input, hud, menu }) {
     guns.equip(getLoadout());
     guns.setVisible(true);
     placeThings();
+    hazards.reset();
     const stats = playerStats();
     player.setWalkSpeed(stats.walkSpeed);
     player.reset(lvl.checkpoint.pos, lvl.checkpoint.yaw);
@@ -209,6 +233,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.flow = createFlowField(built.nav);
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
+    hazards.setLevel(built);
     lvl.toasterCooldown = 0;
     enemies.setLevel(built.colliders, lvl.flow);
     crumbs.setColliders(built.colliders);
@@ -220,6 +245,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.coins = 0;
+    lvl.time = 0;
     saveCheckpoint(built.start.pos, built.start.yaw);
     built.exit.setOpen(false);
     built.recipe.setTaken(false);
@@ -300,6 +326,7 @@ export function createGame({ scene, input, hud, menu }) {
     const p = player.state.position;
     const dist = distToBox(point, p, player.half);
     if (dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);
+    hazards.blastCookers(point, R); // pressure cookers in range go off too
   }
 
   /** Nearest enemy along a ray (for baguettes), or Infinity. */
@@ -356,12 +383,20 @@ export function createGame({ scene, input, hud, menu }) {
   function completeLevel() {
     const last = lvl.index === LEVELS.length - 1;
     run.screen = last ? 'win' : 'complete';
+    // Beat the par time for bonus coins.
+    const { par } = level();
+    const bonus = lvl.time <= par.seconds ? par.bonus : 0;
+    if (bonus) {
+      lvl.coins += bonus;
+      addCoins(bonus);
+    }
+    const timing = { time: lvl.time, par: par.seconds, bonus };
     if (last) {
       saveLevelIndex(0);
-      menu.showWin({ totalCoins: getCoins() });
+      menu.showWin({ totalCoins: getCoins(), ...timing });
     } else {
       saveLevelIndex(lvl.index + 1);
-      menu.showLevelComplete({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins() });
+      menu.showLevelComplete({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), ...timing });
     }
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -377,13 +412,16 @@ export function createGame({ scene, input, hud, menu }) {
     const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'));
     if (fired) shoot(fired);
     rockets.tick(dt, enemyHitT);
+    lvl.time += dt;
     if (run.screen) return; // your own blast can kill you
     stepHits.hit = stepHits.killed = false;
-    shots.tick(dt, (origin, d) => enemies.raycastEnemies(origin, d));
+    shots.tick(dt, hitTarget);
     if (stepHits.hit) hud.hitMarker(stepHits.killed);
     enemies.tick(dt, player);
     if (run.screen) return;
     for (const hit of crumbs.tick(dt, player.state.position, player.half)) damagePlayer(hit.damage, hit.from);
+    if (run.screen) return;
+    hazards.tick(dt, player, enemies);
     if (run.screen) return;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : true,
@@ -429,6 +467,8 @@ export function createGame({ scene, input, hud, menu }) {
       gun: guns.active,
       coins: getCoins(),
       goal: `Level ${lvl.index + 1} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
+      time: lvl.time,
+      par: level().par.seconds,
       escaping: lvl.hasRecipe,
       playerPos: player.state.position,
       playerYaw: player.state.yaw,
@@ -451,6 +491,7 @@ export function createGame({ scene, input, hud, menu }) {
     startLevel,
     nextLevel: () => startLevel(Math.min(lvl.index + 1, LEVELS.length - 1)),
     damagePlayer,
+    hazards,
     heal,
     player,
     enemies,

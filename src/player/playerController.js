@@ -31,6 +31,8 @@ export function createPlayer(scene, input, colliders = []) {
     climbing: null, // the ladder you're on, or null
     regrabTimer: 0, // after letting go of a ladder, a moment before you can grab one again
     sliding: false, // standing on a slope too steep to walk
+    speedScale: 1, // walk-in fridges slow you down (set by the hazards)
+    onGrease: false, // standing on a grease spill: you barely grip the floor
   };
   let ladders = [];
   const prevPos = [0, 0, 0];
@@ -58,13 +60,14 @@ export function createPlayer(scene, input, colliders = []) {
     const len = Math.hypot(fx, fz);
     let wishX = 0;
     let wishZ = 0;
+    const speed = walkSpeed * state.speedScale;
     if (len > 0) {
       const sin = Math.sin(state.yaw);
       const cos = Math.cos(state.yaw);
       fx /= len;
       fz /= len;
-      wishX = (fz * sin + fx * cos) * walkSpeed;
-      wishZ = (fz * cos - fx * sin) * walkSpeed;
+      wishX = (fz * sin + fx * cos) * speed;
+      wishZ = (fz * cos - fx * sin) * speed;
     }
 
     const feet = pos[1] - half[1];
@@ -76,7 +79,7 @@ export function createPlayer(scene, input, colliders = []) {
     if (!state.climbing && state.regrabTimer <= 0 && len > 0) {
       for (const l of ladders) {
         const facing = Math.sin(state.yaw) * l.dir[0] + Math.cos(state.yaw) * l.dir[2];
-        const into = (wishX * l.dir[0] + wishZ * l.dir[2]) / walkSpeed; // 1 = walking straight at it
+        const into = (wishX * l.dir[0] + wishZ * l.dir[2]) / speed; // 1 = walking straight at it
         if (facing > 0.5 && into > 0.5 && feet < l.top - 0.05 && onLadder(l, feet)) {
           state.climbing = l;
           state.sliding = false;
@@ -104,7 +107,8 @@ export function createPlayer(scene, input, colliders = []) {
     // (no input in the air keeps your momentum).
     const footing = state.grounded && !state.sliding;
     if (footing || state.climbing || (len > 0 && !state.sliding)) {
-      const accel = footing || state.climbing ? MOVE.groundAccel : MOVE.airAccel;
+      const grip = state.onGrease && footing ? CONFIG.hazards.grease.grip : MOVE.groundAccel;
+      const accel = footing || state.climbing ? grip : MOVE.airAccel;
       const dx = wishX - v[0];
       const dz = wishZ - v[2];
       const d = Math.hypot(dx, dz);
@@ -195,6 +199,8 @@ export function createPlayer(scene, input, colliders = []) {
     state.climbing = null;
     state.regrabTimer = 0;
     state.sliding = false;
+    state.speedScale = 1;
+    state.onGrease = false;
   }
 
   /** Eye position and look direction, for shooting. */
@@ -226,6 +232,15 @@ export function createPlayer(scene, input, colliders = []) {
       state.climbing = null;
       state.coyoteTimer = 0;
       state.jumpBufferTimer = 0;
+    },
+    /** Knocked away (mixer blades): a push that lifts you off the ground. */
+    knock(vx, vy, vz) {
+      state.velocity[0] = vx;
+      state.velocity[1] = vy;
+      state.velocity[2] = vz;
+      state.grounded = false;
+      state.climbing = null;
+      state.coyoteTimer = 0;
     },
     /** Walking speed in m/s (move speed upgrades). */
     setWalkSpeed(v) {

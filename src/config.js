@@ -47,6 +47,50 @@ export const CONFIG = {
     wallMargin: 2, // walls are this much taller than the highest point you can reach
   },
 
+  // Kitchen hazards. They hurt (or slow) enemies too.
+  hazards: {
+    burner: {
+      cycle: 4, // seconds between flares of one burner
+      warning: 0.75, // it glows this long before flaring
+      flare: 1, // the flame lasts this long
+      waveSteps: 4, // neighboring burners flare this many steps apart (a wave rolls across the stove)
+      damage: 20, // once per flare, to anyone standing on it
+      radius: 1, // how far from the burner's middle counts as standing on it
+      flameHeight: 1.8,
+    },
+    oven: {
+      reach: 5, // heat reaches this far from the oven door
+      damagePerSecond: 12, // right at the door; falls to 0 at `reach`
+      tick: 0.25, // heat damage is dealt in chunks this often
+    },
+    fridge: {
+      minSpeed: 0.5, // share of your speed after a long time inside
+      slowTime: 5, // seconds inside to get that slow
+      recoverTime: 2, // seconds after leaving to get your speed back
+      ceilingHeight: 5, // the fridge's own ceiling, above its floor
+    },
+    mixer: {
+      reach: 1.8, // length of the spinning blades from the middle
+      spinSpeed: 1, // turns per second
+      bladeTop: 0.9, // the blades sweep from the floor up to here (jump over them)
+      damage: 15,
+      knockback: 8, // m/s, straight out from the mixer
+      knockUp: 3, // m/s
+      hitCooldown: 0.6, // seconds before the same target can be hit again
+    },
+    grease: {
+      grip: 5, // m/s² of grip on a spill (60 on a normal floor): you keep sliding
+    },
+    cooker: {
+      height: 1.6,
+      health: 15, // one pistol shot blows it up
+      damage: 60, // at the middle of the blast
+      splashRadius: 5,
+      splashMin: 0.25, // share of the damage at the edge
+      chainDelay: 0.15, // seconds before a cooker caught in a blast goes off
+    },
+  },
+
   // Checked by `npm run check-levels`.
   levelLimits: {
     maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters

@@ -8,12 +8,19 @@ const DAMAGE_MARKERS = 4;
  * On-screen HUD: crosshair, hit marker, health, armor, gun and ammo, coins,
  * goal, banner, red hurt flash and damage-direction markers.
  */
+/** Seconds as m:ss. */
+export function formatTime(seconds) {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function createHud() {
   const hud = $('hud');
   const healthFill = $('healthFill');
   const healthText = $('healthText');
   const coinText = $('coinText');
   const goalText = $('goalText');
+  const parTimer = $('parTimer');
   const banner = $('waveBanner');
   const hurtFlash = $('hurtFlash');
   const hitMarker = $('hitMarker');
@@ -50,7 +57,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, playerPos, playerYaw, playing }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -76,6 +83,8 @@ export function createHud() {
       ammoText.classList.toggle('empty', gun.ammo === 0);
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);
+      set(parTimer, 'timer', `${formatTime(time)} / par ${formatTime(par)}`);
+      parTimer.classList.toggle('over', time > par);
       goalText.classList.toggle('escaping', escaping);
 
       bannerTimer = Math.max(0, bannerTimer - tick);

@@ -24,16 +24,23 @@ export const SYMBOLS = {
   f: { cell: 'flour' },
   O: { cell: 'oven' },
   H: { cell: 'shelf' },
+  X: { cell: 'mixer' },
+  U: { cell: 'cooker' },
 };
 
-export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf'];
+/** Cells with something solid on them (you jump onto some; mixers and cookers are hazards). */
+export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'];
 /** Cells you can stand on (at the cell's height from the heights grid). */
 export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter'];
-/** Letters in the optional looks grid: how a raised block looks (never how it plays). */
-export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box' };
+/**
+ * Letters in the optional looks grid: what a cell looks like. Most only change
+ * the look; s (stove) gets burners and ovens, w is a cold walk-in fridge floor,
+ * g is a grease spill, and f on a wall cell makes it a fridge wall.
+ */
+export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box', w: 'cold', g: 'grease' };
 
 export class LevelError extends Error {}
 
@@ -53,6 +60,7 @@ export class LevelError extends Error {}
 export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40 } = {}) {
   const lines = text.replace(/\r/g, '').split('\n');
   let name = file;
+  let par = null; // { seconds, bonus }
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
   let lookLines = null; // lines after 'looks:', if any
@@ -63,6 +71,12 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     const nameMatch = /^name:\s*(.+)$/.exec(trimmed);
     if (nameMatch && gridLines.length === 0) {
       name = nameMatch[1].trim();
+      return;
+    }
+    if (/^par:/.test(trimmed) && gridLines.length === 0) {
+      const m = /^par:\s*(\d+)\s*,\s*bonus\s+(\d+)\s*$/.exec(trimmed);
+      if (!m) throw new LevelError(`${file}, line ${i + 1}: write the par line like 'par: 150, bonus 10' (seconds, then coins).`);
+      par = { seconds: Number(m[1]), bonus: Number(m[2]) };
       return;
     }
     if (/^heights:\s*$/.test(trimmed)) {
@@ -80,6 +94,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     while (list.length && list[list.length - 1].text === '') list.pop();
   }
   if (gridLines.length === 0) throw new LevelError(`${file}: no map grid found`);
+  if (!par) throw new LevelError(`${file}: add a par time line above the map, like 'par: 150, bonus 10' (seconds, then coins).`);
 
   const where = (row, col) => `${file}, line ${gridLines[row].lineNo}, column ${col + 1}`;
   const height = gridLines.length;
@@ -187,9 +202,27 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
             `${file}, line ${lineNo}, column ${col + 1}: unknown look '${ch}'. Use ${Object.keys(LOOKS).join(' ')} (or '.').`,
           );
         }
+        const cell = cells[row]?.[col];
+        if ((ch === 'w' || ch === 'g') && !['floor', 'mixer', 'cooker'].includes(cell)) {
+          const what = ch === 'w' ? "walk-in fridge floor 'w'" : "grease 'g'";
+          throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: ${what} only goes on floor cells; this one is ${cell}.`);
+        }
         looks[row][col] = LOOKS[ch];
       }
     });
+    // Fridge walls must wrap a walk-in fridge.
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        if (cells[row][col] !== 'wall' || looks[row][col] !== 'fridge') continue;
+        const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(
+          ([dc, dr]) => looks[row + dr]?.[col + dc] === 'cold',
+        );
+        if (!near) {
+          const ln = lookLines[row]?.lineNo ?? '?';
+          throw new LevelError(`${file}, line ${ln}, column ${col + 1}: a fridge wall 'f' on a '#' cell has to be next to walk-in fridge floor 'w'.`);
+        }
+      }
+    }
   }
 
   const NAMES = { ladder: "ladder 'L'", ramp: "ramp '/'", stairs: "stairs 'B'" };
@@ -297,7 +330,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
   }
 
-  return { name, file, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where };
+  return { name, file, par, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where };
 }
 
 /** Cells you can stand on. */
