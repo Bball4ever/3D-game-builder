@@ -70,6 +70,7 @@ export const CONFIG = {
       fireInterval: 0.25, // minimum time between shots
       auto: false, // true: keeps firing while Shoot is held
       ammo: null,
+      projectileSpeed: 90, // m/s: shots fly, so lead far moving targets a little
       range: 100,
       recoilKick: 0.06,
     },
@@ -85,6 +86,7 @@ export const CONFIG = {
       fireInterval: 0.9,
       auto: false,
       ammo: 20,
+      projectileSpeed: 60,
       range: 40,
       recoilKick: 0.14,
     },
@@ -96,6 +98,7 @@ export const CONFIG = {
       fireInterval: 0.08,
       auto: true,
       ammo: 150,
+      projectileSpeed: 70,
       range: 100,
       recoilKick: 0.03,
     },
@@ -113,6 +116,22 @@ export const CONFIG = {
       selfDamageScale: 0.5, // your own blasts hurt you this much
       recoilKick: 0.12,
     },
+  },
+
+  // Shot, splat and burst effects. Everything is pooled and capped so it stays
+  // smooth on slow machines; at a cap the oldest one is reused.
+  effects: {
+    maxShots: 60, // shots in the air (normal play peaks around 20)
+    maxSplats: 60,
+    maxParticles: 80,
+    splatLife: 8, // seconds before a splat starts to fade
+    splatFade: 1, // seconds to shrink away
+    particleLife: 0.8,
+    muzzleBlend: 2, // meters over which a shot slides from the muzzle onto your aim line
+    shotgunBurstBits: 14, // sprinkles flying out of a shotgun kill
+    shotgunFloorSprinkles: 10, // sprinkles left on the floor around it
+    blastFlour: 14, // flour puffs from a baguette blast
+    blastCrumbs: 10, // crumbs from a baguette blast
   },
 
   // Shop upgrades. Each has 3 levels; prices are for level 1, 2, 3.

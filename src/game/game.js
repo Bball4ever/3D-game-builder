@@ -7,6 +7,10 @@ import { ENEMY_TYPES } from '../levels/parseLevel.js';
 import { createFlowField } from './pathfinding.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
+import { createLooks, randomSprinkle } from './effectLooks.js';
+import { createShots } from './shots.js';
+import { createSplats } from './splats.js';
+import { createParticles } from './particles.js';
 import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
 import { createPickups } from './pickups.js';
@@ -16,7 +20,7 @@ import { getLoadout, playerStats, resetShop } from './shop.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
- * movement → guns → baguettes → enemies → crumbs → pickups → level triggers.
+ * movement → guns → baguettes → shots → enemies → crumbs → pickups → level triggers.
  * The simulation only runs while playing (mouse locked, no screen open),
  * so pausing freezes everything.
  *
@@ -73,6 +77,62 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => LEVELS[lvl.index];
 
+  // --- Shot effects: flying shots, splats and bursts -------------------------
+  const FX = CONFIG.effects;
+  const looks = createLooks(scene);
+  for (const [name, pool] of Object.entries(looks)) pool.warm(name === 'shot_whisk' ? 24 : 12);
+  const particles = createParticles(looks);
+  const splats = createSplats(looks, enemies);
+  const stepHits = { hit: false, killed: false }; // shots landing this step, for one hit marker
+  const shots = createShots(looks, {
+    onHitEnemy(shot, enemy, point) {
+      const { stats } = shot;
+      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled), stats.id);
+      stepHits.hit = true;
+      stepHits.killed ||= killed;
+      guns.showImpact(point);
+      if (stats.id === 'whisk' && !killed) splats.onEnemy('splat_dollop', enemy, point);
+    },
+    onHitSurface(shot, point, normal) {
+      const id = shot.stats.id;
+      if (id === 'pistol') splats.onSurface('splat_dough', point, normal);
+      else if (id === 'whisk') splats.onSurface('splat_cream', point, normal);
+      else if (id === 'shotgun') splats.onSurface(shot.look.replace('shot_', 'splat_'), point, normal);
+    },
+  });
+
+  /** Damage an enemy with a gun; a kill leaves that gun's kill splat. Returns true on a kill. */
+  function damageEnemy(e, amount, gunId) {
+    const killed = enemies.damage(e, amount);
+    if (killed) killSplat(e, gunId);
+    return killed;
+  }
+
+  /** The mark a kill leaves, matching the gun that made it. */
+  function killSplat(e, gunId) {
+    const feet = [e.pos[0], e.pos[1] - e.half[1], e.pos[2]];
+    if (gunId === 'pistol') {
+      splats.onFloor('splat_bigDough', feet);
+    } else if (gunId === 'whisk') {
+      splats.onFloor('splat_bigCream', feet);
+    } else if (gunId === 'shotgun') {
+      // The enemy bursts into sprinkles that land all around it.
+      particles.burst(() => `bit_${randomSprinkle()}`, e.pos, FX.shotgunBurstBits, { speed: 6, up: 4 });
+      for (let i = 0; i < FX.shotgunFloorSprinkles; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.2 + Math.random() * 1.3;
+        splats.onFloor(`splat_${randomSprinkle()}`, [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
+      }
+    } else if (gunId === 'baguette') {
+      splats.onFloor('splat_flour', feet);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.3 + Math.random() * 0.8;
+        splats.onFloor('splat_crumb', [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
+      }
+    }
+  }
+
   /** Hurt the player. Armor takes its share first, until it runs out. */
   function damagePlayer(amount, from = null) {
     if (run.screen) return;
@@ -122,6 +182,9 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds = new Set(lvl.savedDeadIds);
     crumbs.clear();
     rockets.clear();
+    shots.clear();
+    splats.clear();
+    particles.clear();
     guns.equip(getLoadout());
     guns.setVisible(true);
     placeThings();
@@ -147,6 +210,7 @@ export function createGame({ scene, input, hud, menu }) {
     enemies.setLevel(built.colliders, lvl.flow);
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
+    shots.setColliders(built.colliders);
     pickups.setColliders(built.colliders);
     lvl.hasRecipe = false;
     lvl.usedCheckpoints.clear();
@@ -185,28 +249,15 @@ export function createGame({ scene, input, hud, menu }) {
     return 1 + (stats.falloffMin - 1) * k;
   }
 
-  /** Fire the gun in hand: hitscan pellets, or launch a baguette. */
+  /** Fire the gun in hand: flying shots (pellets, sprinkles, cream), or a baguette. */
   function shoot(stats) {
     const { origin, dir } = player.aim();
-    if (stats.projectileSpeed) {
+    if (stats.splashRadius) {
       rockets.spawn(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
       return;
     }
-    const damage = new Map(); // enemy -> total damage from this shot
-    for (let i = 0; i < (stats.pellets ?? 1); i++) {
-      const d = spreadDir(dir, stats.spread);
-      const wallT = Math.min(raycast(origin, d, lvl.built.colliders), stats.range);
-      const hit = enemies.raycastEnemies(origin, d);
-      if (hit && hit.t < wallT) {
-        damage.set(hit.enemy, (damage.get(hit.enemy) ?? 0) + stats.damage * falloff(stats, hit.t));
-        guns.showImpact(origin.map((o, k) => o + d[k] * hit.t));
-      } else if (wallT < stats.range) {
-        guns.showImpact(origin.map((o, k) => o + d[k] * wallT));
-      }
-    }
-    let killed = false;
-    for (const [enemy, amount] of damage) if (enemies.damage(enemy, amount)) killed = true;
-    if (damage.size) hud.hitMarker(killed);
+    const muzzle = guns.muzzleWorld();
+    for (let i = 0; i < (stats.pellets ?? 1); i++) shots.spawn(origin, spreadDir(dir, stats.spread), stats, muzzle);
   }
 
   /** Distance from a point to the nearest point of a box (center, half size). */
@@ -229,6 +280,9 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** A baguette blast: splash damage falling off with distance, blocked by walls. */
   function explode(point, stats) {
+    // Flour and crumbs burst out.
+    particles.burst('bit_flour', point, FX.blastFlour, { speed: 5, up: 3, gravity: 2, size: 1.2 });
+    particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 7, up: 5 });
     const R = stats.splashRadius;
     const amountAt = (dist) => stats.damage * (1 + (stats.splashMin - 1) * Math.min(1, dist / R));
     let hit = false;
@@ -237,7 +291,7 @@ export function createGame({ scene, input, hud, menu }) {
       const dist = distToBox(point, e.pos, e.half);
       if (dist > R || !clearLine(point, e.pos)) continue;
       hit = true;
-      if (enemies.damage(e, amountAt(dist))) killed = true;
+      if (damageEnemy(e, amountAt(dist), 'baguette')) killed = true;
     }
     if (hit) hud.hitMarker(killed);
     const p = player.state.position;
@@ -304,6 +358,9 @@ export function createGame({ scene, input, hud, menu }) {
     if (fired) shoot(fired);
     rockets.tick(dt, enemyHitT);
     if (run.screen) return; // your own blast can kill you
+    stepHits.hit = stepHits.killed = false;
+    shots.tick(dt, (origin, d) => enemies.raycastEnemies(origin, d));
+    if (stepHits.hit) hud.hitMarker(stepHits.killed);
     enemies.tick(dt, player);
     if (run.screen) return;
     for (const hit of crumbs.tick(dt, player.state.position, player.half)) damagePlayer(hit.damage, hit.from);
@@ -337,6 +394,8 @@ export function createGame({ scene, input, hud, menu }) {
       }
       lvl.built.animate(frameSeconds);
       rockets.animate(frameSeconds);
+      splats.tick(frameSeconds);
+      particles.tick(frameSeconds);
     } else {
       accumulator = 0;
     }
@@ -379,6 +438,9 @@ export function createGame({ scene, input, hud, menu }) {
     pickups,
     guns,
     rockets,
+    shots,
+    splats,
+    particles,
     explode,
     resetProgress,
     run,

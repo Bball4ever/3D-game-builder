@@ -47,6 +47,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Phase 2, Levels: 3 levels from text grid maps, npm run check-levels, flow field pathfinding, enemies that wait until they notice you, find the recipe and escape, checkpoints, Level Complete and You Win screens, saved level progress, Restart from level 1.
 - Phase 3, Shop: shop on the death screen with Guns, Upgrades and Armor tabs, Sprinkle Shotgun, Whisk Blaster, Baguette Launcher, ammo and ammo pickups, gun pick before each life, armor, Reset Progress, fewer donuts, more enemies, the new death rule.
 - Step 1, Shop between levels: Shop button on the Level Complete screen, gun pick before the next level, Next/Previous gun toggle with two guns.
+- Step 2, Gun effects: real flying shots (dough pellets, sprinkles, cream streaks), splats on walls, floors and enemies, kill splats for every gun, shotgun sprinkle bursts, flour and crumb baguette blasts, all pooled Babylon instances with caps in the config.
 
 ## Steps
 
@@ -55,7 +56,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Next gun and Previous gun wrap around, so with two guns they toggle back and forth.
 - Retune prices if needed, since you can now shop more often.
 
-### Step 2: Gun effects
+### Step 2: Gun effects (done)
 Every gun should look like what it shoots.
 - Pistol: small dough pellets that leave a little splat where they hit.
 - Sprinkle Shotgun: fires visible, colorful sprinkles. Enemies it kills burst and leave sprinkles splattered on the floor around them.

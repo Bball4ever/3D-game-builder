@@ -48,6 +48,9 @@ npm run dev
 | `src/game/progress.js` | Saves which level you're on. |
 | `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
+| `src/game/shots.js` | Flying shots for the pistol, shotgun and Whisk Blaster. |
+| `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
+| `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
 | `src/game/shop.js` | Shop prices and purchases (guns, upgrades, armor, loadout), saved to `localStorage`. |
 | `src/game/enemies.js` | Moldy Dough and Crumb Spitter: looks, waking up, chasing. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
