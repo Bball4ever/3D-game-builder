@@ -22,8 +22,36 @@ export const CONFIG = {
 
   player: {
     maxHealth: 100,
-    spawn: [0, 0, -10], // feet position
     hurtFlashTime: 0.35,
+  },
+
+  level: {
+    cellSize: 2, // each map character is a cellSize × cellSize square
+    wallHeight: 3.5,
+    counterHeight: 1, // '=' jump onto it
+    flourHeight: 0.7, // 'f' jump onto it
+    ovenHeight: 2, // 'O' just jumpable
+    shelfHeight: 2.8, // 'H' too tall to jump
+    pickupRadius: 1.2, // recipe, checkpoint and exit trigger distance
+  },
+
+  // Checked by `npm run check-levels`.
+  levelLimits: {
+    maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
+    maxSpitters: 3, // and never more than this many per level
+  },
+
+  enemies: {
+    sightRange: 20, // an idle enemy wakes if it can see you within this distance
+    wakeDistance: 5, // ...or if you come this close, even through a wall
+    sightCheckInterval: 0.2, // how often idle enemies look for you
+  },
+
+  hud: {
+    hitMarkerTime: 0.15,
+    killMarkerTime: 0.3,
+    damageMarkerTime: 1,
+    bannerTime: 2,
   },
 
   pistol: {
@@ -66,16 +94,6 @@ export const CONFIG = {
     damage: 10,
     radius: 0.2,
     lifetime: 6,
-  },
-
-  waves: {
-    firstWaveSize: 3,
-    growthPerWave: 2, // each wave has this many more enemies
-    spitterSharePerWave: 0.15, // Crumb Spitter share grows by this each wave (0 in wave 1)
-    spitterShareMax: 0.5,
-    maxAlive: 15, // the rest of a wave spawns as others die
-    spawnInterval: 0.6, // time between spawns within a wave
-    breakTime: 3, // pause between waves
   },
 
   coins: {

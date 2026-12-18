@@ -1,20 +1,40 @@
 import { CONFIG } from '../config.js';
 
 const $ = (id) => document.getElementById(id);
-const BANNER_TIME = 2;
+const H = CONFIG.hud;
+const DAMAGE_MARKERS = 4;
 
-/** On-screen HUD: crosshair, health, coins, wave, banner and hurt flash. */
+/**
+ * On-screen HUD: crosshair, hit marker, health, coins, goal, banner, red hurt
+ * flash and damage-direction markers.
+ */
 export function createHud() {
   const hud = $('hud');
   const healthFill = $('healthFill');
   const healthText = $('healthText');
   const coinText = $('coinText');
-  const waveText = $('waveText');
+  const goalText = $('goalText');
   const banner = $('waveBanner');
   const hurtFlash = $('hurtFlash');
+  const hitMarker = $('hitMarker');
+
+  // Damage-direction markers: created once, reused oldest-first.
+  const markerLayer = $('damageMarkers');
+  const markers = [];
+  for (let i = 0; i < DAMAGE_MARKERS; i++) {
+    const el = document.createElement('div');
+    el.className = 'damage-marker';
+    markerLayer.append(el);
+    markers.push({ el, from: null, timer: 0, born: 0 });
+  }
+
   let bannerTimer = 0;
   let hurtTimer = 0;
+  let hitTimer = 0;
+  let hitDuration = 1;
+  let hitFresh = false; // a new hit marker skips one countdown so it's always drawn
   let last = 0;
+  let serial = 0;
   const shown = {};
 
   // Only touch the DOM when a value changes.
@@ -25,10 +45,11 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, coins, wave, enemiesLeft, playing }) {
+    update({ health, maxHealth, coins, goal, escaping, playerPos, playerYaw, playing }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
+      const tick = playing ? frame : 0; // timers pause with the game
 
       hud.classList.toggle('playing', playing);
       set(healthText, 'health', String(Math.ceil(health)));
@@ -39,21 +60,54 @@ export function createHud() {
         healthFill.classList.toggle('low', health / maxHealth <= 0.3);
       }
       set(coinText, 'coins', String(coins));
-      set(waveText, 'wave', `Wave ${wave} · ${enemiesLeft} left`);
+      set(goalText, 'goal', goal);
+      goalText.classList.toggle('escaping', escaping);
 
-      if (playing) {
-        bannerTimer = Math.max(0, bannerTimer - frame);
-        hurtTimer = Math.max(0, hurtTimer - frame);
-      }
-      banner.style.opacity = String(Math.min(1, bannerTimer / 0.5));
+      bannerTimer = Math.max(0, bannerTimer - tick);
+      hurtTimer = Math.max(0, hurtTimer - tick);
+      if (hitFresh) hitFresh = false;
+      else hitTimer = Math.max(0, hitTimer - tick);
+      banner.style.opacity = playing ? String(Math.min(1, bannerTimer / 0.5)) : '0'; // hidden behind menus
       hurtFlash.style.opacity = String((hurtTimer / CONFIG.player.hurtFlashTime) * 0.5);
+      hitMarker.style.opacity = hitTimer > 0 ? String(Math.min(1, (hitTimer / hitDuration) * 2)) : '0';
+
+      // Point each damage marker at its source, relative to where you face now.
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (const m of markers) {
+        if (m.fresh) m.fresh = false;
+        else m.timer = Math.max(0, m.timer - tick);
+        if (m.timer <= 0 || !m.from) {
+          m.el.style.opacity = '0';
+          continue;
+        }
+        const angle = Math.atan2(m.from[0] - playerPos[0], m.from[2] - playerPos[2]) - playerYaw;
+        const x = Math.sin(angle) * w * 0.44;
+        const y = -Math.cos(angle) * h * 0.42;
+        m.el.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad)`;
+        m.el.style.opacity = String(Math.min(1, (m.timer / H.damageMarkerTime) * 1.5));
+      }
     },
     showBanner(text) {
       banner.textContent = text;
-      bannerTimer = BANNER_TIME;
+      bannerTimer = H.bannerTime;
     },
-    hurt() {
+    /** Red flash, plus a direction marker if we know where the hit came from. */
+    hurt(from) {
       hurtTimer = CONFIG.player.hurtFlashTime;
+      if (!from) return;
+      const m = markers.reduce((a, b) => (a.born <= b.born ? a : b)); // oldest
+      m.from = [...from];
+      m.timer = H.damageMarkerTime;
+      m.born = ++serial;
+      m.fresh = true;
+    },
+    /** Hit marker on the crosshair: white on a hit, red on a kill. */
+    hitMarker(killed) {
+      hitDuration = killed ? H.killMarkerTime : H.hitMarkerTime;
+      hitTimer = hitDuration;
+      hitFresh = true;
+      hitMarker.classList.toggle('kill', killed);
     },
   };
 }

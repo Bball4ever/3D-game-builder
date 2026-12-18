@@ -11,7 +11,8 @@ const GRAVITY = 20;
  * Things you walk over to collect: coins and healing donuts. They pop out of a
  * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
  */
-export function createPickups(scene, colliders) {
+export function createPickups(scene) {
+  let colliders = [];
   const gold = new StandardMaterial('coinMat', scene);
   gold.diffuseColor = new Color3(1, 0.78, 0.15);
   gold.emissiveColor = new Color3(0.45, 0.3, 0.02);
@@ -45,17 +46,22 @@ export function createPickups(scene, colliders) {
   const pools = { coin: [], donut: [] };
   const live = [];
 
-  function spawn(kind, [x, y, z]) {
+  /**
+   * Add a pickup. Drops pop out (`pop: true`); placed ones from the map sit
+   * still and carry the map `id` so the game can remember they were taken.
+   */
+  function spawn(kind, [x, y, z], { pop = true, id = null } = {}) {
     const mesh = pools[kind].pop() ?? kinds[kind].make();
     mesh.isPickable = false;
     mesh.setEnabled(true);
     const a = Math.random() * Math.PI * 2;
-    const s = CONFIG.coins.popSpeed * (0.4 + Math.random() * 0.6);
+    const s = pop ? CONFIG.coins.popSpeed * (0.4 + Math.random() * 0.6) : 0;
     live.push({
       kind,
+      id,
       mesh,
       pos: [x, y, z],
-      vel: [Math.sin(a) * s, 4 + Math.random() * 2, Math.cos(a) * s],
+      vel: [Math.sin(a) * s, pop ? 4 + Math.random() * 2 : 0, Math.cos(a) * s],
       spin: Math.random() * Math.PI * 2,
       time: 0,
     });
@@ -70,10 +76,11 @@ export function createPickups(scene, colliders) {
   /**
    * Move pickups and collect the ones the player touches.
    * `canCollect(kind)` lets the game refuse (e.g. donuts at full health).
-   * Returns counts collected this step: { coin, donut }.
+   * Returns what was collected this step: { coin, donut, ids } where ids are
+   * the map ids of placed pickups taken.
    */
   function tick(dt, playerPos, playerHalf, canCollect) {
-    const got = { coin: 0, donut: 0 };
+    const got = { coin: 0, donut: 0, ids: [] };
     for (let i = live.length - 1; i >= 0; i--) {
       const p = live[i];
       p.time += dt;
@@ -97,6 +104,7 @@ export function createPickups(scene, colliders) {
         Math.abs(p.pos[1] - playerPos[1]) < playerHalf[1] + 0.5;
       if (near && p.time > 0.3 && canCollect(p.kind)) {
         got[p.kind]++;
+        if (p.id) got.ids.push(p.id);
         free(i);
       }
     }
@@ -107,5 +115,13 @@ export function createPickups(scene, colliders) {
     while (live.length) free(live.length - 1);
   }
 
-  return { live, spawn, tick, clear };
+  return {
+    live,
+    spawn,
+    tick,
+    clear,
+    setColliders(c) {
+      colliders = c;
+    },
+  };
 }

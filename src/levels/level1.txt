@@ -1,0 +1,30 @@
+// Doughm level map. Each character is one 2 m × 2 m cell. Lines starting with // are comments.
+// Legend:
+//   #  wall               .  floor              (space)  outside the level
+//   P  player start       E  exit door (put it in a wall, next to P)
+//   R  secret recipe      C  checkpoint
+//   m  Moldy Dough        s  Crumb Spitter (keep these rare)
+//   d  donut (heals)
+//   =  counter (1 m, jump onto it)       f  flour sacks (0.7 m, jump onto it)
+//   O  oven (2 m, just jumpable)         H  shelf (2.8 m, too tall to jump)
+// Check your map with: npm run check-levels
+
+name: The Back Kitchen
+
+##############################
+#........#.........#.........#
+#..==....#.H.H.H.H.#s...R....#
+#..==..m.#.........#.........#
+#........#.........#..f...f.m#
+#...m.........m....#.........#
+#d.......#.........#.........#
+####.#########.#########.#####
+   #.#       #.#       #.#    
+   #.#       #.#       #.#    
+####.#########.#########.#####
+#............................#
+#..f...m.......C.......O..m..#
+#..f...........m.......O.....#
+#.......====........d........#
+#..P.......m............f....#
+###E##########################

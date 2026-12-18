@@ -74,6 +74,38 @@ button.primary:hover { background: #3d8cf0; }
 #hud.playing #crosshair { display: block; }
 #waveBanner {
   position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 800;
-  color: #ffe7c2; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); opacity: 0;
+  color: #fff1dc; opacity: 0;
+  text-shadow: 0 0 3px #3a1e0c, 0 0 3px #3a1e0c, 0 2px 10px rgba(58, 30, 12, 0.8);
 }
 #hurtFlash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, #d11 100%); opacity: 0; }
+
+/* Level screens */
+.level-info { margin: 0; color: #ffd9a8; font-weight: 600; }
+.panel h1.good { color: #8fe39a; }
+button.link { background: none; border: none; color: #b8c0cc; text-decoration: underline; padding: 4px; font-size: 13px; }
+button.link:hover { background: none; color: #fff; }
+#goalText.escaping { background: rgba(150, 30, 20, 0.7); }
+
+/* Hit marker: four short diagonal strokes around the crosshair */
+#hitMarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+#hitMarker span {
+  position: absolute; width: 9px; height: 2px; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+  left: -4.5px; top: -1px;
+}
+#hitMarker span:nth-child(1) { transform: rotate(45deg) translateX(-11px); }
+#hitMarker span:nth-child(2) { transform: rotate(135deg) translateX(-11px); }
+#hitMarker span:nth-child(3) { transform: rotate(225deg) translateX(-11px); }
+#hitMarker span:nth-child(4) { transform: rotate(315deg) translateX(-11px); }
+#hitMarker.kill span { background: #ff3b30; width: 12px; height: 3px; left: -6px; top: -1.5px; }
+#hitMarker.kill span:nth-child(1) { transform: rotate(45deg) translateX(-13px); }
+#hitMarker.kill span:nth-child(2) { transform: rotate(135deg) translateX(-13px); }
+#hitMarker.kill span:nth-child(3) { transform: rotate(225deg) translateX(-13px); }
+#hitMarker.kill span:nth-child(4) { transform: rotate(315deg) translateX(-13px); }
+
+/* Damage direction: red wedges near the screen edge pointing at the attacker */
+#damageMarkers { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.damage-marker {
+  position: absolute; left: -36px; top: -16px; width: 72px; height: 32px; opacity: 0;
+  background: linear-gradient(to top, rgba(255, 40, 30, 0.45), rgba(255, 30, 20, 0.95));
+  clip-path: polygon(50% 0, 100% 100%, 50% 62%, 0 100%);
+}
