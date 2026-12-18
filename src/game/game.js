@@ -5,34 +5,42 @@ import { LEVELS } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES } from '../levels/parseLevel.js';
 import { createFlowField } from './pathfinding.js';
-import { createPistol } from './weapon.js';
+import { createGuns } from './guns.js';
+import { createRockets } from './rockets.js';
 import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
 import { createPickups } from './pickups.js';
-import { addCoins, getCoins } from './wallet.js';
+import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadLevelIndex, saveLevelIndex } from './progress.js';
+import { getLoadout, playerStats, resetShop } from './shop.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
- * movement → weapon → enemies → crumbs → pickups → level triggers.
+ * movement → guns → baguettes → enemies → crumbs → pickups → level triggers.
  * The simulation only runs while playing (mouse locked, no screen open),
  * so pausing freezes everything.
  *
  * Level rules: grab the recipe (wakes every enemy, opens the exit, saves a
  * checkpoint), then leave through the exit. Dying respawns you at the last
- * checkpoint: killed enemies stay dead, living ones go back to their spots,
- * and anything left on the ground is lost except unpicked map donuts.
+ * checkpoint: enemies killed before reaching it stay dead, enemies killed since
+ * come back, and everyone goes back to their spots. Anything left on the
+ * ground is lost except unpicked map donuts; map ammo comes back every life.
+ * Each life starts with full health, full ammo and your armor.
  */
 export function createGame({ scene, input, hud, menu }) {
   const dt = 1 / CONFIG.tickRate;
   const player = createPlayer(scene, input);
   scene.activeCamera = player.camera;
-  const pistol = createPistol(scene, player.camera);
+  const guns = createGuns(scene, player.camera);
   const crumbs = createCrumbs(scene);
   const pickups = createPickups(scene);
+  const rockets = createRockets(scene, { onExplode: (point, stats) => explode(point, stats) });
 
   const run = {
     health: CONFIG.player.maxHealth,
+    maxHealth: CONFIG.player.maxHealth,
+    armor: 0,
+    maxArmor: 0,
     screen: null, // null while playing; 'dead' | 'complete' | 'win' when a screen is up
   };
 
@@ -45,6 +53,7 @@ export function createGame({ scene, input, hud, menu }) {
     checkpoint: null, // { pos, yaw }
     usedCheckpoints: new Set(),
     deadIds: new Set(), // enemies killed in this level (by map id)
+    savedDeadIds: new Set(), // ...as they were at the last checkpoint: these stay dead
     takenIds: new Set(), // map donuts picked up
     coins: 0, // coins picked up in this level
     nearExit: false,
@@ -64,20 +73,23 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => LEVELS[lvl.index];
 
+  /** Hurt the player. Armor takes its share first, until it runs out. */
   function damagePlayer(amount, from = null) {
     if (run.screen) return;
-    run.health = Math.max(0, run.health - amount);
+    const absorbed = Math.min(run.armor, amount * CONFIG.armor.absorb);
+    run.armor -= absorbed;
+    run.health = Math.max(0, run.health - (amount - absorbed));
     hud.hurt(from);
     if (run.health === 0) {
       run.screen = 'dead';
-      pistol.setVisible(false);
+      guns.setVisible(false);
       menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins() });
       if (document.pointerLockElement) document.exitPointerLock();
     }
   }
 
   function heal(amount) {
-    run.health = Math.min(CONFIG.player.maxHealth, run.health + amount);
+    run.health = Math.min(run.maxHealth, run.health + amount);
   }
 
   /** Put enemies and map donuts in their starting spots (skipping killed/taken ones). */
@@ -90,20 +102,36 @@ export function createGame({ scene, input, hud, menu }) {
         enemies.spawn(t.type, [x, 0, z], { id: t.id, awake: lvl.hasRecipe });
       } else if (t.type === 'donut' && !lvl.takenIds.has(t.id)) {
         pickups.spawn('donut', [x, 0.3, z], { pop: false, id: t.id });
+      } else if (t.type === 'ammo') {
+        pickups.spawn('ammo', [x, 0.3, z], { pop: false });
       }
     }
   }
 
-  /** Start (or restart) at the last checkpoint with full health. */
+  /** Remember the current checkpoint: enemies killed so far stay dead from now on. */
+  function saveCheckpoint(pos, yaw) {
+    lvl.checkpoint = { pos: [...pos], yaw };
+    lvl.savedDeadIds = new Set(lvl.deadIds);
+  }
+
+  /**
+   * Start (or restart) at the last checkpoint with full health, full ammo and
+   * your armor. Enemies killed since that checkpoint come back.
+   */
   function respawn() {
+    lvl.deadIds = new Set(lvl.savedDeadIds);
     crumbs.clear();
-    pistol.reset();
-    pistol.setVisible(true);
+    rockets.clear();
+    guns.equip(getLoadout());
+    guns.setVisible(true);
     placeThings();
+    const stats = playerStats();
+    player.setWalkSpeed(stats.walkSpeed);
     player.reset(lvl.checkpoint.pos, lvl.checkpoint.yaw);
     lvl.flow.reset();
     lvl.nearExit = false;
-    run.health = CONFIG.player.maxHealth;
+    run.maxHealth = run.health = stats.maxHealth;
+    run.maxArmor = run.armor = stats.armor;
     run.screen = null;
   }
 
@@ -118,13 +146,14 @@ export function createGame({ scene, input, hud, menu }) {
     player.setColliders(built.colliders);
     enemies.setLevel(built.colliders, lvl.flow);
     crumbs.setColliders(built.colliders);
+    rockets.setColliders(built.colliders);
     pickups.setColliders(built.colliders);
     lvl.hasRecipe = false;
     lvl.usedCheckpoints.clear();
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.coins = 0;
-    lvl.checkpoint = { pos: built.start.pos, yaw: built.start.yaw };
+    saveCheckpoint(built.start.pos, built.start.yaw);
     built.exit.setOpen(false);
     built.recipe.setTaken(false);
     for (const c of built.checkpoints) c.setActive(false);
@@ -133,18 +162,91 @@ export function createGame({ scene, input, hud, menu }) {
     menu.setLevelInfo({ number: index + 1, name: level().name });
   }
 
-  function shoot() {
-    const { origin, dir } = player.aim();
-    const wallT = Math.min(raycast(origin, dir, lvl.built.colliders), CONFIG.pistol.range);
-    const hit = enemies.raycastEnemies(origin, dir);
-    if (hit && hit.t < wallT) {
-      const killed = enemies.damage(hit.enemy, CONFIG.pistol.damage);
-      hud.hitMarker(killed);
-      pistol.showImpact(origin.map((o, i) => o + dir[i] * hit.t));
-    } else if (wallT < CONFIG.pistol.range) {
-      pistol.showImpact(origin.map((o, i) => o + dir[i] * wallT));
-    }
+  /** A random direction inside a cone of half-angle `spread` around `dir`. */
+  function spreadDir(dir, spread) {
+    if (!spread) return dir;
+    // Two axes perpendicular to dir.
+    const up = Math.abs(dir[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
+    const a = [dir[1] * up[2] - dir[2] * up[1], dir[2] * up[0] - dir[0] * up[2], dir[0] * up[1] - dir[1] * up[0]];
+    const al = Math.hypot(...a);
+    for (let i = 0; i < 3; i++) a[i] /= al;
+    const b = [dir[1] * a[2] - dir[2] * a[1], dir[2] * a[0] - dir[0] * a[2], dir[0] * a[1] - dir[1] * a[0]];
+    const r = Math.tan(spread) * Math.sqrt(Math.random());
+    const th = Math.random() * Math.PI * 2;
+    const d = dir.map((v, i) => v + (a[i] * Math.cos(th) + b[i] * Math.sin(th)) * r);
+    const len = Math.hypot(...d);
+    return d.map((v) => v / len);
   }
+
+  /** Damage multiplier at distance t (the shotgun loses damage with range). */
+  function falloff(stats, t) {
+    if (!stats.falloffEnd) return 1;
+    const k = Math.min(1, Math.max(0, (t - stats.falloffStart) / (stats.falloffEnd - stats.falloffStart)));
+    return 1 + (stats.falloffMin - 1) * k;
+  }
+
+  /** Fire the gun in hand: hitscan pellets, or launch a baguette. */
+  function shoot(stats) {
+    const { origin, dir } = player.aim();
+    if (stats.projectileSpeed) {
+      rockets.spawn(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
+      return;
+    }
+    const damage = new Map(); // enemy -> total damage from this shot
+    for (let i = 0; i < (stats.pellets ?? 1); i++) {
+      const d = spreadDir(dir, stats.spread);
+      const wallT = Math.min(raycast(origin, d, lvl.built.colliders), stats.range);
+      const hit = enemies.raycastEnemies(origin, d);
+      if (hit && hit.t < wallT) {
+        damage.set(hit.enemy, (damage.get(hit.enemy) ?? 0) + stats.damage * falloff(stats, hit.t));
+        guns.showImpact(origin.map((o, k) => o + d[k] * hit.t));
+      } else if (wallT < stats.range) {
+        guns.showImpact(origin.map((o, k) => o + d[k] * wallT));
+      }
+    }
+    let killed = false;
+    for (const [enemy, amount] of damage) if (enemies.damage(enemy, amount)) killed = true;
+    if (damage.size) hud.hitMarker(killed);
+  }
+
+  /** Distance from a point to the nearest point of a box (center, half size). */
+  function distToBox(point, center, half) {
+    let sum = 0;
+    for (let i = 0; i < 3; i++) {
+      const d = Math.max(0, Math.abs(point[i] - center[i]) - half[i]);
+      sum += d * d;
+    }
+    return Math.sqrt(sum);
+  }
+
+  /** Nothing solid between a and b? */
+  function clearLine(a, b) {
+    const d = b.map((v, i) => v - a[i]);
+    const len = Math.hypot(...d);
+    if (len < 1e-6) return true;
+    return raycast(a, d.map((v) => v / len), lvl.built.colliders) >= len - 0.05;
+  }
+
+  /** A baguette blast: splash damage falling off with distance, blocked by walls. */
+  function explode(point, stats) {
+    const R = stats.splashRadius;
+    const amountAt = (dist) => stats.damage * (1 + (stats.splashMin - 1) * Math.min(1, dist / R));
+    let hit = false;
+    let killed = false;
+    for (const e of [...enemies.list]) {
+      const dist = distToBox(point, e.pos, e.half);
+      if (dist > R || !clearLine(point, e.pos)) continue;
+      hit = true;
+      if (enemies.damage(e, amountAt(dist))) killed = true;
+    }
+    if (hit) hud.hitMarker(killed);
+    const p = player.state.position;
+    const dist = distToBox(point, p, player.half);
+    if (dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);
+  }
+
+  /** Nearest enemy along a ray (for baguettes), or Infinity. */
+  const enemyHitT = (origin, dir) => enemies.raycastEnemies(origin, dir)?.t ?? Infinity;
 
   /** Is the player standing at (x, z), on the floor? */
   function playerAt([x, , z]) {
@@ -159,14 +261,14 @@ export function createGame({ scene, input, hud, menu }) {
       built.recipe.setTaken(true);
       built.exit.setOpen(true);
       enemies.wakeAll();
-      lvl.checkpoint = { pos: [...built.recipe.pos], yaw: player.state.yaw };
+      saveCheckpoint(built.recipe.pos, player.state.yaw);
       hud.showBanner('Recipe grabbed! Escape!');
     }
     for (const c of built.checkpoints) {
       if (!lvl.usedCheckpoints.has(c.id) && playerAt(c.pos)) {
         lvl.usedCheckpoints.add(c.id);
         c.setActive(true);
-        lvl.checkpoint = { pos: [...c.pos], yaw: player.state.yaw };
+        saveCheckpoint(c.pos, player.state.yaw);
         hud.showBanner('Checkpoint');
       }
     }
@@ -194,13 +296,20 @@ export function createGame({ scene, input, hud, menu }) {
   function step() {
     player.step(dt);
     lvl.flow.update(player.state.position[0], player.state.position[2]);
-    if (pistol.tick(dt, input.pressed('shoot'))) shoot();
+    if (input.pressed('gun1')) guns.select(0);
+    if (input.pressed('gun2')) guns.select(1);
+    if (input.pressed('nextGun')) guns.cycle(1);
+    if (input.pressed('prevGun')) guns.cycle(-1);
+    const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'));
+    if (fired) shoot(fired);
+    rockets.tick(dt, enemyHitT);
+    if (run.screen) return; // your own blast can kill you
     enemies.tick(dt, player);
     if (run.screen) return;
     for (const hit of crumbs.tick(dt, player.state.position, player.half)) damagePlayer(hit.damage, hit.from);
     if (run.screen) return;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
-      kind === 'donut' ? run.health < CONFIG.player.maxHealth : true,
+      kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : true,
     );
     if (got.coin) {
       lvl.coins += got.coin;
@@ -208,6 +317,10 @@ export function createGame({ scene, input, hud, menu }) {
     }
     for (let i = 0; i < got.donut; i++) heal(CONFIG.donut.heal);
     for (const id of got.ids) lvl.takenIds.add(id);
+    for (let i = 0; i < got.ammo; i++) {
+      const { name, added } = guns.addAmmo(CONFIG.ammoPickup.share);
+      hud.showBanner(`${name} ammo +${added}`);
+    }
     checkTriggers();
   }
 
@@ -223,6 +336,7 @@ export function createGame({ scene, input, hud, menu }) {
         accumulator -= dt;
       }
       lvl.built.animate(frameSeconds);
+      rockets.animate(frameSeconds);
     } else {
       accumulator = 0;
     }
@@ -230,7 +344,10 @@ export function createGame({ scene, input, hud, menu }) {
     player.render(playing() ? accumulator / dt : 1);
     hud.update({
       health: run.health,
-      maxHealth: CONFIG.player.maxHealth,
+      maxHealth: run.maxHealth,
+      armor: run.armor,
+      maxArmor: run.maxArmor,
+      gun: guns.active,
       coins: getCoins(),
       goal: `Level ${lvl.index + 1} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       escaping: lvl.hasRecipe,
@@ -238,6 +355,13 @@ export function createGame({ scene, input, hud, menu }) {
       playerYaw: player.state.yaw,
       playing: playing(),
     });
+  }
+
+  /** Reset Progress: wipe coins, shop purchases and level progress, back to level 1. */
+  function resetProgress() {
+    resetCoins();
+    resetShop();
+    startLevel(0);
   }
 
   startLevel(loadLevelIndex(LEVELS.length));
@@ -253,7 +377,10 @@ export function createGame({ scene, input, hud, menu }) {
     enemies,
     crumbs,
     pickups,
-    pistol,
+    guns,
+    rockets,
+    explode,
+    resetProgress,
     run,
     lvl,
     levels: LEVELS,

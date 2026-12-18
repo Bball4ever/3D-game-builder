@@ -8,7 +8,7 @@ const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the leve
 const GRAVITY = 20;
 
 /**
- * Things you walk over to collect: coins and healing donuts. They pop out of a
+ * Things you walk over to collect: coins, healing donuts and ammo. They pop out of a
  * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
  */
 export function createPickups(scene) {
@@ -20,6 +20,12 @@ export function createPickups(scene) {
   const frosting = new StandardMaterial('donutMat', scene);
   frosting.diffuseColor = new Color3(1, 0.5, 0.72);
   frosting.emissiveColor = new Color3(0.35, 0.12, 0.22);
+  const tin = new StandardMaterial('ammoMat', scene);
+  tin.diffuseColor = new Color3(0.35, 0.75, 0.95);
+  tin.emissiveColor = new Color3(0.08, 0.25, 0.35);
+  const lid = new StandardMaterial('ammoLidMat', scene);
+  lid.diffuseColor = new Color3(1, 0.85, 0.3);
+  lid.emissiveColor = new Color3(0.35, 0.25, 0.05);
 
   const kinds = {
     coin: {
@@ -42,8 +48,22 @@ export function createPickups(scene) {
         return m;
       },
     },
+    ammo: {
+      radius: CONFIG.ammoPickup.pickupRadius,
+      make() {
+        // A sprinkle tin: a blue can with a yellow lid.
+        const can = MeshBuilder.CreateCylinder('ammo', { diameter: 0.34, height: 0.32, tessellation: 14 }, scene);
+        can.material = tin;
+        const top = MeshBuilder.CreateCylinder('ammoLid', { diameter: 0.38, height: 0.07, tessellation: 14 }, scene);
+        top.position.y = 0.18;
+        top.material = lid;
+        top.parent = can;
+        top.isPickable = false;
+        return can;
+      },
+    },
   };
-  const pools = { coin: [], donut: [] };
+  const pools = { coin: [], donut: [], ammo: [] };
   const live = [];
 
   /**
@@ -76,11 +96,11 @@ export function createPickups(scene) {
   /**
    * Move pickups and collect the ones the player touches.
    * `canCollect(kind)` lets the game refuse (e.g. donuts at full health).
-   * Returns what was collected this step: { coin, donut, ids } where ids are
+   * Returns what was collected this step: { coin, donut, ammo, ids } where ids are
    * the map ids of placed pickups taken.
    */
   function tick(dt, playerPos, playerHalf, canCollect) {
-    const got = { coin: 0, donut: 0, ids: [] };
+    const got = { coin: 0, donut: 0, ammo: 0, ids: [] };
     for (let i = live.length - 1; i >= 0; i--) {
       const p = live[i];
       p.time += dt;

@@ -5,8 +5,8 @@ const H = CONFIG.hud;
 const DAMAGE_MARKERS = 4;
 
 /**
- * On-screen HUD: crosshair, hit marker, health, coins, goal, banner, red hurt
- * flash and damage-direction markers.
+ * On-screen HUD: crosshair, hit marker, health, armor, gun and ammo, coins,
+ * goal, banner, red hurt flash and damage-direction markers.
  */
 export function createHud() {
   const hud = $('hud');
@@ -17,6 +17,11 @@ export function createHud() {
   const banner = $('waveBanner');
   const hurtFlash = $('hurtFlash');
   const hitMarker = $('hitMarker');
+  const armorBox = $('armorBox');
+  const armorFill = $('armorFill');
+  const armorText = $('armorText');
+  const gunName = $('gunName');
+  const ammoText = $('ammoText');
 
   // Damage-direction markers: created once, reused oldest-first.
   const markerLayer = $('damageMarkers');
@@ -45,7 +50,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, coins, goal, escaping, playerPos, playerYaw, playing }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, playerPos, playerYaw, playing }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -59,6 +64,16 @@ export function createHud() {
         healthFill.style.width = pct;
         healthFill.classList.toggle('low', health / maxHealth <= 0.3);
       }
+      armorBox.hidden = !maxArmor;
+      set(armorText, 'armor', String(Math.ceil(armor)));
+      const armorPct = maxArmor ? `${(armor / maxArmor) * 100}%` : '0%';
+      if (shown.armorPct !== armorPct) {
+        shown.armorPct = armorPct;
+        armorFill.style.width = armorPct;
+      }
+      set(gunName, 'gun', gun.name);
+      set(ammoText, 'ammo', gun.ammo === null ? '∞' : `${gun.ammo} / ${gun.maxAmmo}`);
+      ammoText.classList.toggle('empty', gun.ammo === 0);
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);
       goalText.classList.toggle('escaping', escaping);

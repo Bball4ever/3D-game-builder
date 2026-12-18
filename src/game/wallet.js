@@ -25,3 +25,15 @@ export function addCoins(n) {
   }
   return coins;
 }
+
+/** Spend coins if you have enough. Returns true if spent. */
+export function spendCoins(n) {
+  if (n > coins) return false;
+  addCoins(-n);
+  return true;
+}
+
+/** Back to zero (Reset Progress). */
+export function resetCoins() {
+  addCoins(-coins);
+}

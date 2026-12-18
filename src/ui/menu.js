@@ -14,17 +14,38 @@ import {
   resetDefaults,
   setSensitivity,
 } from '../input/settings.js';
+import { CONFIG } from '../config.js';
+import { getCoins } from '../game/wallet.js';
+import {
+  GUN_IDS,
+  buy,
+  getLoadout,
+  itemLevel,
+  itemMaxLevel,
+  onShopChange,
+  ownedGuns,
+  playerStats,
+  price,
+  setLoadout,
+} from '../game/shop.js';
 
 const $ = (id) => document.getElementById(id);
 
 /**
- * Start/pause, death, level complete, win and controls settings screens.
+ * Start/pause, death, shop, loadout, level complete, win and settings screens.
  * Settings rows are built from ACTIONS. `getScreen()` says which game screen
  * is up ('dead', 'complete', 'win' or null) when the mouse is released.
  */
 export function createMenu(
   canvas,
-  { getScreen = () => null, onTryAgain = () => {}, onNextLevel = () => {}, onPlayAgain = () => {}, onRestart = () => {} } = {},
+  {
+    getScreen = () => null,
+    onTryAgain = () => {},
+    onNextLevel = () => {},
+    onPlayAgain = () => {},
+    onRestart = () => {},
+    onResetProgress = () => {},
+  } = {},
 ) {
   const menu = $('menu');
   const startPanel = $('startPanel');
@@ -33,6 +54,8 @@ export function createMenu(
   const deathPanel = $('deathPanel');
   const completePanel = $('completePanel');
   const winPanel = $('winPanel');
+  const shopPanel = $('shopPanel');
+  const loadoutPanel = $('loadoutPanel');
   const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
@@ -85,7 +108,15 @@ export function createMenu(
       if (getScreen() === screen) action();
       play();
     });
-  screenButton('tryAgainBtn', 'dead', onTryAgain);
+  // Try Again: pick a gun first if you own more than the pistol.
+  $('tryAgainBtn').addEventListener('click', () => {
+    if (getScreen() === 'dead' && ownedGuns().length > 1) {
+      showLoadout();
+      return;
+    }
+    if (getScreen() === 'dead') onTryAgain();
+    play();
+  });
   screenButton('nextLevelBtn', 'complete', onNextLevel);
   screenButton('playAgainBtn', 'win', onPlayAgain);
   restartBtn.addEventListener('click', () => {
@@ -101,7 +132,8 @@ export function createMenu(
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    for (const p of [startPanel, settingsPanel, deathPanel, completePanel, winPanel]) p.hidden = p !== panel;
+    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel];
+    for (const p of all) p.hidden = p !== panel;
   }
   function showStart() {
     showPanel(startPanel);
@@ -111,6 +143,9 @@ export function createMenu(
   function showSettings() {
     showPanel(settingsPanel);
     bindingMessage.textContent = '';
+    $('resetConfirm').hidden = true;
+    $('resetProgressBtn').hidden = false;
+    $('resetMessage').textContent = '';
   }
   $('settingsBtn').addEventListener('click', showSettings);
   $('backBtn').addEventListener('click', showStart);
@@ -119,8 +154,162 @@ export function createMenu(
     const move = ['forward', 'left', 'back', 'right'].map((id) => bindingLabel(getBinding(id))).join('');
     $('controlsHint').textContent =
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
-      `${bindingLabel(getBinding('shoot'))} to shoot · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('shoot'))} to shoot · ` +
+      `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · Mouse to look · Esc to pause`;
   }
+
+  // --- Reset Progress -----------------------------------------------------
+  $('resetProgressBtn').addEventListener('click', () => {
+    $('resetConfirm').hidden = false;
+    $('resetProgressBtn').hidden = true;
+    $('resetMessage').textContent = '';
+  });
+  $('resetNoBtn').addEventListener('click', () => {
+    $('resetConfirm').hidden = true;
+    $('resetProgressBtn').hidden = false;
+  });
+  $('resetYesBtn').addEventListener('click', () => {
+    onResetProgress();
+    started = false;
+    playBtn.textContent = 'Click to play';
+    $('resetConfirm').hidden = true;
+    $('resetProgressBtn').hidden = false;
+    $('resetMessage').textContent = 'Progress reset. Back to level 1 with 0 coins.';
+  });
+
+  // --- Shop ---------------------------------------------------------------
+  const shopList = $('shopList');
+  const tabs = [...document.querySelectorAll('#shopPanel .tab')];
+  let shopTab = 'guns';
+  const G = CONFIG.guns;
+  const U = CONFIG.upgrades;
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const gunDescriptions = {
+    shotgun: 'Wide spread of sprinkles. Strong up close, slow to fire.',
+    whisk: 'Hold to fire. Very fast, low damage per shot.',
+    baguette: 'Slow explosive baguette with splash damage. The splash can hurt you too.',
+  };
+
+  function shopRow({ name, desc, item }) {
+    const row = document.createElement('div');
+    row.className = 'shop-item';
+    const title = document.createElement('span');
+    title.className = 'name';
+    title.textContent = name;
+    const text = document.createElement('span');
+    text.className = 'desc';
+    text.textContent = desc;
+    const button = document.createElement('button');
+    button.dataset.item = item;
+    const cost = price(item);
+    if (cost === null) {
+      row.classList.add('maxed');
+      button.textContent = item.startsWith('gun:') ? 'Owned' : 'Max';
+      button.disabled = true;
+    } else {
+      button.textContent = `Buy · ${cost}`;
+      button.disabled = cost > getCoins();
+      button.addEventListener('click', () => buy(item));
+    }
+    row.append(title, text, button);
+    return row;
+  }
+
+  function heading(text) {
+    const h = document.createElement('p');
+    h.className = 'shop-heading';
+    h.textContent = text;
+    return h;
+  }
+
+  const levelText = (item) => `Level ${itemLevel(item)}/${itemMaxLevel(item)}`;
+
+  function renderShop() {
+    $('shopCoins').textContent = String(getCoins());
+    $('deathTotalCoins').textContent = String(getCoins());
+    for (const t of tabs) t.classList.toggle('active', t.dataset.tab === shopTab);
+    const rows = [];
+    if (shopTab === 'guns') {
+      for (const id of GUN_IDS.filter((g) => g !== 'pistol')) {
+        const ammo = G[id].ammo;
+        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${ammo} ammo.`, item: `gun:${id}` }));
+      }
+    } else if (shopTab === 'upgrades') {
+      for (const id of ownedGuns()) {
+        rows.push(heading(G[id].name));
+        rows.push(shopRow({ name: 'Damage', desc: `${levelText(`up:${id}:damage`)} · +${pct(U.damageStep)} damage per level`, item: `up:${id}:damage` }));
+        rows.push(shopRow({ name: 'Fire rate', desc: `${levelText(`up:${id}:fireRate`)} · +${pct(U.fireRateStep)} fire rate per level`, item: `up:${id}:fireRate` }));
+        if (G[id].ammo !== null) {
+          rows.push(shopRow({ name: 'Ammo capacity', desc: `${levelText(`up:${id}:ammo`)} · +${pct(U.ammoStep)} ammo per level`, item: `up:${id}:ammo` }));
+        }
+      }
+      rows.push(heading('You'));
+      const stats = playerStats();
+      rows.push(shopRow({ name: 'Max health', desc: `${levelText('health')} · now ${stats.maxHealth}, +${U.maxHealth.step} per level`, item: 'health' }));
+      rows.push(shopRow({ name: 'Move speed', desc: `${levelText('speed')} · now ${stats.walkSpeed} m/s, +${U.moveSpeed.step} per level`, item: 'speed' }));
+      if (ownedGuns().length === 1) {
+        const p = document.createElement('p');
+        p.className = 'shop-empty';
+        p.textContent = 'Buy a gun to upgrade it too.';
+        rows.splice(3, 0, p);
+      }
+    } else {
+      const level = itemLevel('armor');
+      const levels = CONFIG.armor.levels;
+      const next = level < levels.length ? `, next level ${levels[level]}` : '';
+      rows.push(
+        shopRow({
+          name: 'Armor',
+          desc: `${levelText('armor')} · start each life with ${playerStats().armor} armor${next}. ` +
+            `Armor takes ${Math.round(CONFIG.armor.absorb * 3)}/3 of the damage until it runs out.`,
+          item: 'armor',
+        }),
+      );
+    }
+    shopList.replaceChildren(...rows);
+  }
+  for (const t of tabs) {
+    t.addEventListener('click', () => {
+      shopTab = t.dataset.tab;
+      renderShop();
+    });
+  }
+  onShopChange(renderShop);
+  $('shopBtn').addEventListener('click', () => {
+    renderShop();
+    showPanel(shopPanel);
+  });
+  $('shopBackBtn').addEventListener('click', () => {
+    $('deathTotalCoins').textContent = String(getCoins());
+    showPanel(getScreen() === 'dead' ? deathPanel : startPanel);
+  });
+
+  // --- Loadout --------------------------------------------------------------
+  function showLoadout() {
+    const list = $('loadoutList');
+    const picked = getLoadout();
+    const buttons = ownedGuns()
+      .filter((id) => id !== 'pistol')
+      .map((id) => {
+        const b = document.createElement('button');
+        b.dataset.gun = id;
+        b.textContent = G[id].name;
+        b.classList.toggle('picked', id === picked);
+        b.classList.toggle('primary', id === picked);
+        b.addEventListener('click', () => {
+          if (getScreen() === 'dead') {
+            setLoadout(id);
+            onTryAgain();
+          }
+          play();
+        });
+        return b;
+      });
+    list.replaceChildren(...buttons);
+    showPanel(loadoutPanel);
+  }
+  $('loadoutBackBtn').addEventListener('click', () => showPanel(deathPanel));
 
   // --- Key bindings -------------------------------------------------------
   for (const action of ACTIONS) {
@@ -146,7 +335,7 @@ export function createMenu(
 
   function startListening(actionId) {
     listeningFor = actionId;
-    bindingMessage.textContent = 'Press a key or click a mouse button. Esc to cancel.';
+    bindingMessage.textContent = 'Press a key, click a mouse button or scroll the wheel. Esc to cancel.';
     renderBindings();
   }
 
@@ -211,6 +400,17 @@ export function createMenu(
       if (listeningFor || swallowClick) e.preventDefault();
     },
     true,
+  );
+  // The wheel can be bound too (handy for switching guns).
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!listeningFor || e.deltaY === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      finishListening(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
+    },
+    { capture: true, passive: false },
   );
   // Right/middle clicks don't fire 'click', so clear the flag on mouseup too.
   window.addEventListener('mouseup', () => setTimeout(() => (swallowClick = false), 0), true);

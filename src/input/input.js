@@ -42,6 +42,17 @@ export function createInput(canvas) {
     if (enabled) e.preventDefault();
   });
 
+  // Each wheel notch is a press of 'WheelUp' or 'WheelDown'.
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!enabled || e.deltaY === 0) return;
+      e.preventDefault();
+      pressedCodes.add(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
+    },
+    { passive: false },
+  );
+
   document.addEventListener('mousemove', (e) => {
     if (!enabled) return;
     mouseDX += e.movementX;

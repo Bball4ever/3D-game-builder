@@ -4,8 +4,9 @@
 // input.isDown('<id>') or input.pressed('<id>').
 //
 // Bindings are KeyboardEvent.code strings (layout-independent, e.g. 'KeyW',
-// 'Space') or mouse buttons as 'MouseN' ('Mouse0' left, 'Mouse1' middle,
-// 'Mouse2' right).
+// 'Space'), mouse buttons as 'MouseN' ('Mouse0' left, 'Mouse1' middle,
+// 'Mouse2' right), or the mouse wheel as 'WheelUp' / 'WheelDown'. Wheel
+// bindings only work for press actions (input.pressed), not held ones.
 export const ACTIONS = [
   { id: 'forward', label: 'Move forward', default: 'KeyW' },
   { id: 'back', label: 'Move back', default: 'KeyS' },
@@ -13,6 +14,10 @@ export const ACTIONS = [
   { id: 'right', label: 'Move right', default: 'KeyD' },
   { id: 'jump', label: 'Jump', default: 'Space' },
   { id: 'shoot', label: 'Shoot', default: 'Mouse0' },
+  { id: 'gun1', label: 'Pistol', default: 'Digit1' },
+  { id: 'gun2', label: 'Second gun', default: 'Digit2' },
+  { id: 'nextGun', label: 'Next gun', default: 'WheelDown' },
+  { id: 'prevGun', label: 'Previous gun', default: 'WheelUp' },
 ];
 
 export const DEFAULT_SENSITIVITY = 1;
@@ -47,6 +52,8 @@ const SPECIAL_NAMES = {
   Comma: ',',
   Period: '.',
   Slash: '/',
+  WheelUp: 'Wheel up',
+  WheelDown: 'Wheel down',
 };
 
 /** Human-readable name for a binding code, e.g. 'KeyW' -> 'W'. */

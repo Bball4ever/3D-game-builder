@@ -22,7 +22,7 @@ for (const file of files) {
       console.log(
         `✓ ${file} (${level.name}): ${level.width}×${level.height} cells, ` +
           `${count('moldyDough')} Moldy Dough, ${count('crumbSpitter')} Crumb Spitters (${enemies} enemies), ` +
-          `${count('checkpoint')} checkpoints, ${count('donut')} donuts`,
+          `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo`,
       );
     }
   } catch (err) {
