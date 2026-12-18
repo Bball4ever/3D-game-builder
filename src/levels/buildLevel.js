@@ -3,9 +3,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { CONFIG, NAV_OPTIONS } from '../config.js';
 import { makeBox } from '../physics/collision.js';
-import { isWalkable } from './parseLevel.js';
 import { createNav } from './navigation.js';
 
 const L = CONFIG.level;
@@ -40,8 +40,34 @@ function getMaterials(scene) {
     checkpointOn: mat('checkpointOnMat', [0.4, 0.8, 1], [0.25, 0.6, 0.9]),
     recipe: mat('recipeMat', [1, 0.95, 0.75], [0.8, 0.7, 0.35]),
     recipeInk: mat('recipeInkMat', [0.5, 0.2, 0.1], [0.3, 0.1, 0.05]),
-    platform: mat('platformMat', [0.74, 0.56, 0.36]),
-    platformTop: mat('platformTopMat', [0.86, 0.72, 0.52]),
+    // Giant kitchen (you're bread roll sized).
+    cabinet: mat('cabinetMat', [0.62, 0.42, 0.26]),
+    cabinetDoor: mat('cabinetDoorMat', [0.7, 0.5, 0.32]),
+    handle: mat('handleMat', [0.78, 0.78, 0.8]),
+    stone: mat('stoneMat', [0.86, 0.85, 0.82]),
+    backsplash: mat('backsplashMat', [0.9, 0.95, 0.96]),
+    island: mat('islandMat', [0.42, 0.55, 0.62]),
+    butcherBlock: mat('butcherBlockMat', [0.85, 0.66, 0.42]),
+    stoveTop: mat('stoveTopMat', [0.12, 0.12, 0.14]),
+    stoveFront: mat('stoveFrontMat', [0.78, 0.78, 0.8]),
+    burner: mat('burnerMat', [1, 0.35, 0.05], [0.95, 0.3, 0.02]),
+    sinkMetal: mat('sinkMetalMat', [0.72, 0.74, 0.78]),
+    sinkBasin: mat('sinkBasinMat', [0.35, 0.38, 0.42]),
+    fridge: mat('fridgeMat', [0.95, 0.96, 0.97]),
+    shelfWood: mat('shelfWoodMat', [0.72, 0.52, 0.32]),
+    box: mat('boxMat', [0.78, 0.6, 0.38]),
+    tape: mat('tapeMat', [0.88, 0.8, 0.6]),
+    butter: mat('butterMat', [1, 0.9, 0.45]),
+    wrapper: mat('wrapperMat', [0.95, 0.95, 0.92]),
+    paperBag: mat('paperBagMat', [0.82, 0.7, 0.52]),
+    tin: mat('tinMat', [0.75, 0.76, 0.8]),
+    tinLabel: mat('tinLabelMat', [0.85, 0.25, 0.15]),
+    cereal: mat('cerealMat', [0.95, 0.75, 0.15]),
+    cerealLogo: mat('cerealLogoMat', [0.85, 0.2, 0.2]),
+    ceiling: mat('ceilingMat', [0.96, 0.94, 0.9], [0.62, 0.6, 0.56]),
+    ceilingLight: mat('ceilingLightMat', [1, 0.98, 0.9], [1, 0.95, 0.8]),
+    spoon: mat('spoonMat', [0.76, 0.56, 0.34]),
+    tile: tileMaterial(scene),
     board: mat('boardMat', [0.82, 0.62, 0.38]),
     books: [mat('bookRedMat', [0.72, 0.18, 0.16]), mat('bookBlueMat', [0.2, 0.35, 0.7]), mat('bookGreenMat', [0.25, 0.55, 0.3])],
     ladder: mat('ladderMat', [0.6, 0.6, 0.64]),
@@ -49,6 +75,23 @@ function getMaterials(scene) {
     toasterGlow: mat('toasterGlowMat', [1, 0.4, 0.1], [0.9, 0.3, 0.05]),
   };
   return materials;
+}
+
+/** Checkered kitchen tiles: one small generated texture, repeated. */
+function tileMaterial(scene) {
+  const tex = new DynamicTexture('tileTex', { width: 64, height: 64 }, scene, false);
+  const ctx = tex.getContext();
+  ctx.fillStyle = '#f2ece0';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#4a5a6a';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillRect(32, 32, 32, 32);
+  tex.update();
+  tex.wrapU = tex.wrapV = 1; // wrap
+  const m = new StandardMaterial('tileMat', scene);
+  m.diffuseTexture = tex;
+  m.specularColor = new Color3(0.15, 0.15, 0.15);
+  return m;
 }
 
 /** World position of a cell's center at floor height: [x, 0, z]. Map top is +Z. */
@@ -92,41 +135,139 @@ export function buildLevel(scene, level) {
   // Floor: one plane under the whole map, with a thick collider.
   const W = level.width * CS;
   const D = level.height * CS;
+  const merge = (mesh, material) => {
+    mesh.material = material;
+    if (!toMerge.has(material)) toMerge.set(material, []);
+    toMerge.get(material).push(mesh);
+    return mesh;
+  };
+
+  // Floor: checkered tiles, 4 m squares (one texture repeat = 2 × 2 tiles).
   const floor = MeshBuilder.CreateGround('floor', { width: W, height: D }, scene);
   floor.position.set(W / 2, 0, -D / 2);
-  floor.material = M.floor;
+  floor.material = M.tile;
+  M.tile.diffuseTexture.uScale = W / 8;
+  M.tile.diffuseTexture.vScale = D / 8;
   floor.parent = root;
   colliders.push(makeBox([0, -1, -D], [W, 0, 0]));
 
   const cellHeight = (col, row) =>
     col >= 0 && row >= 0 && col < level.width && row < level.height ? level.heights[row][col] : 0;
+  const lookAt = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
   let maxFloor = 0;
   for (const r of level.heights) for (const h of r) maxFloor = Math.max(maxFloor, h);
   // Walls are always taller than anything you can reach, even with a toaster
   // pad on the highest floor.
   const wallHeight = Math.max(L.wallHeight, maxFloor + L.toasterHeight + L.wallMargin);
 
-  // Raised floor: merge runs of cells with the same height in each row.
+  // Ceiling with a few big glowing light panels.
+  const ceiling = MeshBuilder.CreateGround('ceiling', { width: W, height: D }, scene);
+  ceiling.rotation.x = Math.PI; // face down
+  ceiling.position.set(W / 2, wallHeight, -D / 2);
+  ceiling.material = M.ceiling;
+  ceiling.parent = root;
+  for (let x = 16; x < W - 4; x += 24) {
+    for (let z = 12; z < D - 4; z += 20) {
+      addBox('ceilingLight', { width: 6, height: 0.2, depth: 3 }, [x, wallHeight - 0.1, -z], M.ceilingLight, { collide: false });
+    }
+  }
+
+  /** Neighbor cell's floor height, or Infinity for walls/outside (no face to decorate). */
+  const sideHeight = (col, row) => {
+    if (col < 0 || row < 0 || col >= level.width || row >= level.height) return Infinity;
+    return level.cells[row][col] === 'wall' || level.cells[row][col] === 'void' ? Infinity : cellHeight(col, row);
+  };
+  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // [dCol, dRow]
+  /** A thin panel on the face of cell (col,row) facing (dc,dr), from y0 to y1. */
+  const facePanel = (col, row, dc, dr, y0, y1, material, { width = CS * 0.86, out = 0.04, along = 0 } = {}) => {
+    const [x, , z] = cellCenter(col, row);
+    const ux = dc;
+    const uz = -dr;
+    const px = x + ux * (CS / 2 + out / 2) + (uz !== 0 ? along : 0);
+    const pz = z + uz * (CS / 2 + out / 2) + (ux !== 0 ? along : 0);
+    const size = ux !== 0 ? { width: out, height: y1 - y0, depth: width } : { width, height: y1 - y0, depth: out };
+    return addBox('panel', size, [px, (y0 + y1) / 2, pz], material, { collide: false });
+  };
+
+  // Raised floor: merge runs of cells with the same height and look in each row.
+  const TOPS = { counter: M.stone, island: M.butcherBlock, stove: M.stoveTop, sink: M.sinkMetal, fridge: M.fridge, shelf: M.shelfWood, box: M.box };
+  const BODIES = { counter: M.cabinet, island: M.island, stove: M.stoveFront, sink: M.cabinet, fridge: M.fridge, shelf: M.shelfWood, box: M.box };
+  const raised = (col, row) => cellHeight(col, row) > 0 && level.cells[row][col] !== 'wall' && level.cells[row][col] !== 'void';
   for (let row = 0; row < level.height; row++) {
     let col = 0;
     while (col < level.width) {
-      const h = cellHeight(col, row);
-      if (h <= 0 || !isWalkable(level.cells[row][col])) {
+      if (!raised(col, row)) {
         col++;
         continue;
       }
+      const h = cellHeight(col, row);
+      const look = lookAt(col, row);
       const start = col;
-      while (col < level.width && cellHeight(col, row) === h && isWalkable(level.cells[row][col])) col++;
+      while (col < level.width && raised(col, row) && cellHeight(col, row) === h && lookAt(col, row) === look) col++;
       const len = col - start;
       const [x0, , z] = cellCenter(start, row);
       const x = x0 + ((len - 1) * CS) / 2;
-      addBox('platform', { width: len * CS, height: h - 0.1, depth: CS }, [x, (h - 0.1) / 2, z], M.platform, { collide: false });
-      addBox('platformTop', { width: len * CS, height: 0.1, depth: CS }, [x, h - 0.05, z], M.platformTop, { collide: false });
+      const topT = look === 'fridge' ? 0.05 : 0.25;
+      addBox('raised', { width: len * CS, height: h - topT, depth: CS }, [x, (h - topT) / 2, z], BODIES[look], { collide: false });
+      addBox('raisedTop', { width: len * CS, height: topT, depth: CS }, [x, h - topT / 2, z], TOPS[look], { collide: false });
       colliders.push(makeBox([x - (len * CS) / 2, 0, z - CS / 2], [x + (len * CS) / 2, h, z + CS / 2]));
     }
   }
 
-  // Walls: merge runs of wall cells in each row into one box.
+  // Details on raised blocks: doors on faces you can see, burners, sinks, shelves.
+  for (let row = 0; row < level.height; row++) {
+    for (let col = 0; col < level.width; col++) {
+      if (!raised(col, row)) continue;
+      const h = cellHeight(col, row);
+      const look = lookAt(col, row);
+      const [x, , z] = cellCenter(col, row);
+      for (const [dc, dr] of SIDES) {
+        const nh = sideHeight(col + dc, row + dr);
+        if (nh >= h - 1) continue; // hidden or nearly flush
+        const y0 = Math.max(nh, 0) + 0.3;
+        const y1 = h - 0.5;
+        if (look === 'counter' || look === 'sink' || look === 'island') {
+          facePanel(col, row, dc, dr, y0, y1, M.cabinetDoor);
+          facePanel(col, row, dc, dr, y1 - 1, y1 - 0.4, M.handle, { width: 0.8, out: 0.14 });
+        } else if (look === 'stove') {
+          facePanel(col, row, dc, dr, y0, y1, M.stoveTop, { width: CS * 0.8 });
+          facePanel(col, row, dc, dr, y1 - 0.8, y1 - 0.5, M.handle, { width: 1.4, out: 0.16 });
+        } else if (look === 'fridge') {
+          facePanel(col, row, dc, dr, y0 + 1, y1 - 1, M.handle, { width: 0.18, out: 0.2, along: 0.7 });
+        } else if (look === 'shelf') {
+          for (let y = Math.max(nh, 0) + 2.5; y < h - 0.5; y += 2.5) {
+            facePanel(col, row, dc, dr, y - 0.15, y, M.cabinet, { width: CS, out: 0.3 });
+            // Jars sitting on the shelf
+            facePanel(col, row, dc, dr, y, y + 1.4, M.jar, { width: 0.7, out: 0.6, along: (col + row) % 2 ? 0.4 : -0.4 });
+          }
+        } else if (look === 'box') {
+          facePanel(col, row, dc, dr, y1 - 0.2, y1 + 0.3, M.tape, { width: CS, out: 0.03 });
+        }
+      }
+      if (look === 'stove') {
+        // One big burner ring per cell, glowing like fire (it doesn't hurt until the hazards step).
+        const ring = MeshBuilder.CreateTorus('burner', { diameter: 1.4, thickness: 0.16, tessellation: 20 }, scene);
+        ring.position.set(x, h + 0.04, z);
+        merge(ring, M.burner);
+        const inner = MeshBuilder.CreateTorus('burner', { diameter: 0.7, thickness: 0.12, tessellation: 16 }, scene);
+        inner.position.set(x, h + 0.04, z);
+        merge(inner, M.burner);
+      } else if (look === 'sink') {
+        addBox('basin', { width: CS * 0.8, height: 0.04, depth: CS * 0.8 }, [x, h + 0.02, z], M.sinkBasin, { collide: false });
+        const first = lookAt(col - 1, row) !== 'sink' && lookAt(col, row - 1) !== 'sink';
+        if (first) {
+          // A tap at the back corner of the sink.
+          addBox('tap', { width: 0.3, height: 1.8, depth: 0.3 }, [x - 0.6, h + 0.9, z + 0.6], M.handle, { collide: false });
+          addBox('tap', { width: 0.25, height: 0.25, depth: 1.1 }, [x - 0.6, h + 1.7, z + 0.15], M.handle, { collide: false });
+        }
+      } else if (look === 'box') {
+        addBox('tape', { width: CS, height: 0.02, depth: 0.4 }, [x, h + 0.01, z], M.tape, { collide: false });
+      }
+    }
+  }
+
+  // Walls: giant cabinets. One box per row run, plus cabinet doors, a counter
+  // top band and upper cabinets on faces that look into the level.
   for (let row = 0; row < level.height; row++) {
     let col = 0;
     while (col < level.width) {
@@ -140,54 +281,65 @@ export function buildLevel(scene, level) {
       const [x0, , z] = cellCenter(start, row);
       const x = x0 + ((len - 1) * CS) / 2;
       addBox('wall', { width: len * CS, height: wallHeight, depth: CS }, [x, wallHeight / 2, z], M.wall);
-      addBox('trim', { width: len * CS + 0.02, height: 0.25, depth: CS + 0.02 }, [x, 0.125, z], M.wallTrim, { collide: false });
+    }
+  }
+  const counterTopY = 3 * L.heightUnit; // the cabinets' own counter top line, like the counters (digit 3)
+  for (let row = 0; row < level.height; row++) {
+    for (let col = 0; col < level.width; col++) {
+      if (level.cells[row][col] !== 'wall') continue;
+      for (const [dc, dr] of SIDES) {
+        const nh = sideHeight(col + dc, row + dr);
+        if (nh === Infinity) continue;
+        const exitHere = level.exit.col === col + dc && level.exit.row === row + dr;
+        if (exitHere) continue;
+        if (nh < counterTopY - 1) {
+          facePanel(col, row, dc, dr, nh + 0.3, counterTopY - 0.4, M.cabinetDoor);
+          facePanel(col, row, dc, dr, counterTopY - 1.2, counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
+          facePanel(col, row, dc, dr, counterTopY - 0.3, counterTopY, M.stone, { width: CS, out: 0.6 });
+        }
+        const upper0 = Math.max(nh, counterTopY) + 3.5;
+        facePanel(col, row, dc, dr, Math.max(nh, counterTopY), upper0, M.backsplash, { width: CS, out: 0.02 });
+        if (upper0 + 2 < wallHeight) facePanel(col, row, dc, dr, upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), M.cabinetDoor);
+      }
     }
   }
 
-  // Obstacles
+  // Clutter at your scale (same sizes as before, so they play the same).
   for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
       const cell = level.cells[row][col];
       const [x, , z] = cellCenter(col, row);
+      const y = cellHeight(col, row);
       if (cell === 'counter') {
+        // Butter block, half unwrapped.
         const h = L.counterHeight;
-        addBox('counter', { width: CS, height: h - 0.08, depth: CS * 0.9 }, [x, (h - 0.08) / 2, z], M.counter, { collide: false });
-        addBox('counterTop', { width: CS, height: 0.08, depth: CS * 0.9 }, [x, h - 0.04, z], M.counterTop, { collide: false });
-        colliders.push(makeBox([x - CS / 2, 0, z - CS * 0.45], [x + CS / 2, h, z + CS * 0.45]));
+        addBox('butter', { width: CS, height: h, depth: CS * 0.9 }, [x, y + h / 2, z], M.butter, { collide: false });
+        addBox('wrapper', { width: CS + 0.02, height: h * 0.45, depth: CS * 0.92 }, [x, y + h * 0.225, z], M.wrapper, { collide: false });
+        colliders.push(makeBox([x - CS / 2, y, z - CS * 0.45], [x + CS / 2, y + h, z + CS * 0.45]));
       } else if (cell === 'flour') {
+        // A slumped paper flour bag.
         const h = L.flourHeight;
-        // Two slumped sacks side by side
-        for (const dx of [-0.42, 0.42]) {
-          const sack = MeshBuilder.CreateSphere('flourSack', { diameter: 1, segments: 8 }, scene);
-          sack.scaling.set(0.8, h * 1.1, 1.5);
-          sack.position.set(x + dx, h * 0.48, z);
-          sack.material = M.flour;
-          if (!toMerge.has(M.flour)) toMerge.set(M.flour, []);
-          toMerge.get(M.flour).push(sack);
-        }
-        colliders.push(makeBox([x - 0.85, 0, z - 0.8], [x + 0.85, h, z + 0.8]));
+        const bag = MeshBuilder.CreateSphere('flourBag', { diameter: 1, segments: 8 }, scene);
+        bag.scaling.set(1.7, h * 1.15, 1.5);
+        bag.position.set(x, y + h * 0.5, z);
+        merge(bag, M.paperBag);
+        colliders.push(makeBox([x - 0.85, y, z - 0.8], [x + 0.85, y + h, z + 0.8]));
       } else if (cell === 'oven') {
+        // A giant tin can with a label.
         const h = L.ovenHeight;
-        addBox('oven', { width: CS * 0.9, height: h, depth: CS * 0.9 }, [x, h / 2, z], M.oven);
-        // Glowing doors on all four sides, so the oven reads from anywhere.
-        for (const [dx, dz, w, d] of [[0, 0.91, 1.1, 0.04], [0, -0.91, 1.1, 0.04], [0.91, 0, 0.04, 1.1], [-0.91, 0, 0.04, 1.1]]) {
-          addBox('ovenDoor', { width: w, height: 0.6, depth: d }, [x + dx, h * 0.45, z + dz], M.ovenDoor, { collide: false });
-        }
+        const can = MeshBuilder.CreateCylinder('tin', { diameter: CS * 0.9, height: h, tessellation: 20 }, scene);
+        can.position.set(x, y + h / 2, z);
+        merge(can, M.tin);
+        const label = MeshBuilder.CreateCylinder('tinLabel', { diameter: CS * 0.92, height: h * 0.55, tessellation: 20 }, scene);
+        label.position.set(x, y + h * 0.5, z);
+        merge(label, M.tinLabel);
+        colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.45], [x + CS * 0.45, y + h, z + CS * 0.45]));
       } else if (cell === 'shelf') {
+        // A tall cereal box (too tall to jump).
         const h = L.shelfHeight;
-        colliders.push(makeBox([x - CS * 0.45, 0, z - CS * 0.3], [x + CS * 0.45, h, z + CS * 0.3]));
-        for (const px of [-0.85, 0.85]) {
-          addBox('shelfPost', { width: 0.1, height: h, depth: CS * 0.6 }, [x + px, h / 2, z], M.shelf, { collide: false });
-        }
-        for (let i = 0; i < 4; i++) {
-          const y = 0.1 + i * (h - 0.2) / 3;
-          addBox('shelfPlank', { width: CS * 0.9, height: 0.06, depth: CS * 0.6 }, [x, y, z], M.shelf, { collide: false });
-          if (i < 3) {
-            for (const jx of [-0.5, 0, 0.5]) {
-              addBox('jar', { width: 0.28, height: 0.35, depth: 0.28 }, [x + jx, y + 0.21, z], M.jar, { collide: false });
-            }
-          }
-        }
+        addBox('cereal', { width: CS * 0.9, height: h, depth: CS * 0.6 }, [x, y + h / 2, z], M.cereal, { collide: false });
+        addBox('cerealLogo', { width: CS * 0.6, height: h * 0.35, depth: CS * 0.62 }, [x, y + h * 0.62, z], M.cerealLogo, { collide: false });
+        colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.3], [x + CS * 0.45, y + h, z + CS * 0.3]));
       }
     }
   }
@@ -252,10 +404,15 @@ export function buildLevel(scene, level) {
         for (const side of [-0.45, 0.45]) {
           const rx = fx + (uz !== 0 ? side : 0);
           const rz = fz + (ux !== 0 ? side : 0);
-          addBox('ladderRail', { width: 0.08, height: railH, depth: 0.08 }, [rx, base + railH / 2, rz], M.ladder, { collide: false });
+          // Wooden spoon handles for rails, with the spoon bowls on top.
+          addBox('ladderRail', { width: 0.14, height: railH, depth: 0.14 }, [rx, base + railH / 2, rz], M.spoon, { collide: false });
+          const bowl = MeshBuilder.CreateSphere('spoonBowl', { diameter: 1, segments: 8 }, scene);
+          bowl.scaling.set(uz !== 0 ? 0.5 : 0.2, 0.75, ux !== 0 ? 0.5 : 0.2);
+          bowl.position.set(rx, base + railH + 0.3, rz);
+          merge(bowl, M.spoon);
         }
         for (let y = base + 0.3; y < top + 0.95; y += 0.35) {
-          addBox('ladderRung', { width: ux !== 0 ? 0.06 : 0.9, height: 0.05, depth: uz !== 0 ? 0.06 : 0.9 }, [fx, y, fz], M.ladder, { collide: false });
+          addBox('ladderRung', { width: ux !== 0 ? 0.06 : 0.9, height: 0.05, depth: uz !== 0 ? 0.06 : 0.9 }, [fx, y, fz], M.tape, { collide: false }); // twine
         }
         // Where you can grab it: the half of the low cell next to the face.
         const faceX = x + ux * (CS / 2);

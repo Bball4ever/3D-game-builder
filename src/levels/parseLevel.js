@@ -32,12 +32,15 @@ export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
 /** Cells that climb to the one higher cell next to them. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter'];
+/** Letters in the optional looks grid: how a raised block looks (never how it plays). */
+export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box' };
 
 export class LevelError extends Error {}
 
 /**
  * Parse a level file.
  * Returns { name, width, height, cells[row][col], heights[row][col] (meters),
+ *           looks[row][col] (a LOOKS name, or null for the default),
  *           links (climber cell "col,row" -> { dc, dr, base, top }),
  *           things: [{ type, col, row, id }], start, exit, recipe }.
  * Options: heightUnit (meters per height digit), maxRise (height digits a ramp or
@@ -49,6 +52,8 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 }
   let name = file;
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
+  let lookLines = null; // lines after 'looks:', if any
+  let target = gridLines;
   lines.forEach((line, i) => {
     const trimmed = line.trim();
     if (trimmed.startsWith('//')) return;
@@ -58,14 +63,17 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 }
       return;
     }
     if (/^heights:\s*$/.test(trimmed)) {
-      heightLines = [];
+      target = heightLines = [];
       return;
     }
-    const target = heightLines ?? gridLines;
+    if (/^looks:\s*$/.test(trimmed)) {
+      target = lookLines = [];
+      return;
+    }
     if (target.length === 0 && trimmed === '') return; // blank lines before a grid
     target.push({ text: line.replace(/\s+$/, ''), lineNo: i + 1 });
   });
-  for (const list of [gridLines, heightLines ?? []]) {
+  for (const list of [gridLines, heightLines ?? [], lookLines ?? []]) {
     while (list.length && list[list.length - 1].text === '') list.pop();
   }
   if (gridLines.length === 0) throw new LevelError(`${file}: no map grid found`);
@@ -147,12 +155,36 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 }
           throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: heights must be digits 0-9 (or '.'), not '${ch}'.`);
         }
         const h = Number(ch) * heightUnit;
-        if (h > 0 && !SURFACES.includes(cells[row][col])) {
+        if (h > 0 && !SURFACES.includes(cells[row][col]) && !OBSTACLES.includes(cells[row][col])) {
           throw new LevelError(
-            `${file}, line ${lineNo}, column ${col + 1}: only floor cells can be raised; this one is ${cells[row][col]}.`,
+            `${file}, line ${lineNo}, column ${col + 1}: only floor cells and clutter can be raised; this one is ${cells[row][col]}.`,
           );
         }
         heights[row][col] = h;
+      }
+    });
+  }
+
+  // Looks: an optional third grid of letters (blank or '.' = default look).
+  const looks = cells.map((r) => r.map(() => null));
+  if (lookLines) {
+    if (lookLines.length !== height) {
+      const at = lookLines[Math.min(lookLines.length, height) - 1]?.lineNo ?? '?';
+      throw new LevelError(`${file}, line ${at}: the looks grid has ${lookLines.length} rows; it needs ${height}, the same as the map.`);
+    }
+    lookLines.forEach(({ text: line, lineNo }, row) => {
+      if (line.length > width) {
+        throw new LevelError(`${file}, line ${lineNo}, column ${width + 1}: the looks grid is wider than the map (${width} columns).`);
+      }
+      for (let col = 0; col < line.length; col++) {
+        const ch = line[col];
+        if (ch === ' ' || ch === '.') continue;
+        if (!LOOKS[ch]) {
+          throw new LevelError(
+            `${file}, line ${lineNo}, column ${col + 1}: unknown look '${ch}'. Use ${Object.keys(LOOKS).join(' ')} (or '.').`,
+          );
+        }
+        looks[row][col] = LOOKS[ch];
       }
     });
   }
@@ -187,7 +219,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 }
     }
   }
 
-  return { name, file, width, height, cells, heights, links, things, start, exit, recipe, where };
+  return { name, file, width, height, cells, heights, looks, links, things, start, exit, recipe, where };
 }
 
 /** Cells you can stand on. */
@@ -211,6 +243,38 @@ export function checkLevel(level, limits, moves = {}) {
       problems.push(`${level.where(t.row, t.col)}: the ${t.type} can't be reached from the start (walking, jumping, ladders or toaster pads).`);
     }
   }
+  // Traps: places you can get to but can't get back out of to the recipe and exit.
+  const toRecipe = nav.canReachTo(level.recipe.col, level.recipe.row);
+  const toExit = nav.canReachTo(level.exit.col, level.exit.row);
+  // (Only once the recipe and exit can be reached at all; otherwise that's the problem to fix.)
+  const goalsReachable = reach.has(level.recipe.row * level.width + level.recipe.col) && reach.has(level.exit.row * level.width + level.exit.col);
+  const trapped = new Set(goalsReachable ? [...reach].filter((k) => !toRecipe.has(k) || !toExit.has(k)) : []);
+  const seen = new Set();
+  for (const k of trapped) {
+    if (seen.has(k)) continue;
+    // Group touching trap cells into one area, reported at its first cell.
+    const area = [k];
+    seen.add(k);
+    for (let i = 0; i < area.length; i++) {
+      const c = area[i] % level.width;
+      const r = (area[i] - c) / level.width;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = (r + dr) * level.width + (c + dc);
+        if (c + dc < 0 || c + dc >= level.width || r + dr < 0 || r + dr >= level.height) continue;
+        if (trapped.has(n) && !seen.has(n)) {
+          seen.add(n);
+          area.push(n);
+        }
+      }
+    }
+    const first = Math.min(...area);
+    const c = first % level.width;
+    const r = (first - c) / level.width;
+    const missing = [!toRecipe.has(first) && 'the recipe', !toExit.has(first) && 'the exit'].filter(Boolean).join(' or ');
+    const more = area.length > 1 ? ` (and ${area.length - 1} cells around it)` : '';
+    problems.push(`${level.where(r, c)}: trap! You can get here${more} but can't get back to ${missing}. Add a ladder, stairs or a toaster pad out.`);
+  }
+
   const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type));
   const spitters = enemies.filter((t) => t.type === 'crumbSpitter').length;
   if (spitters > limits.maxSpitters) {

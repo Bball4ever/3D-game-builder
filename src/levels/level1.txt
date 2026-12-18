@@ -1,43 +1,79 @@
-// Doughm level map. Each character is one 2 m × 2 m cell. Lines starting with // are comments.
+// Doughm level map. Each character is one 2 m x 2 m cell. Lines starting with // are comments.
+// You're tiny (bread roll size), so a counter is a 6 m cliff.
 // Legend:
-//   #  wall               .  floor              (space)  outside the level
+//   #  wall (giant cabinets)  .  floor        (space)  outside the level
 //   P  player start       E  exit door (put it in a wall, next to P)
 //   R  secret recipe      C  checkpoint
 //   m  Moldy Dough        s  Crumb Spitter (keep these rare)
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
-//   =  counter (1 m, jump onto it)       f  flour sacks (0.7 m, jump onto it)
-//   O  oven (2 m, just jumpable)         H  shelf (2.8 m, too tall to jump)
+//   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
+//   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
 //   L  ladder (put it on the low cell, against one higher cell; enemies can't climb it)
-//   /  cutting board ramp   B  cookbook stairs   (both go up to the one higher cell next to them, up to 2 high)
-//   T  toaster pad (launches you about 6 m up)
+//   /  cutting board ramp   B  cookbook stairs   (both go up to the one higher cell next to them, at most 2 height steps)
+//   T  toaster pad (launches you about 9 m up)
 // heights: an optional second grid after the map, the same size. Each digit is how high that
-// cell's floor is (1 = 1 m for now; . or space = 0). Only floor-like cells can be raised.
+//   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
+//   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
+// looks: an optional third grid of letters for what a raised block looks like (it never changes
+//   how it plays): c counter, i island, s stove, k sink, f fridge, h shelf, b box (. = counter).
 // Check your map with: npm run check-levels
 
-name: The Back Kitchen
+name: The Kitchen Floor
 
-##############################
-#......m.#.........#.........#
-#..==....#.H.H.HLH.#s...R....#
-#..==B...#...m.....#.........#
-#........#.........#..f...f.m#
-#...m......a..m....#.....m...#
-#d.......#.........#.........#
-####.#########.#########.#####
-   #.#       #.#       #.#
-   #.#       #.#       #.#
-####.#########.#########.#####
-#........m...................#
-#..f...m.......C.....s.O..m..#
-#..f...........m.......O...a.#
-#.......====.../.............#
-#..P..............m...m.f....#
-###E##########################
+########################################
+#......................................#
+#...........m.............m...R...m....#
+#......................................#
+#....B.................................#
+#......................................#
+#.....B...............HH.............a.#
+#......................................#
+#........==................O...........#
+#........................m.............#
+#.......m.....................m......m.#
+#......................................#
+#...f...........m..................L...#
+#.......................=..............#
+#...................m...=..............#
+#..s........................m..........#
+#................L.............f.....s.#
+#......................................#
+#.........m............................#
+#......................................#
+#...................C........./........#
+#.......O....................s.........#
+#..............m.......................#
+#......................................#
+#.....m.....f..................H.m.....#
+#.......................m..............#
+#...........a..........................#
+#.d....................................#
+#...................P..................#
+####################E###################
 
 heights:
 .
-.....2222.....22222
-.....2222
+.33333333333333333333333333333333333333
+.33333333333333333333333333333333333333
+.33333333333333333333333333333333333333
+.....222............................333
+.....222............................333
+....................................333
+....................................333
+....................................333
+....................................333
+....................................333
+..............33333333..............333
+..............33333333..............333
+..............33333333..............333
+..............33333333..............333
+..............33333333..............333
+....................................333
+....................................333
+....................................333
+.
+..........................1122
+..........................1122
 .
 .
 .
@@ -46,9 +82,35 @@ heights:
 .
 .
 .
+
+looks:
+.
+.ccccccccccccccccckkkkccccccccccccccccc
+.ccccccccccccccccckkkkccccccccccccccccc
+.cccccccccccccccccccccccccccccccccccccc
+.....bbb............................ccc
+.....bbb............................ccc
+....................................ccc
+....................................ccc
+....................................ccc
+....................................ccc
+....................................ccc
+..............iiiiiiii..............ccc
+..............iiiiiiii..............ccc
+..............iiiiiiii..............ccc
+..............iiiiiiii..............ccc
+..............iiiiiiii..............ccc
+....................................ccc
+....................................ccc
+....................................ccc
+.
+..........................bbbb
+..........................bbbb
 .
 .
 .
-................1111
-................1111
+.
+.
+.
+.
 .

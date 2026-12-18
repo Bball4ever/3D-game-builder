@@ -35,10 +35,15 @@ for (const file of files) {
       }
       const safe = [...you].filter((k) => !theirs.has(k)).length;
       const climbers = ['ladder', 'ramp', 'stairs', 'toaster'].map((c) => `${level.cells.flat().filter((x) => x === c).length} ${c}`);
+      const looks = {};
+      level.looks.forEach((r, row) => r.forEach((l, col) => {
+        if (level.heights[row][col] > 0) looks[l ?? 'counter'] = (looks[l ?? 'counter'] ?? 0) + 1;
+      }));
       console.log(
         `    tallest floor ${tallest} m, ${climbers.join(', ')}; ` +
-          `enemies can't walk to ${safe} of the ${you.size} cells you can reach`,
+          `enemies can't walk to ${safe} of the ${you.size} cells you can reach; no traps`,
       );
+      console.log(`    raised cells: ${Object.entries(looks).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
     }
   } catch (err) {
     failed = true;

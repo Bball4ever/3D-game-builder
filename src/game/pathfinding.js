@@ -101,6 +101,11 @@ export function createFlowField(nav) {
   return {
     update,
     direction,
+    /** Floor height of the walkable cell at (x, z), or Infinity if it isn't one. */
+    floorAt(x, z) {
+      const [c, r] = cellOf(x, z);
+      return nav.isSurface(c, r) ? nav.h(c, r) : Infinity;
+    },
     /** Steps from (x, z) to the player, or -1 if unknown. */
     stepsAt(x, z) {
       const [c, r] = cellOf(x, z);

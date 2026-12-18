@@ -49,6 +49,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 1, Shop between levels: Shop button on the Level Complete screen, gun pick before the next level, Next/Previous gun toggle with two guns.
 - Step 2, Gun effects: real flying shots (dough pellets, sprinkles, cream streaks), splats on walls, floors and enemies, kill splats for every gun, shotgun sprinkle bursts, flour and crumb baguette blasts, all pooled Babylon instances with caps in the config.
 - Step 3, Heights and climbing: a heights grid in map files (meters per digit in the config), raised floors, ladders (L), cutting board ramps (/), cookbook stairs (B), toaster pads (T), enemies with gravity that use ramps and stairs, a checker that understands heights, automatic wall height per level, and raised areas in all 3 levels.
+- Step 4, Real kitchen: one giant kitchen where you're tiny (2 m per height digit, 6 m counters, 9 m toaster launches), tile floors, cabinet walls, a ceiling with lights, counters, islands, stoves, sinks, fridges and shelves from a new looks grid, kitchen clutter, 3 new 40×30 levels (floor, counters, top shelves) with 30% more enemies, and a level check for trap spots.
 
 ## Steps
 
@@ -78,7 +79,7 @@ Get a tall, multi level map working before building the real kitchen.
 - The level checker understands heights, jumps, ladders and toaster pads when it checks that the recipe and exit can be reached.
 - Update the current 3 levels with some raised areas so all of this can be tested and played.
 
-### Step 4: Real kitchen
+### Step 4: Real kitchen (done)
 Rebuild all 3 levels as parts of one giant kitchen that you work your way up and through.
 - The player is tiny, about the size of a bread roll. Counters are cliffs you climb and jump between, stove burners are huge rings of fire, and reaching the top shelf is a real climb. Enemies are your size, since they're bakery stuff too.
 - Look: checkered tile floors, giant cabinets along the walls, kitchen lighting and a very tall ceiling.

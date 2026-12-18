@@ -13,24 +13,33 @@ Each level hides a secret recipe. Grab it (every enemy wakes up), then escape ou
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress are saved in the browser. **Reset Progress** in Settings wipes everything except your controls.
 
 ## Making levels
-Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`). Each character is a 2 m × 2 m cell, and every file starts with a legend:
+Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`): three parts of one giant kitchen, where you're the size of a bread roll. Each character is a 2 m × 2 m cell, and every file starts with a legend:
 
 | Symbol | Meaning | Symbol | Meaning |
 | --- | --- | --- | --- |
-| `#` | wall | `.` | floor |
+| `#` | wall (giant cabinets) | `.` | floor |
 | `P` | player start | `E` | exit door (in a wall, next to `P`) |
 | `R` | secret recipe | `C` | checkpoint |
 | `m` | Moldy Dough | `s` | Crumb Spitter |
-| `d` | donut (at most 1 per level) | `=` | counter (1 m, jump onto it) |
+| `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
 | `a` | ammo for your second gun | | |
-| `f` | flour sacks (0.7 m) | `O` | oven (2 m, just jumpable) |
-| `H` | shelf (2.8 m, too tall) | space | outside the level |
-| `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 6 m) |
+| `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
+| `H` | cereal box (2.8 m, too tall) | space | outside the level |
+| `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
 | `/` | cutting board ramp | `B` | cookbook stairs |
 
-**Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 1 for now; `.` or a space is 0). Ramps and stairs go up to the one higher cell next to them, at most 2 digits. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
+**Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 2 now; `.` or a space is 0): 1 = box (2 m, jumpable), 3 = counter (6 m), 5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Clutter (`= f O H`) can sit on raised cells too. Ramps and stairs go up to the one higher cell next to them, at most 2 digits (4 m), so a counter needs a landing halfway, a ladder or a toaster pad. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder, ramp or stairs with no higher cell next to it, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+**Looks.** After the heights you can add a `looks:` line and a third grid the same size, with one letter per raised cell for what it looks like. It never changes how it plays:
+
+| Letter | Look | Letter | Look |
+| --- | --- | --- | --- |
+| `c` | counter (the default) | `i` | kitchen island |
+| `s` | stove with burner rings | `k` | sink |
+| `f` | fridge | `h` | shelf with jars |
+| `b` | cardboard box | `.` | default |
+
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder, ramp or stairs with no higher cell next to it, a bad looks grid, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ## Develop
 ```bash

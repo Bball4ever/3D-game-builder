@@ -157,8 +157,20 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
   }
 
   /** Move horizontally toward (dirX, dirZ) * speed, sliding along the level. */
-  function walk(e, dirX, dirZ, speed, dt) {
-    moveWithStep(e.pos, e.half, dirX * speed * dt, dirZ * speed * dt, colliders, STEP);
+  function walk(e, dirX, dirZ, speed, dt, { noDrop = false } = {}) {
+    if (!noDrop || !flow) {
+      moveWithStep(e.pos, e.half, dirX * speed * dt, dirZ * speed * dt, colliders, STEP);
+      return;
+    }
+    const trial = [...e.pos];
+    moveWithStep(trial, e.half, dirX * speed * dt, dirZ * speed * dt, colliders, STEP);
+    if (!wouldDrop(e, trial)) e.pos.splice(0, 3, ...trial);
+  }
+
+  /** Would standing at `pos` mean falling off a ledge? */
+  function wouldDrop(e, pos) {
+    if (!flow) return false;
+    return flow.floorAt(pos[0], pos[2]) < e.pos[1] - e.half[1] - 0.5;
   }
 
   /** Gravity: fall until something is underfoot. */
@@ -196,7 +208,9 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
       // half-move the enemy and fight the flow-field step below.
       const trial = [...e.pos];
       moveWithStep(trial, e.half, nx * speed * dt, nz * speed * dt, colliders, STEP);
-      if (Math.hypot(trial[0] - e.pos[0], trial[2] - e.pos[2]) > speed * dt * 0.5) {
+      // Only take the straight line if it doesn't walk off a ledge: drops
+      // happen along the path, when going down is the way to you.
+      if (Math.hypot(trial[0] - e.pos[0], trial[2] - e.pos[2]) > speed * dt * 0.5 && !wouldDrop(e, trial)) {
         e.pos[0] = trial[0];
         e.pos[1] = trial[1];
         e.pos[2] = trial[2];
@@ -256,16 +270,16 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
             // Find a way to where it can see you.
             approach(e, p, nx, nz, cfg.speed, dt, p[1] - player.half[1]);
           } else if (dist > cfg.maxDistance) {
-            walk(e, nx, nz, cfg.speed, dt);
+            walk(e, nx, nz, cfg.speed, dt, { noDrop: true });
           } else if (dist < cfg.minDistance) {
-            walk(e, -nx, -nz, cfg.speed, dt);
+            walk(e, -nx, -nz, cfg.speed, dt, { noDrop: true });
           } else {
             e.strafeTimer -= dt;
             if (e.strafeTimer <= 0) {
               e.strafeDir *= -1;
               e.strafeTimer = cfg.strafeSwitchTime;
             }
-            walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt);
+            walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt, { noDrop: true });
           }
           // Spit only when it can see you.
           e.fireTimer -= dt;
