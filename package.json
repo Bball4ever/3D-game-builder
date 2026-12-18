@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check-levels": "node scripts/checkLevels.js"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0"

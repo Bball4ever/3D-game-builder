@@ -67,16 +67,30 @@ function makeTypes(scene) {
 
 /**
  * All living enemies. Each is a box collider that slides along the level with
- * moveAxis. Callbacks:
- *   onMeleeHit(damage)               a Moldy Dough hits the player
+ * moveAxis. Enemies start idle and wake up (then chase) when they see the
+ * player, the player gets close, or they're shot. Chasing enemies head
+ * straight at the player when they can see them, and otherwise follow the
+ * level's flow field around walls and through doorways.
+ *
+ * Callbacks:
+ *   onMeleeHit(damage, fromPos)      a Moldy Dough hits the player
  *   onSpit(origin, dir)              a Crumb Spitter fires a crumb
  *   onKilled(enemy)                  an enemy dies (drops are handled by the game)
  */
-export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }) {
+export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
   const types = makeTypes(scene);
   const list = [];
+  let colliders = [];
+  let flow = null;
+  const E = CONFIG.enemies;
 
-  function spawn(typeId, [x, feetY, z]) {
+  /** Use a new level's colliders and flow field. */
+  function setLevel(levelColliders, flowField) {
+    colliders = levelColliders;
+    flow = flowField;
+  }
+
+  function spawn(typeId, [x, feetY, z], { id = null, awake = false } = {}) {
     const type = types[typeId];
     const { cfg } = type;
     const root = new TransformNode(typeId, scene);
@@ -85,6 +99,7 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
     body.overlayAlpha = 0.85;
     const half = [cfg.size[0] / 2, cfg.size[1] / 2, cfg.size[2] / 2];
     const enemy = {
+      id,
       type: typeId,
       cfg,
       root,
@@ -92,6 +107,10 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
       health: cfg.health,
+      awake,
+      yaw: Math.random() * Math.PI * 2,
+      canSee: false, // cached line of sight to the player
+      sightTimer: Math.random() * E.sightCheckInterval, // stagger checks across enemies
       hitFlash: 0,
       attackTimer: cfg.attackWindup ?? 0,
       fireTimer: cfg.firstShotDelay ?? 0,
@@ -99,13 +118,13 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
       strafeTimer: cfg.strafeSwitchTime ?? 0,
     };
     list.push(enemy);
-    syncMesh(enemy, 0);
+    syncMesh(enemy);
     return enemy;
   }
 
-  function syncMesh(e, yaw) {
+  function syncMesh(e) {
     e.root.position.set(e.pos[0], e.pos[1] - e.half[1], e.pos[2]);
-    e.root.rotation.y = yaw;
+    e.root.rotation.y = e.yaw;
   }
 
   function remove(e) {
@@ -113,8 +132,19 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
     list.splice(list.indexOf(e), 1);
   }
 
-  /** Damage an enemy. Returns true if it died. */
+  function wake(e) {
+    if (e.awake) return;
+    e.awake = true;
+    e.fireTimer = Math.max(e.fireTimer, 0.6); // a moment to react before the first spit
+  }
+
+  function wakeAll() {
+    for (const e of list) wake(e);
+  }
+
+  /** Damage an enemy (waking it). Returns true if it died. */
   function damage(e, amount) {
+    wake(e);
     e.health -= amount;
     e.hitFlash = HIT_FLASH_TIME;
     e.body.renderOverlay = true;
@@ -130,6 +160,39 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
     moveAxis(e.pos, e.half, 2, dirZ * speed * dt, colliders);
   }
 
+  /** Is there a clear line from the enemy's eyes to the player's center? */
+  function lineOfSight(e, p) {
+    const origin = [e.pos[0], e.pos[1] + e.half[1] * 0.6, e.pos[2]];
+    const tx = p[0] - origin[0];
+    const ty = p[1] - origin[1];
+    const tz = p[2] - origin[2];
+    const len = Math.hypot(tx, ty, tz);
+    if (len > E.sightRange) return false;
+    return raycast(origin, [tx / len, ty / len, tz / len], colliders) > len;
+  }
+
+  /**
+   * Walk toward the player: straight if visible, else along the flow field.
+   * If the straight line is blocked (say, by a corner), fall back to the flow field.
+   */
+  function approach(e, p, nx, nz, speed, dt) {
+    if (e.canSee) {
+      // Try the straight move on a copy first, so a blocked attempt doesn't
+      // half-move the enemy and fight the flow-field step below.
+      const trial = [...e.pos];
+      moveAxis(trial, e.half, 0, nx * speed * dt, colliders);
+      moveAxis(trial, e.half, 2, nz * speed * dt, colliders);
+      if (Math.hypot(trial[0] - e.pos[0], trial[2] - e.pos[2]) > speed * dt * 0.5) {
+        e.pos[0] = trial[0];
+        e.pos[2] = trial[2];
+        return;
+      }
+    }
+    const dir = flow?.direction(e.pos[0], e.pos[2]);
+    if (dir) walk(e, dir[0], dir[1], speed, dt);
+    else walk(e, nx, nz, speed, dt);
+  }
+
   function tick(dt, player) {
     const p = player.state.position;
     for (const e of [...list]) {
@@ -138,49 +201,70 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
       const dist = Math.hypot(dx, dz) || 1e-6;
       const nx = dx / dist;
       const nz = dz / dist;
-      const yaw = Math.atan2(dx, dz);
 
-      if (e.type === 'moldyDough') {
-        const { cfg } = e;
-        if (dist > cfg.attackRange * 0.85) walk(e, nx, nz, cfg.speed, dt);
-        if (dist <= cfg.attackRange && Math.abs(p[1] - e.pos[1]) < 1.5) {
-          e.attackTimer -= dt;
-          if (e.attackTimer <= 0) {
-            onMeleeHit(cfg.damage);
-            e.attackTimer = cfg.attackCooldown;
-          }
-        } else {
-          e.attackTimer = Math.max(e.attackTimer, cfg.attackWindup);
-        }
-      } else {
-        const { cfg } = e;
-        // Keep a comfortable distance; strafe when in the sweet spot.
-        if (dist > cfg.maxDistance) {
-          walk(e, nx, nz, cfg.speed, dt);
-        } else if (dist < cfg.minDistance) {
-          walk(e, -nx, -nz, cfg.speed, dt);
-        } else {
-          e.strafeTimer -= dt;
-          if (e.strafeTimer <= 0) {
-            e.strafeDir *= -1;
-            e.strafeTimer = cfg.strafeSwitchTime;
-          }
-          walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt);
-        }
-        // Spit when it can see you.
-        e.fireTimer -= dt;
-        if (e.fireTimer <= 0) {
-          const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
-          const tx = p[0] - origin[0];
-          const ty = p[1] - origin[1];
-          const tz = p[2] - origin[2];
-          const len = Math.hypot(tx, ty, tz);
-          const dir = [tx / len, ty / len, tz / len];
-          if (raycast(origin, dir, colliders) > len) {
-            onSpit(origin, dir);
-            e.fireTimer = cfg.fireInterval;
+      e.sightTimer -= dt;
+      if (e.sightTimer <= 0) {
+        e.sightTimer = E.sightCheckInterval;
+        e.canSee = lineOfSight(e, p);
+      }
+
+      if (!e.awake) {
+        if (dist <= E.wakeDistance || e.canSee) wake(e);
+      }
+
+      if (e.awake) {
+        e.yaw = Math.atan2(dx, dz);
+        if (e.type === 'moldyDough') {
+          const { cfg } = e;
+          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, cfg.speed, dt);
+          // It can only reach you if your feet are below its middle, so standing on
+          // a counter or flour sacks keeps you out of reach.
+          const feet = p[1] - player.half[1];
+          if (dist <= cfg.attackRange && feet < e.pos[1]) {
+            e.attackTimer -= dt;
+            if (e.attackTimer <= 0) {
+              onMeleeHit(cfg.damage, [e.pos[0], e.pos[1], e.pos[2]]);
+              e.attackTimer = cfg.attackCooldown;
+            }
           } else {
-            e.fireTimer = 0.25; // try again soon
+            e.attackTimer = Math.max(e.attackTimer, cfg.attackWindup);
+          }
+        } else {
+          const { cfg } = e;
+          if (!e.canSee) {
+            // Find a way to where it can see you.
+            approach(e, p, nx, nz, cfg.speed, dt);
+          } else if (dist > cfg.maxDistance) {
+            walk(e, nx, nz, cfg.speed, dt);
+          } else if (dist < cfg.minDistance) {
+            walk(e, -nx, -nz, cfg.speed, dt);
+          } else {
+            e.strafeTimer -= dt;
+            if (e.strafeTimer <= 0) {
+              e.strafeDir *= -1;
+              e.strafeTimer = cfg.strafeSwitchTime;
+            }
+            walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt);
+          }
+          // Spit only when it can see you.
+          e.fireTimer -= dt;
+          if (e.fireTimer <= 0) {
+            if (e.canSee) {
+              const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
+              const tx = p[0] - origin[0];
+              const ty = p[1] - origin[1];
+              const tz = p[2] - origin[2];
+              const len = Math.hypot(tx, ty, tz);
+              const dir = [tx / len, ty / len, tz / len];
+              if (raycast(origin, dir, colliders) > len) {
+                onSpit(origin, dir);
+                e.fireTimer = cfg.fireInterval;
+              } else {
+                e.fireTimer = 0.25;
+              }
+            } else {
+              e.fireTimer = 0.25; // try again soon
+            }
           }
         }
       }
@@ -189,7 +273,7 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
         e.hitFlash -= dt;
         if (e.hitFlash <= 0) e.body.renderOverlay = false;
       }
-      syncMesh(e, yaw);
+      syncMesh(e);
     }
 
     // Light push apart so enemies don't stack inside each other.
@@ -231,5 +315,5 @@ export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }
     while (list.length) remove(list[list.length - 1]);
   }
 
-  return { list, spawn, damage, tick, raycastEnemies, clear };
+  return { list, setLevel, spawn, damage, wake, wakeAll, tick, raycastEnemies, clear };
 }

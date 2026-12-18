@@ -11,7 +11,7 @@ const MOVE = CONFIG.move;
  * calls step(dt) at a fixed rate and render(alpha) every frame. The player is a
  * box that collides with the level's colliders (see physics/collision.js).
  */
-export function createPlayer(scene, input, colliders) {
+export function createPlayer(scene, input, colliders = []) {
   const half = [MOVE.width / 2, MOVE.height / 2, MOVE.width / 2];
 
   const camera = new FreeCamera('playerCamera', Vector3.Zero(), scene);
@@ -142,6 +142,10 @@ export function createPlayer(scene, input, colliders) {
   return {
     camera,
     state,
+    /** Collide with a new level's geometry. */
+    setColliders(c) {
+      colliders = c;
+    },
     half,
     look,
     step,

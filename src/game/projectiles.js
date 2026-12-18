@@ -10,7 +10,8 @@ const C = CONFIG.crumb;
  * Crumb Spitter crumbs: slow, visible, fly straight. Meshes are pooled so
  * spitting doesn't create new objects.
  */
-export function createCrumbs(scene, colliders) {
+export function createCrumbs(scene) {
+  let colliders = [];
   const mat = new StandardMaterial('crumbMat', scene);
   mat.diffuseColor = new Color3(0.55, 0.32, 0.12);
   mat.emissiveColor = new Color3(0.35, 0.18, 0.05); // stays visible in shade
@@ -39,9 +40,12 @@ export function createCrumbs(scene, colliders) {
     pool.push(c.mesh);
   }
 
-  /** Move crumbs. Returns the total damage dealt to the player this step. */
+  /**
+   * Move crumbs. Returns the hits on the player this step:
+   * [{ damage, from }] where `from` is a point back along the crumb's path.
+   */
   function tick(dt, playerPos, playerHalf) {
-    let damage = 0;
+    const hits = [];
     for (let i = live.length - 1; i >= 0; i--) {
       const c = live[i];
       c.age += dt;
@@ -49,18 +53,27 @@ export function createCrumbs(scene, colliders) {
       c.mesh.position.set(...c.pos);
       const hitsPlayer = [0, 1, 2].every((k) => Math.abs(c.pos[k] - playerPos[k]) < playerHalf[k] + C.radius);
       if (hitsPlayer) {
-        damage += C.damage;
+        const speed = Math.hypot(...c.vel) || 1;
+        hits.push({ damage: C.damage, from: c.pos.map((v, k) => v - (c.vel[k] / speed) * 3) });
         free(i);
       } else if (c.age > C.lifetime || overlapsAny(c.pos, half, colliders)) {
         free(i);
       }
     }
-    return damage;
+    return hits;
   }
 
   function clear() {
     while (live.length) free(live.length - 1);
   }
 
-  return { live, spawn, tick, clear };
+  return {
+    live,
+    spawn,
+    tick,
+    clear,
+    setColliders(c) {
+      colliders = c;
+    },
+  };
 }

@@ -18,18 +18,25 @@ import {
 const $ = (id) => document.getElementById(id);
 
 /**
- * Start/pause screen, death screen and controls settings. Settings rows are
- * built from ACTIONS. `isDead()` tells it which screen to show when the mouse
- * is released; `onTryAgain()` restarts the arena.
+ * Start/pause, death, level complete, win and controls settings screens.
+ * Settings rows are built from ACTIONS. `getScreen()` says which game screen
+ * is up ('dead', 'complete', 'win' or null) when the mouse is released.
  */
-export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {} } = {}) {
+export function createMenu(
+  canvas,
+  { getScreen = () => null, onTryAgain = () => {}, onNextLevel = () => {}, onPlayAgain = () => {}, onRestart = () => {} } = {},
+) {
   const menu = $('menu');
   const startPanel = $('startPanel');
   const settingsPanel = $('settingsPanel');
   const lockHint = $('lockHint');
   const deathPanel = $('deathPanel');
-  const deathLockHint = $('deathLockHint');
+  const completePanel = $('completePanel');
+  const winPanel = $('winPanel');
+  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel };
+  const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
+  const restartBtn = $('restartBtn');
   const bindingList = $('bindingList');
   const bindingMessage = $('bindingMessage');
   const slider = $('sensitivity');
@@ -41,14 +48,15 @@ export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {}
   // --- Pointer lock -------------------------------------------------------
   let started = false;
 
+  const showLockHints = (v) => {
+    lockHint.hidden = !v;
+    for (const h of lockHints) h.hidden = !v;
+  };
+
   function play() {
-    lockHint.hidden = true;
-    deathLockHint.hidden = true;
-    const failed = () => {
-      // Chrome refuses to re-lock for about a second after the mouse is released.
-      lockHint.hidden = false;
-      deathLockHint.hidden = false;
-    };
+    showLockHints(false);
+    // Chrome refuses to re-lock for about a second after the mouse is released.
+    const failed = () => showLockHints(true);
     try {
       const result = canvas.requestPointerLock();
       if (result && typeof result.catch === 'function') result.catch(failed);
@@ -56,27 +64,34 @@ export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {}
       failed();
     }
   }
-  document.addEventListener('pointerlockerror', () => {
-    lockHint.hidden = false;
-    deathLockHint.hidden = false;
-  });
+  document.addEventListener('pointerlockerror', () => showLockHints(true));
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     menu.classList.toggle('hidden', locked);
     if (locked) {
       started = true;
       playBtn.textContent = 'Resume';
-    } else if (isDead()) {
-      showPanel(deathPanel);
+    } else if (screenPanels[getScreen()]) {
+      showPanel(screenPanels[getScreen()]);
     } else {
       showStart();
     }
   });
 
   playBtn.addEventListener('click', play);
-  $('tryAgainBtn').addEventListener('click', () => {
-    if (isDead()) onTryAgain();
-    play();
+  // Each screen button runs its game action once, then (re)locks the mouse.
+  const screenButton = (id, screen, action) =>
+    $(id).addEventListener('click', () => {
+      if (getScreen() === screen) action();
+      play();
+    });
+  screenButton('tryAgainBtn', 'dead', onTryAgain);
+  screenButton('nextLevelBtn', 'complete', onNextLevel);
+  screenButton('playAgainBtn', 'win', onPlayAgain);
+  restartBtn.addEventListener('click', () => {
+    onRestart();
+    started = false;
+    showStart();
   });
   // Clicking the dimmed background (not a panel) on the start screen also plays.
   menu.addEventListener('click', (e) => {
@@ -86,7 +101,7 @@ export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {}
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    for (const p of [startPanel, settingsPanel, deathPanel]) p.hidden = p !== panel;
+    for (const p of [startPanel, settingsPanel, deathPanel, completePanel, winPanel]) p.hidden = p !== panel;
   }
   function showStart() {
     showPanel(startPanel);
@@ -224,12 +239,28 @@ export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {}
   renderAll();
 
   return {
-    /** Show the death screen with this run's stats. */
-    showDeath({ wave, runCoins, totalCoins }) {
-      $('deathWave').textContent = `wave ${wave}`;
-      $('deathRunCoins').textContent = String(runCoins);
+    /** Current level, shown on the start screen. */
+    setLevelInfo({ number, name }) {
+      $('levelInfo').textContent = `Level ${number}: ${name}`;
+      restartBtn.hidden = number === 1;
+    },
+    showDeath({ levelName, levelCoins, totalCoins }) {
+      $('deathLevel').textContent = levelName;
+      $('deathLevelCoins').textContent = String(levelCoins);
       $('deathTotalCoins').textContent = String(totalCoins);
       showPanel(deathPanel);
+      menu.classList.remove('hidden');
+    },
+    showLevelComplete({ levelName, levelCoins, totalCoins }) {
+      $('completeLevel').textContent = levelName;
+      $('completeLevelCoins').textContent = String(levelCoins);
+      $('completeTotalCoins').textContent = String(totalCoins);
+      showPanel(completePanel);
+      menu.classList.remove('hidden');
+    },
+    showWin({ totalCoins }) {
+      $('winTotalCoins').textContent = String(totalCoins);
+      showPanel(winPanel);
       menu.classList.remove('hidden');
     },
   };
