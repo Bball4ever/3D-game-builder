@@ -50,6 +50,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 2, Gun effects: real flying shots (dough pellets, sprinkles, cream streaks), splats on walls, floors and enemies, kill splats for every gun, shotgun sprinkle bursts, flour and crumb baguette blasts, all pooled Babylon instances with caps in the config.
 - Step 3, Heights and climbing: a heights grid in map files (meters per digit in the config), raised floors, ladders (L), cutting board ramps (/), cookbook stairs (B), toaster pads (T), enemies with gravity that use ramps and stairs, a checker that understands heights, automatic wall height per level, and raised areas in all 3 levels.
 - Step 4, Real kitchen: one giant kitchen where you're tiny (2 m per height digit, 6 m counters, 9 m toaster launches), tile floors, cabinet walls, a ceiling with lights, counters, islands, stoves, sinks, fridges and shelves from a new looks grid, kitchen clutter, 3 new 40×30 levels (floor, counters, top shelves) with 30% more enemies, and a level check for trap spots. Then real slopes: ramps and stairs are runs of cells with a max slope in the config (30° ramps, 40° stairs, 0.25 m cookbook steps), steeper slopes slide you and enemies back down, and ladders climb on their own until you jump off the way you're looking.
+- Step 5, Kitchen hazards: stove burners that flare in a wave, hot ovens under the stoves, walk-in fridges that slow you (and enemies), mixer blades with knockback, grease spills, pressure cookers that blow up and chain, hazards that hurt enemies too, and a par time per map with bonus coins (10/15/20) on the Level Complete screen and a HUD timer that only runs while playing.
 
 ## Steps
 
@@ -88,7 +89,7 @@ Rebuild all 3 levels as parts of one giant kitchen that you work your way up and
 - Enemies are placed on counter tops too, so being up high isn't automatically safe.
 - Remake levels 1 to 3 this way with more enemies than now, then retune.
 
-### Step 5: Kitchen hazards
+### Step 5: Kitchen hazards (done)
 Things that hurt or slow you but aren't enemies:
 - Stove burners that flare up on a timer. Watch the pattern and time your move.
 - Hot ovens: get too close and you start losing health, faster the closer you are.

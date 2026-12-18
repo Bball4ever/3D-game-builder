@@ -13,7 +13,7 @@ for (const file of files) {
   try {
     const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, PARSE_OPTIONS);
     const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
-    const count = (type) => level.things.filter((t) => t.type === type).length;
+    const count = (type) => level.things.filter((t) => t.type === type).length + level.cells.flat().filter((c) => c === type).length;
     const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length;
     if (problems.length) {
       failed = true;
@@ -38,13 +38,29 @@ for (const file of files) {
       const runs = level.runs.map((r) => `${r.kind} ${r.cells.length} cells ${r.h1 - r.h0} m up (${Math.round(r.angle)}°)`);
       const looks = {};
       level.looks.forEach((r, row) => r.forEach((l, col) => {
-        if (level.heights[row][col] > 0 && !['ramp', 'stairs'].includes(level.cells[row][col])) looks[l ?? 'counter'] = (looks[l ?? 'counter'] ?? 0) + 1;
+        if (level.heights[row][col] > 0 && !['ramp', 'stairs'].includes(level.cells[row][col]) && !['cold', 'grease'].includes(l)) looks[l ?? 'counter'] = (looks[l ?? 'counter'] ?? 0) + 1;
       }));
       console.log(
         `    tallest floor ${tallest} m, ${climbers.join(', ')}; ` +
           `enemies can't walk to ${safe} of the ${you.size} cells you can reach; no traps`,
       );
       console.log(`    ramps and stairs: ${runs.join('; ') || 'none'}`);
+      // Hazards: burners on stove tops, ovens on stove sides over lower floor.
+      const lookCount = (name) => level.looks.flat().filter((l) => l === name).length;
+      let burners = 0;
+      let ovens = 0;
+      level.cells.forEach((r, row) => r.forEach((cell, col) => {
+        if (level.looks[row][col] !== 'stove' || level.heights[row][col] === 0 || cell === 'wall') return;
+        burners++;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = level.cells[row + dr]?.[col + dc];
+          if (n && n !== 'wall' && n !== 'void' && level.heights[row + dr][col + dc] < level.heights[row][col] - 1) ovens++;
+        }
+      }));
+      console.log(
+        `    hazards: ${burners} burners, ${ovens} ovens, ${lookCount('cold')} fridge floor cells, ${lookCount('grease')} grease, ` +
+          `${count('mixer')} mixers, ${count('cooker')} pressure cookers; par ${level.par.seconds} s for ${level.par.bonus} coins`,
+      );
       console.log(`    raised cells: ${Object.entries(looks).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
     }
   } catch (err) {

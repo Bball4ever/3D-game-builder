@@ -8,8 +8,10 @@ import { CONFIG, NAV_OPTIONS } from '../config.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { makeBox, makeWedge } from '../physics/collision.js';
 import { createNav } from './navigation.js';
+import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 
 const L = CONFIG.level;
+const HZ = CONFIG.hazards;
 const CS = L.cellSize;
 
 // Materials are shared by every level and created once per scene.
@@ -51,7 +53,18 @@ function getMaterials(scene) {
     butcherBlock: mat('butcherBlockMat', [0.85, 0.66, 0.42]),
     stoveTop: mat('stoveTopMat', [0.12, 0.12, 0.14]),
     stoveFront: mat('stoveFrontMat', [0.78, 0.78, 0.8]),
-    burner: mat('burnerMat', [1, 0.35, 0.05], [0.95, 0.3, 0.02]),
+    burner: mat('burnerMat', [0.45, 0.18, 0.08], [0.25, 0.06, 0.02]), // cold burner ring
+    burnerWarn: mat('burnerWarnMat', [1, 0.45, 0.1], [1, 0.4, 0.05]),
+    flame: mat('flameMat', [1, 0.5, 0.1], [1, 0.45, 0.08]),
+    ovenFront: mat('ovenFrontMat', [0.2, 0.2, 0.22]),
+    ovenWindow: mat('ovenWindowMat', [1, 0.5, 0.15], [0.95, 0.4, 0.08]),
+    frost: mat('frostMat', [0.75, 0.88, 1], [0.25, 0.32, 0.4]),
+    fridgeInside: mat('fridgeInsideMat', [0.85, 0.93, 1], [0.35, 0.4, 0.45]),
+    grease: mat('greaseMat', [0.95, 0.8, 0.25]),
+    mixerBody: mat('mixerBodyMat', [0.85, 0.2, 0.22]),
+    steel: mat('steelMat', [0.8, 0.82, 0.86]),
+    cooker: mat('cookerMat', [0.7, 0.72, 0.76]),
+    cookerLid: mat('cookerLidMat', [0.18, 0.18, 0.2]),
     sinkMetal: mat('sinkMetalMat', [0.72, 0.74, 0.78]),
     sinkBasin: mat('sinkBasinMat', [0.35, 0.38, 0.42]),
     fridge: mat('fridgeMat', [0.95, 0.96, 0.97]),
@@ -75,6 +88,10 @@ function getMaterials(scene) {
     toaster: mat('toasterMat', [0.75, 0.76, 0.8]),
     toasterGlow: mat('toasterGlowMat', [1, 0.4, 0.1], [0.9, 0.3, 0.05]),
   };
+  materials.flame.alpha = 0.8;
+  materials.grease.alpha = 0.75;
+  materials.grease.specularColor = new Color3(1, 1, 0.8);
+  materials.grease.specularPower = 64;
   return materials;
 }
 
@@ -211,7 +228,23 @@ export function buildLevel(scene, level) {
 
   const cellHeight = (col, row) =>
     col >= 0 && row >= 0 && col < level.width && row < level.height ? level.heights[row][col] : 0;
-  const lookAt = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
+  const rawLook = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
+  const FLOOR_LOOKS = ['cold', 'grease'];
+  /** What a raised block looks like (fridge floors and grease take the block's look from a neighbor). */
+  const lookAt = (col, row) => {
+    const look = rawLook(col, row);
+    if (!FLOOR_LOOKS.includes(look)) return look;
+    for (let d = 1; d < 6; d++) {
+      for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const c = col + dc * d;
+        const r = row + dr * d;
+        if (cellHeight(c, r) !== cellHeight(col, row) || !level.cells[r]) continue;
+        const n = rawLook(c, r);
+        if (!FLOOR_LOOKS.includes(n) && level.cells[r][c] !== 'wall') return n;
+      }
+    }
+    return 'counter';
+  };
   let maxFloor = 0;
   for (const r of level.heights) for (const h of r) maxFloor = Math.max(maxFloor, h);
   // Walls are always taller than anything you can reach, even with a toaster
@@ -246,6 +279,9 @@ export function buildLevel(scene, level) {
     const size = ux !== 0 ? { width: out, height: y1 - y0, depth: width } : { width, height: y1 - y0, depth: out };
     return addBox('panel', size, [px, (y0 + y1) / 2, pz], material, { collide: false });
   };
+
+  const burners = []; // { col, row, pos: [x, top, z] } one per stove cell
+  const ovens = []; // { pos: heat source in front of the oven door, floor }
 
   // Raised floor: merge runs of cells with the same height and look in each row.
   const TOPS = { counter: M.stone, island: M.butcherBlock, stove: M.stoveTop, sink: M.sinkMetal, fridge: M.fridge, shelf: M.shelfWood, box: M.box };
@@ -289,8 +325,15 @@ export function buildLevel(scene, level) {
           facePanel(col, row, dc, dr, y0, y1, M.cabinetDoor);
           facePanel(col, row, dc, dr, y1 - 1, y1 - 0.4, M.handle, { width: 0.8, out: 0.14 });
         } else if (look === 'stove') {
-          facePanel(col, row, dc, dr, y0, y1, M.stoveTop, { width: CS * 0.8 });
-          facePanel(col, row, dc, dr, y1 - 0.8, y1 - 0.5, M.handle, { width: 1.4, out: 0.16 });
+          // An oven under the stove top, facing out over the lower floor. It's hot.
+          const nb = Math.max(nh, 0);
+          const doorTop = Math.min(y1, nb + 4);
+          facePanel(col, row, dc, dr, nb + 0.3, doorTop, M.ovenFront, { width: CS * 0.9 });
+          facePanel(col, row, dc, dr, nb + 1, doorTop - 1, M.ovenWindow, { width: CS * 0.6, out: 0.07 });
+          facePanel(col, row, dc, dr, doorTop - 0.7, doorTop - 0.45, M.handle, { width: 1.4, out: 0.18 });
+          const ox = x + dc * (CS / 2 + 0.3);
+          const oz = z - dr * (CS / 2 + 0.3);
+          ovens.push({ pos: [ox, nb + 1.2, oz], floor: nb });
         } else if (look === 'fridge') {
           facePanel(col, row, dc, dr, y0 + 1, y1 - 1, M.handle, { width: 0.18, out: 0.2, along: 0.7 });
         } else if (look === 'shelf') {
@@ -304,7 +347,8 @@ export function buildLevel(scene, level) {
         }
       }
       if (look === 'stove') {
-        // One big burner ring per cell, glowing like fire (it doesn't hurt until the hazards step).
+        // One big burner ring per cell. It flares up on a timer (see game/hazards.js).
+        burners.push({ col, row, pos: [x, h, z] });
         const ring = MeshBuilder.CreateTorus('burner', { diameter: 1.4, thickness: 0.16, tessellation: 20 }, scene);
         ring.position.set(x, h + 0.04, z);
         merge(ring, M.burner);
@@ -325,6 +369,42 @@ export function buildLevel(scene, level) {
     }
   }
 
+  // Burner flames and warning glows: one hidden source mesh each, one instance per burner.
+  if (burners.length) {
+    const flameSrc = MeshBuilder.CreateCylinder('flame', { diameterTop: 0.5, diameterBottom: 1.5, height: 1, tessellation: 12, cap: Mesh.NO_CAP }, scene);
+    flameSrc.material = M.flame;
+    flameSrc.parent = root;
+    flameSrc.isVisible = false;
+    flameSrc.isPickable = false;
+    const glowSrc = MeshBuilder.CreateCylinder('burnerGlow', { diameter: 1.5, height: 0.06, tessellation: 16 }, scene);
+    glowSrc.material = M.burnerWarn;
+    glowSrc.parent = root;
+    glowSrc.isVisible = false;
+    glowSrc.isPickable = false;
+    for (const b of burners) {
+      b.flame = flameSrc.createInstance('flame');
+      b.flame.parent = root;
+      b.flame.position.set(b.pos[0], b.pos[1] + HZ.burner.flameHeight / 2, b.pos[2]);
+      b.flame.scaling.y = HZ.burner.flameHeight;
+      b.flame.setEnabled(false);
+      b.glow = glowSrc.createInstance('burnerGlow');
+      b.glow.parent = root;
+      b.glow.position.set(b.pos[0], b.pos[1] + 0.05, b.pos[2]);
+      b.glow.setEnabled(false);
+    }
+  }
+
+  const isFridgeWall = (col, row) => level.cells[row][col] === 'wall' && level.looks?.[row]?.[col] === 'fridge';
+  /** A fridge wall cell beside a doorway (cold floor in the wall line) gets the big handle. */
+  const nextToDoor = (col, row) =>
+    SIDES.some(
+      ([dc, dr]) =>
+        rawLook(col + dc, row + dr) === 'cold' &&
+        level.cells[row + dr]?.[col + dc] !== 'wall' &&
+        level.cells[row + 2 * dr]?.[col + 2 * dc] === 'wall' && // the doorway sits in the wall line
+        isFridgeWall(col + 2 * dc, row + 2 * dr),
+    );
+
   // Walls: giant cabinets. One box per row run, plus cabinet doors, a counter
   // top band and upper cabinets on faces that look into the level.
   for (let row = 0; row < level.height; row++) {
@@ -335,17 +415,29 @@ export function buildLevel(scene, level) {
         continue;
       }
       const start = col;
-      while (col < level.width && level.cells[row][col] === 'wall') col++;
+      const fridgeWall = isFridgeWall(col, row);
+      while (col < level.width && level.cells[row][col] === 'wall' && isFridgeWall(col, row) === fridgeWall) col++;
       const len = col - start;
       const [x0, , z] = cellCenter(start, row);
       const x = x0 + ((len - 1) * CS) / 2;
-      addBox('wall', { width: len * CS, height: wallHeight, depth: CS }, [x, wallHeight / 2, z], M.wall);
+      addBox('wall', { width: len * CS, height: wallHeight, depth: CS }, [x, wallHeight / 2, z], fridgeWall ? M.fridge : M.wall);
     }
   }
   const counterTopY = 3 * L.heightUnit; // the cabinets' own counter top line, like the counters (digit 3)
   for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
       if (level.cells[row][col] !== 'wall') continue;
+      if (isFridgeWall(col, row)) {
+        // Walk-in fridge walls: frosty inside, a big handle outside.
+        for (const [dc, dr] of SIDES) {
+          const nh = sideHeight(col + dc, row + dr);
+          if (nh === Infinity) continue;
+          const inside = rawLook(col + dc, row + dr) === 'cold';
+          if (inside) facePanel(col, row, dc, dr, nh, nh + HZ.fridge.ceilingHeight, M.fridgeInside, { width: CS, out: 0.02 });
+          else if (nextToDoor(col, row)) facePanel(col, row, dc, dr, nh + 1.5, nh + 4.5, M.handle, { width: 0.25, out: 0.25 });
+        }
+        continue;
+      }
       for (const [dc, dr] of SIDES) {
         const nh = sideHeight(col + dc, row + dr);
         if (nh === Infinity) continue;
@@ -359,6 +451,29 @@ export function buildLevel(scene, level) {
         const upper0 = Math.max(nh, counterTopY) + 3.5;
         facePanel(col, row, dc, dr, Math.max(nh, counterTopY), upper0, M.backsplash, { width: CS, out: 0.02 });
         if (upper0 + 2 < wallHeight) facePanel(col, row, dc, dr, upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), M.cabinetDoor);
+      }
+    }
+  }
+
+  const mixers = []; // { pos, spinner }
+  const cookers = []; // { pos, center, half, box, node, lid }
+
+  // Walk-in fridge floors (frosty, with the fridge's own ceiling) and grease spills.
+  for (let row = 0; row < level.height; row++) {
+    for (let col = 0; col < level.width; col++) {
+      const look = rawLook(col, row);
+      if (!FLOOR_LOOKS.includes(look) || level.cells[row][col] === 'wall') continue;
+      const [x, , z] = cellCenter(col, row);
+      const y = cellHeight(col, row);
+      if (look === 'cold') {
+        addBox('frost', { width: CS, height: 0.03, depth: CS }, [x, y + 0.015, z], M.frost, { collide: false });
+        addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
+      } else {
+        const spill = MeshBuilder.CreateCylinder('grease', { diameter: CS * 1.05, height: 0.03, tessellation: 10 }, scene);
+        spill.scaling.set(1, 1, 0.8 + ((col * 7 + row * 3) % 4) * 0.08);
+        spill.rotation.y = (col * 1.3 + row * 0.7) % Math.PI;
+        spill.position.set(x, y + 0.02, z);
+        merge(spill, M.grease);
       }
     }
   }
@@ -393,6 +508,54 @@ export function buildLevel(scene, level) {
         label.position.set(x, y + h * 0.5, z);
         merge(label, M.tinLabel);
         colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.45], [x + CS * 0.45, y + h, z + CS * 0.45]));
+      } else if (cell === 'mixer') {
+        // A stand mixer with long beater blades sweeping around it at knee height.
+        addBox('mixerFoot', { width: 1.4, height: 0.35, depth: 1.4 }, [x, y + 0.175, z], M.mixerBody, { collide: false });
+        addBox('mixerPost', { width: 0.6, height: 2.4, depth: 0.6 }, [x, y + 1.4, z], M.mixerBody, { collide: false });
+        addBox('mixerHead', { width: 1.6, height: 0.7, depth: 0.8 }, [x, y + 2.7, z], M.mixerBody, { collide: false });
+        colliders.push(makeBox([x - 0.5, y, z - 0.5], [x + 0.5, y + 3, z + 0.5]));
+        const spinner = new TransformNode('mixerBlades', scene);
+        spinner.parent = root;
+        spinner.position.set(x, y, z);
+        const bladeH = HZ.mixer.bladeTop - 0.3;
+        for (const side of [-1, 1]) {
+          const blade = MeshBuilder.CreateBox('mixerBlade', { width: HZ.mixer.reach - 0.3, height: bladeH, depth: 0.12 }, scene);
+          blade.position.set(side * (0.3 + (HZ.mixer.reach - 0.3) / 2), 0.3 + bladeH / 2, 0);
+          blade.material = M.steel;
+          blade.parent = spinner;
+        }
+        const hub = MeshBuilder.CreateCylinder('mixerHub', { diameter: 0.8, height: 0.3, tessellation: 12 }, scene);
+        hub.position.y = 0.6;
+        hub.material = M.steel;
+        hub.parent = spinner;
+        mixers.push({ pos: [x, y, z], spinner });
+      } else if (cell === 'cooker') {
+        // A pressure cooker. Shoot it and it blows up.
+        const h = HZ.cooker.height;
+        const node = new TransformNode('cooker', scene);
+        node.parent = root;
+        node.position.set(x, y, z);
+        const pot = MeshBuilder.CreateCylinder('cookerPot', { diameter: 1.4, height: h, tessellation: 16 }, scene);
+        pot.position.y = h / 2;
+        pot.material = M.cooker;
+        pot.parent = node;
+        const lid = MeshBuilder.CreateCylinder('cookerLid', { diameter: 1.5, height: 0.2, tessellation: 16 }, scene);
+        lid.position.y = h + 0.1;
+        lid.material = M.cookerLid;
+        lid.parent = node;
+        const valve = MeshBuilder.CreateCylinder('cookerValve', { diameter: 0.25, height: 0.35, tessellation: 8 }, scene);
+        valve.position.y = h + 0.35;
+        valve.material = M.toasterGlow;
+        valve.parent = lid;
+        for (const side of [-1, 1]) {
+          const handle = MeshBuilder.CreateBox('cookerHandle', { width: 0.5, height: 0.12, depth: 0.25 }, scene);
+          handle.position.set(side * 0.9, h - 0.2, 0);
+          handle.material = M.cookerLid;
+          handle.parent = node;
+        }
+        const box = makeBox([x - 0.7, y, z - 0.7], [x + 0.7, y + h + 0.3, z + 0.7]);
+        colliders.push(box);
+        cookers.push({ pos: [x, y, z], center: [x, y + h / 2, z], half: [0.7, h / 2 + 0.15, 0.7], box, node, lid });
       } else if (cell === 'shelf') {
         // A tall cereal box (too tall to jump).
         const h = L.shelfHeight;
@@ -618,6 +781,18 @@ export function buildLevel(scene, level) {
     nav,
     ladders,
     toasters,
+    burners,
+    ovens,
+    mixers,
+    cookers,
+    /** The looks name of the cell under (x, z) if it's a floor hazard ('cold' or 'grease') at that height, else null. */
+    floorLookAt(x, z, feet) {
+      const [c, r] = cellOf(x, z);
+      if (c < 0 || r < 0 || c >= level.width || r >= level.height) return null;
+      const look = rawLook(c, r);
+      if (!FLOOR_LOOKS.includes(look) || Math.abs(feet - cellHeight(c, r)) > 0.5) return null;
+      return look;
+    },
     wallHeight,
     cellHeight,
     /** Floor height of the cell under a world position. */

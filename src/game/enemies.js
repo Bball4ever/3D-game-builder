@@ -4,6 +4,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
+import { applyKnock } from './hazards.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -177,6 +178,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
 
   /** Gravity: fall until something is underfoot. */
   function fall(e, dt) {
+    applyKnock(e, colliders, dt); // knocked away by a mixer
     const wasGrounded = e.grounded;
     e.vy = Math.max(e.vy - CONFIG.move.gravity * dt, -30);
     let ground = moveAxis(e.pos, e.half, 1, e.vy * dt, colliders);
@@ -258,17 +260,18 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
 
       if (e.awake) {
         e.yaw = Math.atan2(dx, dz);
+        const spd = e.cfg.speed * (e.speedScale ?? 1); // walk-in fridges slow enemies down
         if (e.type === 'moldyDough') {
           const { cfg } = e;
           // It can only reach you if your feet are below its middle, so standing on
           // a counter or flour sacks keeps you out of reach.
           const feet = p[1] - player.half[1];
           const canReach = feet < e.pos[1];
-          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, cfg.speed, dt, feet);
+          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, spd, dt, feet);
           else if (!canReach) {
             // Right below you: if there's a way up (a ramp or stairs), take it.
             const dir = flow?.direction(e.pos[0], e.pos[2]);
-            if (dir) walk(e, dir[0], dir[1], cfg.speed, dt);
+            if (dir) walk(e, dir[0], dir[1], spd, dt);
           }
           if (dist <= cfg.attackRange && canReach) {
             e.attackTimer -= dt;
@@ -283,18 +286,18 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
           const { cfg } = e;
           if (!e.canSee) {
             // Find a way to where it can see you.
-            approach(e, p, nx, nz, cfg.speed, dt, p[1] - player.half[1]);
+            approach(e, p, nx, nz, spd, dt, p[1] - player.half[1]);
           } else if (dist > cfg.maxDistance) {
-            walk(e, nx, nz, cfg.speed, dt, { noDrop: true });
+            walk(e, nx, nz, spd, dt, { noDrop: true });
           } else if (dist < cfg.minDistance) {
-            walk(e, -nx, -nz, cfg.speed, dt, { noDrop: true });
+            walk(e, -nx, -nz, spd, dt, { noDrop: true });
           } else {
             e.strafeTimer -= dt;
             if (e.strafeTimer <= 0) {
               e.strafeDir *= -1;
               e.strafeTimer = cfg.strafeSwitchTime;
             }
-            walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt, { noDrop: true });
+            walk(e, -nz * e.strafeDir, nx * e.strafeDir, spd * 0.6, dt, { noDrop: true });
           }
           // Spit only when it can see you.
           e.fireTimer -= dt;

@@ -14,17 +14,25 @@
 //      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,
 //      6 m takes 6 cells of ramp or 4 of stairs.
 //   T  toaster pad (launches you about 9 m up)
+//   X  mixer (spinning blades hurt and knock you back; jump over them)
+//   U  pressure cooker (shoot it and it blows up, hurting everyone nearby)
+// par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
 //   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
-// looks: an optional third grid of letters for what a raised block looks like (it never changes
-//   how it plays): c counter, i island, s stove, k sink, f fridge, h shelf, b box (. = counter).
+// looks: an optional third grid of letters for what a cell looks like: c counter, i island,
+//   s stove, k sink, f fridge, h shelf, b box (. = counter). Some also play:
+//   s  stove: burners flare up in a wave and hurt, and ovens below its open sides are hot
+//   w  walk-in fridge floor (cold: you slow down the longer you stay)
+//   g  grease spill (you slide)
+//   f  on a '#' wall next to 'w' floor: a fridge wall
 // Check your map with: npm run check-levels
 
 name: The Counters
+par: 160, bonus 15
 
 ########################################
-#......................................#
+#...............................U......#
 #.......m...m....C.......m.....m.......#
 #...................m..................#
 #..m........B..........................#
@@ -32,11 +40,11 @@ name: The Counters
 #.s.........B.............m.a.BBB......#
 #...........B..........................#
 #.........m.........m..................#
-#.........................O............#
+#....................U....O............#
 #.m.....==..........................C..#
 #......................................#
 #.......................s.....f........#
-#...............m......................#
+#...............m....X.................#
 #......H....m.......a................m.#
 #......................m...............#
 #.................m.................s..#
@@ -44,11 +52,11 @@ name: The Counters
 #..m..........................m........#
 #...................................m..#
 #.....T.....................=..........#
-#...............m......................#
-#............f...........m.............#
+#......######...m....................U.#
+#......#....#f...........m.............#
 #......................................#
-#.......m...........................R..#
-#..........................HH..........#
+#......#m...#.......................R..#
+#......######..............HH..........#
 EP.........O........m..................#
 #.....a.........................m....m.#
 #......................................#
@@ -99,20 +107,20 @@ looks:
 .cccc..............................cccc
 .cccc..............................cccc
 .cccc..............................cccc
+.ccgg..........iiiiiiiiii..........cccc
+.ccgg..........iiiiiiiiii..........cccc
 .cccc..........iiiiiiiiii..........cccc
 .cccc..........iiiiiiiiii..........cccc
 .cccc..........iiiiiiiiii..........cccc
-.cccc..........iiiiiiiiii..........cccc
-.cccc..........iiiiiiiiii..........cccc
 .cccc..............................cccc
 .cccc..............................cccc
 .cccc..............................cccc
 .cccc..............................cccc
-.cccc..............................cccc
-.cccc..............................cccc
-.cccc..............................cccc
-.cccc..............................cccc
-.cccc..............................cccc
+.cccc..ffffff......................cccc
+.cccc..fwwwwf......................cccc
+.cccc..wwwwww......................cccc
+.cccc..fwwwwf......................cccc
+.cccc..ffffff......................cccc
 .cccc..............................cccc
 .cccc..............................cccc
 .cccc..............................cccc
