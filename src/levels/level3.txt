@@ -8,8 +8,11 @@
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
-//   L  ladder (put it on the low cell, against one higher cell; enemies can't climb it)
-//   /  cutting board ramp   B  cookbook stairs   (both go up to the one higher cell next to them, at most 2 height steps)
+//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies can't)
+//   /  cutting board ramp   B  cookbook stairs: a straight line of cells, with a lower floor cell at
+//      one end and a higher one at the other. Leave their heights blank. Ramps can be at most 30
+//      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,
+//      6 m takes 6 cells of ramp or 4 of stairs.
 //   T  toaster pad (launches you about 9 m up)
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
@@ -25,8 +28,8 @@ name: The Top Shelves
 #..m.R.......s......a.m........m....d..#
 #..............m.....................m.#
 #.....L..........................B.....#
-#................m......m..............#
-#.................O....................#
+#................m......m........B.....#
+#.................O..............B.....#
 #.......m......................m.......#
 #.............m..........==............#
 #..................................m...#
@@ -34,11 +37,11 @@ name: The Top Shelves
 #..........mC.....s.....ma.............#
 #..................m................s..#
 #..............B................m......#
-#..........................m...........#
-#.......f......m....m.......H..........#
-#...................../.....H.......m..#
+#..............B...........m...........#
+#.......f.....mB....m.......H..........#
+#.................////......H.......m..#
 #.........m....m.................m.....#
-#......................................#
+#......................B...............#
 #...L..................B............m..#
 #.............................T........#
 #......................................#
@@ -56,22 +59,22 @@ heights:
 .88888888888888888888888888888888888888
 .88888888888888888888888888888888888888
 .88888888888888888888888888888888888888
-.................................6
-..............................66666666
-..............................66666666
+.
+..............................666.6666
+..............................666.6666
 ..............................66666666
 ..............................66666666
 ..............................66666666
 ..........55555555555.........66666666
 ..........5555555555555555555566666666
 ..........55555555555.........66666666
-...............3..............66666666
-..............333.............66666666
-..............333.............66666666
-..............333.............66666666
+..............................66666666
+..............3.3.............66666666
+..............3.3.............66666666
 ..............333.....22......66666666
 ..............333.....22......66666666
-..............333......2
+..............333.............66666666
+..............333
 .33333333333333333333333333333333333333
 .33333333333333333333333333333333333333
 .33333333333333333333333333333333333333
@@ -88,22 +91,22 @@ looks:
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-.................................f
-..............................ffffffff
-..............................ffffffff
+.
+..............................fff.ffff
+..............................fff.ffff
 ..............................ffffffff
 ..............................ffffffff
 ..............................ffffffff
 ..........hhhhhhhhhhh.........ffffffff
 ..........hhhhhhhhhhhhhhhhhhhhffffffff
 ..........hhhhhhhhhhh.........ffffffff
-...............c..............ffffffff
-..............ccc.............ffffffff
-..............ccc.............ffffffff
-..............ccc.............ffffffff
+..............................ffffffff
+..............c.c.............ffffffff
+..............c.c.............ffffffff
 ..............ccc.....bb......ffffffff
 ..............ccc.....bb......ffffffff
-..............ccc......c
+..............ccc.............ffffffff
+..............ccc
 .cccccccsssssccccccccccckkkkccccccccccc
 .cccccccsssssccccccccccckkkkccccccccccc
 .cccccccssssscccccccccccccccccccccccccc

@@ -2,7 +2,7 @@
 // JavaScript (no Babylon), shared by enemy pathfinding and `npm run check-levels`.
 //
 // Everyone can walk between cells at the same height, go up and down ramps
-// and stairs, and drop off ledges. Only the player can also jump up, jump a
+// and stairs (long runs of cells that rise a bit per cell), and drop off ledges. Only the player can also jump up, jump a
 // one-cell gap, climb ladders and ride toaster pads.
 
 const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
@@ -24,26 +24,34 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   const h = (c, r) => heights[r][c];
   const link = (c, r) => links.get(`${c},${r}`);
 
-  /** Can anyone walk (or drop) from (c, r) to the neighbor (c + dc, r + dr)? */
+  /**
+   * Heights along the side of (c, r) that faces (dc, dr), as [low, high].
+   * Flat cells are level; a ramp or stairs cell is at its high edge on its
+   * uphill side, its low edge on its downhill side, and counts as its middle
+   * height on its other two sides (where you'd cross onto it).
+   */
+  function edge(c, r, dc, dr) {
+    const l = RAMPISH.includes(cell(c, r)) ? link(c, r) : null;
+    if (!l) return [h(c, r), h(c, r)];
+    if (dc === l.dc && dr === l.dr) return [l.top, l.top];
+    if (dc === -l.dc && dr === -l.dr) return [l.base, l.base];
+    return [h(c, r), h(c, r)];
+  }
+
+  /**
+   * Can anyone walk (or drop) from (c, r) to the neighbor (c + dc, r + dr)?
+   * Yes if the lowest point of the neighbor's near side is at most a step
+   * above the highest point of this cell's side facing it.
+   */
   function canWalk(c, r, dc, dr) {
     const nc = c + dc;
     const nr = r + dr;
     if (!isSurface(c, r) || !isSurface(nc, nr)) return false;
-    const hA = h(c, r);
-    const hB = h(nc, nr);
-    const into = RAMPISH.includes(cell(nc, nr)) ? link(nc, nr) : null;
-    const from = RAMPISH.includes(cell(c, r)) ? link(c, r) : null;
-    if (into) {
-      if (dc === into.dc && dr === into.dr) return Math.abs(hA - into.base) <= step; // onto the low end
-      if (dc === -into.dc && dr === -into.dr) return Math.abs(hA - into.top) <= step || hA > into.top; // onto the top end
-      return hA >= into.top - step; // dropping onto it from the side
-    }
-    if (from) {
-      if (dc === from.dc && dr === from.dr) return hB <= from.top + step; // off the top end
-      return hB <= from.base + step; // off the low end or the sides
-    }
-    return hB <= hA + step; // level ground, or a drop
+    return edge(nc, nr, -dc, -dr)[0] <= edge(c, r, dc, dr)[1] + step;
   }
+
+  /** Where you stand to jump from (c, r): the low edge on a ramp or stairs, to be safe. */
+  const standHeight = (c, r) => (RAMPISH.includes(cell(c, r)) ? link(c, r).base : h(c, r));
 
   /** Cells an enemy can move to in one step from (c, r). */
   function enemyMoves(c, r) {
@@ -67,7 +75,7 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   function playerMoves(c, r) {
     const out = enemyMoves(c, r);
     if (!isSurface(c, r)) return out;
-    const hA = h(c, r);
+    const hA = standHeight(c, r);
     const add = (nc, nr) => {
       if (!out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
     };
@@ -154,5 +162,5 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return isSurface(c, r) && !RAMPISH.includes(cell(c, r)) && Math.abs(h(c, r) - hRef) <= step;
   }
 
-  return { width, height, inside, isSurface, h, link, canWalk, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
+  return { width, height, inside, isSurface, h, link, edge, canWalk, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
 }

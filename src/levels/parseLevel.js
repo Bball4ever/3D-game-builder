@@ -29,7 +29,7 @@ export const SYMBOLS = {
 export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf'];
 /** Cells you can stand on (at the cell's height from the heights grid). */
 export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
-/** Cells that climb to the one higher cell next to them. */
+/** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter'];
 /** Letters in the optional looks grid: how a raised block looks (never how it plays). */
@@ -41,13 +41,16 @@ export class LevelError extends Error {}
  * Parse a level file.
  * Returns { name, width, height, cells[row][col], heights[row][col] (meters),
  *           looks[row][col] (a LOOKS name, or null for the default),
- *           links (climber cell "col,row" -> { dc, dr, base, top }),
+ *           links (climber cell "col,row" -> { dc, dr, base, top, kind }: the
+ *             way up, and the cell's low and high edge heights),
+ *           runs: [{ kind, cells (bottom to top), dc, dr, h0, h1, angle }] for
+ *             ramps and stairs,
  *           things: [{ type, col, row, id }], start, exit, recipe }.
- * Options: heightUnit (meters per height digit), maxRise (height digits a ramp or
- * stairs may climb).
+ * Options: heightUnit (meters per height digit), cellSize (meters), and the
+ * steepest ramp and stairs allowed (degrees).
  * Throws LevelError with the file, line and column of the first problem.
  */
-export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 } = {}) {
+export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40 } = {}) {
   const lines = text.replace(/\r/g, '').split('\n');
   let name = file;
   const gridLines = []; // { text, lineNo }
@@ -189,37 +192,112 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, maxRise = 2 }
     });
   }
 
-  // Ladders, ramps and stairs climb to the one higher cell next to them.
   const NAMES = { ladder: "ladder 'L'", ramp: "ramp '/'", stairs: "stairs 'B'" };
   const links = new Map();
+  const isLanding = (r, c) => SURFACES.includes(cellAt(r, c)) && !CLIMBERS.includes(cellAt(r, c));
+  const m = (v) => `${Number(v.toFixed(1))} m`;
+
+  // Ladders lean on the one higher cell next to them.
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
-      const cell = cells[row][col];
-      if (!CLIMBERS.includes(cell)) continue;
+      if (cells[row][col] !== 'ladder') continue;
       const base = heights[row][col];
       const higher = [];
       for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const n = cellAt(row + dr, col + dc);
-        if (!SURFACES.includes(n) || CLIMBERS.includes(n)) continue;
+        if (!isLanding(row + dr, col + dc)) continue;
         const h = heights[row + dr][col + dc];
         if (h > base + 1e-6) higher.push({ dc, dr, top: h });
       }
       if (higher.length !== 1) {
-        throw new LevelError(
-          `${where(row, col)}: the ${NAMES[cell]} needs exactly one higher floor cell next to it (found ${higher.length}).`,
-        );
+        throw new LevelError(`${where(row, col)}: the ${NAMES.ladder} needs exactly one higher floor cell next to it (found ${higher.length}).`);
       }
       const [up] = higher;
-      if (cell !== 'ladder' && up.top - base > maxRise * heightUnit + 1e-6) {
-        throw new LevelError(
-          `${where(row, col)}: the ${NAMES[cell]} climbs ${(up.top - base) / heightUnit} height steps; the most is ${maxRise}. Add a landing in between.`,
-        );
-      }
-      links.set(`${col},${row}`, { dc: up.dc, dr: up.dr, base, top: up.top, kind: cell });
+      links.set(`${col},${row}`, { dc: up.dc, dr: up.dr, base, top: up.top, kind: 'ladder' });
     }
   }
 
-  return { name, file, width, height, cells, heights, looks, links, things, start, exit, recipe, where };
+  // Ramps and stairs: a straight run of '/' or 'B' cells, from a lower floor
+  // cell at one end (the bottom) to a higher one at the other end (the top).
+  const runs = [];
+  const done = new Set();
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const kind = cells[row][col];
+      if ((kind !== 'ramp' && kind !== 'stairs') || done.has(`${col},${row}`)) continue;
+      // Every touching cell of the same kind belongs to this run.
+      const group = [[col, row]];
+      done.add(`${col},${row}`);
+      for (let i = 0; i < group.length; i++) {
+        const [c, r] = group[i];
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const key = `${c + dc},${r + dr}`;
+          if (cellAt(r + dr, c + dc) === kind && !done.has(key)) {
+            done.add(key);
+            group.push([c + dc, r + dr]);
+          }
+        }
+      }
+      const name = NAMES[kind];
+      // "this ramp needs" / "these stairs need"
+      const it = kind === 'ramp' ? { this: 'this ramp', s: 's', it: 'it', is: 'is' } : { this: 'these stairs', s: '', it: 'them', is: 'are' };
+      for (const [c, r] of group) {
+        if (heights[r][c] !== 0) {
+          throw new LevelError(`${where(r, c)}: leave the height blank on ${name} cells; they get their height from the floor cells at each end.`);
+        }
+      }
+      const sameRow = group.every(([, r]) => r === row);
+      const sameCol = group.every(([c]) => c === col);
+      if (!sameRow && !sameCol) {
+        throw new LevelError(`${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') bend${it.s} or ${it.is} more than one cell wide. Make ${it.it} one straight line of cells.`);
+      }
+      group.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      // Try each direction it could climb: the top is past one end, the bottom past the other.
+      const dirs = [];
+      if (sameRow) dirs.push([1, 0], [-1, 0]);
+      if (sameCol) dirs.push([0, 1], [0, -1]);
+      const options = [];
+      for (const [dc, dr] of dirs) {
+        const cellsUp = dc + dr > 0 ? group : [...group].reverse(); // bottom to top
+        const [bc, br] = cellsUp[0];
+        const [tc, tr] = cellsUp[cellsUp.length - 1];
+        if (!isLanding(br - dr, bc - dc) || !isLanding(tr + dr, tc + dc)) continue;
+        const h0 = heights[br - dr][bc - dc];
+        const h1 = heights[tr + dr][tc + dc];
+        if (h1 > h0 + 1e-6) options.push({ dc, dr, cellsUp, h0, h1 });
+      }
+      if (options.length === 0) {
+        throw new LevelError(
+          `${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') need${it.s} a lower floor cell at one end and a higher floor cell at the other end, in line with ${it.it}.`,
+        );
+      }
+      if (options.length > 1) {
+        throw new LevelError(`${where(row, col)}: can't tell which way ${it.this} go${kind === 'ramp' ? 'es' : ''} up; there's a higher floor cell at both ends.`);
+      }
+      const { dc, dr, cellsUp, h0, h1 } = options[0];
+      const n = cellsUp.length;
+      const rise = h1 - h0;
+      const angle = (Math.atan2(rise, n * cellSize) * 180) / Math.PI;
+      const most = kind === 'ramp' ? maxRampSlope : maxStairSlope;
+      if (angle > most + 1e-6) {
+        const need = Math.ceil(rise / (cellSize * Math.tan((most * Math.PI) / 180)) - 1e-9);
+        const short = n === 1 ? ' One cell is too short.' : '';
+        throw new LevelError(
+          `${where(cellsUp[0][1], cellsUp[0][0])}: too steep: ${it.this} climb${it.s} ${m(rise)} over ${m(n * cellSize)} (${Math.round(angle)}°); ` +
+            `the most is ${most}°.${short} Make ${it.it} at least ${need} cells long.`,
+        );
+      }
+      const run = { kind, cells: cellsUp, dc, dr, h0, h1, angle };
+      runs.push(run);
+      cellsUp.forEach(([c, r], i) => {
+        const base = h0 + (rise * i) / n;
+        const top = h0 + (rise * (i + 1)) / n;
+        heights[r][c] = (base + top) / 2;
+        links.set(`${c},${r}`, { dc, dr, base, top, kind, run, index: i });
+      });
+    }
+  }
+
+  return { name, file, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where };
 }
 
 /** Cells you can stand on. */

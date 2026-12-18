@@ -9,6 +9,7 @@ Each level hides a secret recipe. Grab it (every enemy wakes up), then escape ou
 ## Controls
 - Click to play (locks the mouse), Esc to pause
 - WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster)
+- Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress are saved in the browser. **Reset Progress** in Settings wipes everything except your controls.
 
@@ -26,9 +27,9 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
 | `H` | cereal box (2.8 m, too tall) | space | outside the level |
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
-| `/` | cutting board ramp | `B` | cookbook stairs |
+| `/` | cutting board ramp (a straight line of cells) | `B` | cookbook stairs (a straight line of cells) |
 
-**Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 2 now; `.` or a space is 0): 1 = box (2 m, jumpable), 3 = counter (6 m), 5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Clutter (`= f O H`) can sit on raised cells too. Ramps and stairs go up to the one higher cell next to them, at most 2 digits (4 m), so a counter needs a landing halfway, a ladder or a toaster pad. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
+**Heights.** After the map you can add a `heights:` line and a second grid the same size. Each digit is how high that cell's floor is (`heightUnit` in `src/config.js` meters per digit, 2 now; `.` or a space is 0): 1 = box (2 m, jumpable), 3 = counter (6 m), 5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Clutter (`= f O H`) can sit on raised cells too. A ramp or stairs is a straight line of `/` or `B` cells, with a lower floor cell at one end and a higher one at the other; leave their heights blank. Ramps can be at most `maxRampSlope` steep (30°) and stairs `maxStairSlope` (40°), so a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs, and 6 m takes 6 cells of ramp or 4 of stairs. Each cookbook step is `stairStep` high (0.25 m), a normal step for you. Anything steeper than the limit can't be walked up and slides you back down. Enemies use ramps and stairs and drop off ledges, but never climb ladders or ride toaster pads. Walls grow with the level: tallest floor + toaster launch + 2 m.
 
 **Looks.** After the heights you can add a `looks:` line and a third grid the same size, with one letter per raised cell for what it looks like. It never changes how it plays:
 
@@ -39,7 +40,7 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `f` | fridge | `h` | shelf with jars |
 | `b` | cardboard box | `.` | default |
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder, ramp or stairs with no higher cell next to it, a bad looks grid, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ## Develop
 ```bash
@@ -70,7 +71,7 @@ npm run dev
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
 | `src/game/pickups.js` | Coins, healing donuts and ammo. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |
-| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, ladders, toaster launches. |
+| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |

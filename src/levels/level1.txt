@@ -8,8 +8,11 @@
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
-//   L  ladder (put it on the low cell, against one higher cell; enemies can't climb it)
-//   /  cutting board ramp   B  cookbook stairs   (both go up to the one higher cell next to them, at most 2 height steps)
+//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies can't)
+//   /  cutting board ramp   B  cookbook stairs: a straight line of cells, with a lower floor cell at
+//      one end and a higher one at the other. Leave their heights blank. Ramps can be at most 30
+//      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,
+//      6 m takes 6 cells of ramp or 4 of stairs.
 //   T  toaster pad (launches you about 9 m up)
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
@@ -24,10 +27,10 @@ name: The Kitchen Floor
 #......................................#
 #...........m.............m...R...m....#
 #......................................#
-#....B.................................#
-#......................................#
+#.....B................................#
+#.....B................................#
 #.....B...............HH.............a.#
-#......................................#
+#.....B................................#
 #........==................O...........#
 #........................m.............#
 #.......m.....................m......m.#
@@ -40,7 +43,7 @@ name: The Kitchen Floor
 #......................................#
 #.........m............................#
 #......................................#
-#...................C........./........#
+#...................C.........////.....#
 #.......O....................s.........#
 #..............m.......................#
 #......................................#
@@ -56,8 +59,8 @@ heights:
 .33333333333333333333333333333333333333
 .33333333333333333333333333333333333333
 .33333333333333333333333333333333333333
-.....222............................333
-.....222............................333
+....................................333
+....................................333
 ....................................333
 ....................................333
 ....................................333
@@ -88,8 +91,8 @@ looks:
 .ccccccccccccccccckkkkccccccccccccccccc
 .ccccccccccccccccckkkkccccccccccccccccc
 .cccccccccccccccccccccccccccccccccccccc
-.....bbb............................ccc
-.....bbb............................ccc
+....................................ccc
+....................................ccc
 ....................................ccc
 ....................................ccc
 ....................................ccc

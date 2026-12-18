@@ -2,7 +2,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CONFIG } from '../config.js';
 import { getSensitivity } from '../input/settings.js';
-import { moveAxis, moveWithStep } from '../physics/collision.js';
+import { moveAxis, moveWithStep, slideOff, snapDown } from '../physics/collision.js';
 
 const MOVE = CONFIG.move;
 const LV = CONFIG.level;
@@ -30,6 +30,7 @@ export function createPlayer(scene, input, colliders = []) {
     jumpBufferTimer: 0,
     climbing: null, // the ladder you're on, or null
     regrabTimer: 0, // after letting go of a ladder, a moment before you can grab one again
+    sliding: false, // standing on a slope too steep to walk
   };
   let ladders = [];
   const prevPos = [0, 0, 0];
@@ -67,36 +68,43 @@ export function createPlayer(scene, input, colliders = []) {
     }
 
     const feet = pos[1] - half[1];
-    const wantUp = input.isDown('forward');
-    const wantDown = input.isDown('back');
     state.regrabTimer = Math.max(0, state.regrabTimer - dt);
 
-    // Ladders: walk into one while facing it and hold forward to climb.
+    // Ladders: walk into one while facing it and it grabs you. Then you climb
+    // up on your own, stop at the top, and only a jump gets you off.
     if (state.climbing && !onLadder(state.climbing, feet)) state.climbing = null;
-    if (!state.climbing && state.regrabTimer <= 0 && wantUp) {
+    if (!state.climbing && state.regrabTimer <= 0 && len > 0) {
       for (const l of ladders) {
         const facing = Math.sin(state.yaw) * l.dir[0] + Math.cos(state.yaw) * l.dir[2];
-        if (facing > 0.35 && feet < l.top - 0.05 && onLadder(l, feet)) {
+        const into = (wishX * l.dir[0] + wishZ * l.dir[2]) / walkSpeed; // 1 = walking straight at it
+        if (facing > 0.5 && into > 0.5 && feet < l.top - 0.05 && onLadder(l, feet)) {
           state.climbing = l;
+          state.sliding = false;
           break;
         }
       }
     }
     if (state.climbing && input.pressed('jump')) {
-      // Let go with a small push away from the ladder.
-      const l = state.climbing;
+      // Jump off the way you're looking (only the flat part of it), plus a little up.
       state.climbing = null;
       state.regrabTimer = 0.4;
-      v[0] = -l.dir[0] * 4;
-      v[2] = -l.dir[2] * 4;
-      v[1] = 3;
+      v[0] = Math.sin(state.yaw) * LV.ladderJumpSpeed;
+      v[2] = Math.cos(state.yaw) * LV.ladderJumpSpeed;
+      v[1] = LV.ladderJumpUp;
       state.jumpBufferTimer = 0;
+      state.coyoteTimer = 0;
+      state.grounded = false;
+    }
+    if (state.climbing) {
+      wishX = 0;
+      wishZ = 0;
     }
 
     // Accelerate toward it: snappy on the ground, limited control in the air
     // (no input in the air keeps your momentum).
-    if (state.grounded || state.climbing || len > 0) {
-      const accel = state.grounded || state.climbing ? MOVE.groundAccel : MOVE.airAccel;
+    const footing = state.grounded && !state.sliding;
+    if (footing || state.climbing || (len > 0 && !state.sliding)) {
+      const accel = footing || state.climbing ? MOVE.groundAccel : MOVE.airAccel;
       const dx = wishX - v[0];
       const dz = wishZ - v[2];
       const d = Math.hypot(dx, dz);
@@ -113,7 +121,7 @@ export function createPlayer(scene, input, colliders = []) {
     // Jump: only from the ground, once per press. Coyote time and a short
     // buffer make it forgiving without allowing a second jump in the air.
     if (input.pressed('jump') && !state.climbing) state.jumpBufferTimer = MOVE.jumpBuffer;
-    state.coyoteTimer = state.grounded ? MOVE.coyoteTime : Math.max(0, state.coyoteTimer - dt);
+    state.coyoteTimer = footing ? MOVE.coyoteTime : Math.max(0, state.coyoteTimer - dt);
     if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       v[1] = Math.sqrt(2 * MOVE.gravity * MOVE.jumpHeight);
       state.grounded = false;
@@ -123,11 +131,12 @@ export function createPlayer(scene, input, colliders = []) {
     state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
 
     if (state.climbing) {
-      // No gravity on a ladder: forward climbs, back climbs down. At the top
-      // you hold there until you step forward onto the platform.
+      // No gravity on a ladder: climb up on your own and hold at the top.
       const l = state.climbing;
-      v[1] = ((wantUp ? 1 : 0) - (wantDown ? 1 : 0)) * LV.climbSpeed;
-      if (v[1] > 0 && feet >= l.top + 0.15) v[1] = 0;
+      v[0] = 0;
+      v[2] = 0;
+      v[1] = feet >= l.top + 0.15 ? 0 : LV.climbSpeed;
+      if (v[1] > 0 && feet + v[1] * dt > l.top + 0.15) v[1] = (l.top + 0.15 - feet) / dt;
     } else {
       // Gravity always pulls; landing on something zeroes it again.
       v[1] = Math.max(v[1] - MOVE.gravity * dt, -MOVE.maxFallSpeed);
@@ -137,15 +146,22 @@ export function createPlayer(scene, input, colliders = []) {
     prevPos[0] = pos[0];
     prevPos[1] = pos[1];
     prevPos[2] = pos[2];
-    // On the ground you step up small ledges (ramps and stairs are made of these).
-    const { hitX, hitZ } = moveWithStep(pos, half, v[0] * dt, v[2] * dt, colliders, state.grounded ? LV.stepHeight : 0);
+    const wasGrounded = state.grounded && v[1] <= 0;
+    // On the ground you step up small ledges; slopes you can walk lift you as you go.
+    const { hitX, hitZ } = moveWithStep(pos, half, v[0] * dt, v[2] * dt, colliders, footing ? LV.stepHeight : 0);
     if (hitX) v[0] = 0;
     if (hitZ) v[2] = 0;
     const falling = v[1] < 0;
     const hitY = moveAxis(pos, half, 1, v[1] * dt, colliders);
-    state.grounded = hitY && falling; // ground check: blocked while moving down
-    if (hitY) v[1] = 0; // landed, or bumped head
-    if (state.grounded && state.climbing && wantDown) state.climbing = null; // climbed down to the floor
+    if (hitY) v[1] = 0; // landed, or bumped your head
+    let ground = falling ? hitY : null;
+    if (!ground && wasGrounded && !state.climbing) {
+      // Walking down a slope or stairs: stay on the ground instead of hopping off.
+      ground = snapDown(pos, half, colliders, LV.stepHeight + Math.hypot(v[0], v[2]) * dt);
+    }
+    state.grounded = Boolean(ground);
+    // Too steep to stand on: slide down it (no walking, no jumping).
+    state.sliding = slideOff(ground, v, MOVE.gravity, dt);
   }
 
   /** Is the player inside a ladder's grab area? */
@@ -178,6 +194,7 @@ export function createPlayer(scene, input, colliders = []) {
     state.jumpBufferTimer = 0;
     state.climbing = null;
     state.regrabTimer = 0;
+    state.sliding = false;
   }
 
   /** Eye position and look direction, for shooting. */

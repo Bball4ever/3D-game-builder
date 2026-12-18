@@ -3,7 +3,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
-import { moveAxis, moveWithStep, raycast, raycastBox } from '../physics/collision.js';
+import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -108,6 +108,8 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
       vy: 0, // falling speed: enemies drop off ledges
+      grounded: false,
+      slide: [0, 0, 0], // sliding down a slope that's too steep
       health: cfg.health,
       awake,
       yaw: Math.random() * Math.PI * 2,
@@ -175,8 +177,21 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
 
   /** Gravity: fall until something is underfoot. */
   function fall(e, dt) {
+    const wasGrounded = e.grounded;
     e.vy = Math.max(e.vy - CONFIG.move.gravity * dt, -30);
-    if (moveAxis(e.pos, e.half, 1, e.vy * dt, colliders)) e.vy = 0;
+    let ground = moveAxis(e.pos, e.half, 1, e.vy * dt, colliders);
+    if (ground) e.vy = 0;
+    // Walking down slopes and stairs: stay on the ground.
+    if (!ground && wasGrounded) ground = snapDown(e.pos, e.half, colliders, STEP + 0.15);
+    e.grounded = Boolean(ground);
+    // A slope too steep to stand on slides it back down, like you.
+    if (slideOff(ground, e.slide, CONFIG.move.gravity, dt)) {
+      moveAxis(e.pos, e.half, 0, e.slide[0] * dt, colliders);
+      moveAxis(e.pos, e.half, 2, e.slide[2] * dt, colliders);
+    } else {
+      e.slide[0] = 0;
+      e.slide[2] = 0;
+    }
   }
 
   /** Is there a clear line from the enemy's eyes to the player's center? */
