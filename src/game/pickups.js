@@ -1,0 +1,111 @@
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { CONFIG } from '../config.js';
+import { moveAxis } from '../physics/collision.js';
+
+const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the level
+const GRAVITY = 20;
+
+/**
+ * Things you walk over to collect: coins and healing donuts. They pop out of a
+ * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
+ */
+export function createPickups(scene, colliders) {
+  const gold = new StandardMaterial('coinMat', scene);
+  gold.diffuseColor = new Color3(1, 0.78, 0.15);
+  gold.emissiveColor = new Color3(0.45, 0.3, 0.02);
+  gold.specularColor = new Color3(1, 0.9, 0.5);
+  const frosting = new StandardMaterial('donutMat', scene);
+  frosting.diffuseColor = new Color3(1, 0.5, 0.72);
+  frosting.emissiveColor = new Color3(0.35, 0.12, 0.22);
+
+  const kinds = {
+    coin: {
+      radius: CONFIG.coins.pickupRadius,
+      make() {
+        const m = MeshBuilder.CreateCylinder('coin', { diameter: 0.45, height: 0.07, tessellation: 16 }, scene);
+        m.rotation.x = Math.PI / 2; // stand it on its edge
+        m.bakeCurrentTransformIntoVertices();
+        m.material = gold;
+        return m;
+      },
+    },
+    donut: {
+      radius: CONFIG.donut.pickupRadius,
+      make() {
+        const m = MeshBuilder.CreateTorus('donut', { diameter: 0.45, thickness: 0.18, tessellation: 16 }, scene);
+        m.rotation.x = Math.PI / 2.5;
+        m.bakeCurrentTransformIntoVertices();
+        m.material = frosting;
+        return m;
+      },
+    },
+  };
+  const pools = { coin: [], donut: [] };
+  const live = [];
+
+  function spawn(kind, [x, y, z]) {
+    const mesh = pools[kind].pop() ?? kinds[kind].make();
+    mesh.isPickable = false;
+    mesh.setEnabled(true);
+    const a = Math.random() * Math.PI * 2;
+    const s = CONFIG.coins.popSpeed * (0.4 + Math.random() * 0.6);
+    live.push({
+      kind,
+      mesh,
+      pos: [x, y, z],
+      vel: [Math.sin(a) * s, 4 + Math.random() * 2, Math.cos(a) * s],
+      spin: Math.random() * Math.PI * 2,
+      time: 0,
+    });
+  }
+
+  function free(i) {
+    const [p] = live.splice(i, 1);
+    p.mesh.setEnabled(false);
+    pools[p.kind].push(p.mesh);
+  }
+
+  /**
+   * Move pickups and collect the ones the player touches.
+   * `canCollect(kind)` lets the game refuse (e.g. donuts at full health).
+   * Returns counts collected this step: { coin, donut }.
+   */
+  function tick(dt, playerPos, playerHalf, canCollect) {
+    const got = { coin: 0, donut: 0 };
+    for (let i = live.length - 1; i >= 0; i--) {
+      const p = live[i];
+      p.time += dt;
+      // Fall and slide, then rest on whatever is below.
+      p.vel[1] -= GRAVITY * dt;
+      if (moveAxis(p.pos, HALF, 0, p.vel[0] * dt, colliders)) p.vel[0] = 0;
+      if (moveAxis(p.pos, HALF, 2, p.vel[2] * dt, colliders)) p.vel[2] = 0;
+      if (moveAxis(p.pos, HALF, 1, p.vel[1] * dt, colliders)) {
+        p.vel[1] = 0;
+        p.vel[0] *= 0.8;
+        p.vel[2] *= 0.8;
+      }
+      p.spin += CONFIG.coins.spinSpeed * dt;
+      p.mesh.position.set(p.pos[0], p.pos[1] + 0.15 + Math.sin(p.time * 3) * 0.05, p.pos[2]);
+      p.mesh.rotation.y = p.spin;
+
+      // Collect when inside the player's box, widened by the pickup radius.
+      const r = kinds[p.kind].radius;
+      const near =
+        Math.hypot(p.pos[0] - playerPos[0], p.pos[2] - playerPos[2]) < r &&
+        Math.abs(p.pos[1] - playerPos[1]) < playerHalf[1] + 0.5;
+      if (near && p.time > 0.3 && canCollect(p.kind)) {
+        got[p.kind]++;
+        free(i);
+      }
+    }
+    return got;
+  }
+
+  function clear() {
+    while (live.length) free(live.length - 1);
+  }
+
+  return { live, spawn, tick, clear };
+}

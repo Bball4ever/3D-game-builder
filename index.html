@@ -3,24 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>3D Game Builder</title>
+    <title>Doughm</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="renderCanvas"></canvas>
 
+    <div id="hud">
+      <div id="hurtFlash"></div>
+      <div id="crosshair"></div>
+      <div id="waveBanner"></div>
+      <div id="waveText" class="hud-box top-left"></div>
+      <div class="hud-box top-right"><span class="coin-icon"></span><span id="coinText">0</span></div>
+      <div class="hud-box bottom-left health">
+        <span class="label">Health</span>
+        <div class="bar"><div id="healthFill"></div></div>
+        <span id="healthText">100</span>
+      </div>
+    </div>
+
     <div id="menu">
       <div id="startPanel" class="panel">
-        <h1>3D Game Builder</h1>
+        <h1>Doughm</h1>
         <button id="playBtn" class="primary">Click to play</button>
         <button id="settingsBtn">Settings</button>
         <p id="controlsHint" class="hint"></p>
         <p id="lockHint" class="hint warn" hidden>The browser needs a moment after Esc. Click again to play.</p>
       </div>
 
+      <div id="deathPanel" class="panel" hidden>
+        <h1>You died</h1>
+        <p class="stat">Reached <b id="deathWave"></b></p>
+        <p class="stat">Coins this run <b id="deathRunCoins"></b></p>
+        <p class="stat">Total coins <b id="deathTotalCoins"></b></p>
+        <button id="tryAgainBtn" class="primary">Try Again</button>
+        <p id="deathLockHint" class="hint warn" hidden>The browser needs a moment. Click Try Again once more.</p>
+      </div>
+
       <div id="settingsPanel" class="panel" hidden>
         <h2>Controls</h2>
-        <p class="hint">Click an action, then press the new key.</p>
+        <p class="hint">Click an action, then press a key or mouse button.</p>
         <div id="bindingList"></div>
         <p id="bindingMessage" class="hint" aria-live="polite"></p>
         <label class="slider">
