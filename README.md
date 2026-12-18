@@ -22,6 +22,8 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `P` | player start | `E` | exit door (in a wall, next to `P`) |
 | `R` | secret recipe | `C` | checkpoint |
 | `m` | Moldy Dough | `s` | Crumb Spitter |
+| `y` | Yeast Bomb (swells and pops; shoot it to pop it early) | `l` | Stale Loaf (slow tank, slams you back) |
+| `z` | Sprinkle Swarm (a group of 5 small, quick sprinkles) | `u` | Cream Puff (flies over counters and dives at you) |
 | `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
 | `a` | ammo for your second gun | | |
 | `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
@@ -46,7 +48,7 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 
 All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease grip, cooker blast) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, Sprinkle Swarms (3), Cream Puffs (4) or Stale Loaves (3), and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ## Develop
 ```bash
@@ -74,7 +76,7 @@ npm run dev
 | `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
 | `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
 | `src/game/shop.js` | Shop prices and purchases (guns, upgrades, armor, loadout), saved to `localStorage`. |
-| `src/game/enemies.js` | Moldy Dough and Crumb Spitter: looks, waking up, chasing. |
+| `src/game/enemies.js` | Every enemy (Moldy Dough, Crumb Spitter, Yeast Bomb, Stale Loaf, sprinkles, Cream Puff): looks, waking up, chasing, attacks, flying. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
 | `src/game/pickups.js` | Coins, healing donuts and ammo. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |

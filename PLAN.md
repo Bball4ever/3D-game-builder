@@ -40,6 +40,10 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
 - Crumb Spitter (ranged): keeps its distance and spits slow crumbs you can dodge. At most a quarter of a level's enemies and no more than 3 per level.
+- Yeast Bomb: chases you, swells up and pops, hurting you and nearby enemies. Shoot it and it pops early.
+- Stale Loaf: slow tank with lots of health. Rears back, then slams you away. At most 3 per level.
+- Sprinkle Swarm: groups of 5 small sprinkles, a little slower than you. One shot each. At most 3 swarms per level.
+- Cream Puff: flies over counters, hovers above you and dives. At most 4 per level.
 
 ## Done so far
 - Phase 1, Combat: pistol, Moldy Dough, Crumb Spitter, coins saved in the browser, donut drops, death screen.
@@ -51,6 +55,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 3, Heights and climbing: a heights grid in map files (meters per digit in the config), raised floors, ladders (L), cutting board ramps (/), cookbook stairs (B), toaster pads (T), enemies with gravity that use ramps and stairs, a checker that understands heights, automatic wall height per level, and raised areas in all 3 levels.
 - Step 4, Real kitchen: one giant kitchen where you're tiny (2 m per height digit, 6 m counters, 9 m toaster launches), tile floors, cabinet walls, a ceiling with lights, counters, islands, stoves, sinks, fridges and shelves from a new looks grid, kitchen clutter, 3 new 40×30 levels (floor, counters, top shelves) with 30% more enemies, and a level check for trap spots. Then real slopes: ramps and stairs are runs of cells with a max slope in the config (30° ramps, 40° stairs, 0.25 m cookbook steps), steeper slopes slide you and enemies back down, and ladders climb on their own until you jump off the way you're looking.
 - Step 5, Kitchen hazards: stove burners that flare in a wave, hot ovens under the stoves, walk-in fridges that slow you (and enemies), mixer blades with knockback, grease spills, pressure cookers that blow up and chain, hazards that hurt enemies too, and a par time per map with bonus coins (10/15/20) on the Level Complete screen and a HUD timer that only runs while playing.
+- Step 6, New enemies: Yeast Bombs that swell and pop (and pop early when shot), Stale Loaves that slam you back, Sprinkle Swarms of 5, flying Cream Puffs that dive from above, new map letters (y, l, z, u) with level limits, all 3 levels restocked, and a retune checked with a bot that misses about half its shots.
 
 ## Steps
 
@@ -101,9 +106,9 @@ Things that hurt or slow you but aren't enemies:
 - Bonus coins for fast runs: each map has a par time line. Beat it for bonus coins. The Level Complete screen shows your time, the par time and any bonus.
 - Add the hazards to all 3 levels, then retune.
 
-### Step 6: New enemies
+### Step 6: New enemies (done)
 - Yeast Bomb: swells up as it chases you, then pops. The pop hurts nearby enemies too.
-- Stale Baguette: a slow tank with lots of health and a big hit that knocks you back.
+- Stale Loaf: a slow tank with lots of health and a big hit that knocks you back.
 - Sprinkle Swarm: small, fast, weak enemies that come in groups.
 - Cream Puff: a flying enemy that floats over counters and dive bombs you, so counters aren't always safe.
 - Add each one to the levels and the map legend, then retune.

@@ -67,9 +67,18 @@ export function createGame({ scene, input, hud, menu }) {
 
   const enemies = createEnemies(scene, {
     onMeleeHit: (damage, from) => damagePlayer(damage, from),
+    onSlam: (damage, from, [vx, vy, vz]) => {
+      damagePlayer(damage, from);
+      if (!run.screen) player.knock(vx, vy, vz); // a Stale Loaf slam throws you back
+    },
     onSpit: (origin, dir) => crumbs.spawn(origin, dir),
-    onKilled: (e) => {
+    onPop: (point) => {
+      const Y = CONFIG.yeastBomb;
+      explode(point, { damage: Y.popDamage, splashRadius: Y.popRadius, splashMin: Y.popMin, selfDamageScale: 1, quiet: true });
+    },
+    onKilled: (e, { drops = true } = {}) => {
       if (e.id) lvl.deadIds.add(e.id);
+      if (!drops) return; // a Yeast Bomb that popped on its own
       const [min, max] = e.cfg.coins;
       const n = min + Math.floor(Math.random() * (max - min + 1));
       for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
@@ -182,7 +191,17 @@ export function createGame({ scene, input, hud, menu }) {
     for (const t of level().things) {
       const [x, , z] = cellCenter(t.col, t.row);
       const y = lvl.built.cellHeight(t.col, t.row);
-      if (ENEMY_TYPES.includes(t.type) && !lvl.deadIds.has(t.id)) {
+      if (t.type === 'sprinkleSwarm') {
+        // One 'z' is a whole swarm, spread around the cell. Each sprinkle has
+        // its own id, so the death rule brings back only the ones you killed.
+        const n = CONFIG.sprinkle.groupSize;
+        for (let k = 0; k < n; k++) {
+          const id = `${t.id}:${k + 1}`;
+          if (lvl.deadIds.has(id)) continue;
+          const a = (k / n) * Math.PI * 2;
+          enemies.spawn('sprinkle', [x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6], { id, awake: lvl.hasRecipe });
+        }
+      } else if (ENEMY_TYPES.includes(t.type) && !lvl.deadIds.has(t.id)) {
         enemies.spawn(t.type, [x, y, z], { id: t.id, awake: lvl.hasRecipe });
       } else if (t.type === 'donut' && !lvl.takenIds.has(t.id)) {
         pickups.spawn('donut', [x, y + 0.3, z], { pop: false, id: t.id });
@@ -235,7 +254,7 @@ export function createGame({ scene, input, hud, menu }) {
     player.setLadders(built.ladders);
     hazards.setLevel(built);
     lvl.toasterCooldown = 0;
-    enemies.setLevel(built.colliders, lvl.flow);
+    enemies.setLevel(built.colliders, lvl.flow, built.wallHeight);
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
     shots.setColliders(built.colliders);
@@ -322,7 +341,7 @@ export function createGame({ scene, input, hud, menu }) {
       hit = true;
       if (damageEnemy(e, amountAt(dist), 'baguette')) killed = true;
     }
-    if (hit) hud.hitMarker(killed);
+    if (hit && !stats.quiet) hud.hitMarker(killed);
     const p = player.state.position;
     const dist = distToBox(point, p, player.half);
     if (dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);

@@ -1,5 +1,6 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
@@ -7,6 +8,9 @@ import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from 
 import { applyKnock } from './hazards.js';
 
 const HIT_FLASH_TIME = 0.1;
+const YEAST_PALE = [0.97, 0.93, 0.82];
+const YEAST_PINK = [1, 0.55, 0.55];
+const LOAF_REAR = 0.55; // radians the Stale Loaf tilts back before a slam
 
 function mat(scene, name, color) {
   const m = new StandardMaterial(name, scene);
@@ -21,6 +25,36 @@ function makeTypes(scene) {
   const mold = mat(scene, 'moldMat', [0.35, 0.6, 0.25]);
   const crust = mat(scene, 'spitterMat', [0.8, 0.52, 0.22]);
   const dark = mat(scene, 'mouthMat', [0.2, 0.1, 0.06]);
+  const loafCrust = mat(scene, 'loafMat', [0.55, 0.33, 0.14]);
+  const loafScore = mat(scene, 'loafScoreMat', [0.86, 0.72, 0.5]);
+  const puffMat = mat(scene, 'puffMat', [0.93, 0.78, 0.52]);
+  const creamMat = mat(scene, 'creamMat', [1, 0.98, 0.94]);
+  const sprinkleSrc = [
+    [1, 0.35, 0.6],
+    [0.3, 0.6, 1],
+    [1, 0.85, 0.2],
+    [0.4, 0.9, 0.4],
+    [1, 1, 1],
+  ].map((color, i) => {
+    const m = mat(scene, `sprinkleMat${i}`, color);
+    m.emissiveColor = new Color3(...color).scale(0.25);
+    const src = MeshBuilder.CreateCapsule(`sprinkleSrc${i}`, { radius: 0.11, height: 0.42, tessellation: 6, capSubdivisions: 2 }, scene);
+    src.rotation.z = Math.PI / 2;
+    src.position.y = 0.12;
+    src.bakeCurrentTransformIntoVertices();
+    src.material = m;
+    src.isVisible = false; // instances of a disabled mesh don't render, so hide it instead
+    src.isPickable = false;
+    return src;
+  });
+  const shadowMat = mat(scene, 'puffShadowMat', [0, 0, 0]);
+  shadowMat.alpha = 0.35;
+  const shadowSrc = MeshBuilder.CreateDisc('puffShadowSrc', { radius: 0.5, tessellation: 16 }, scene);
+  shadowSrc.rotation.x = Math.PI / 2;
+  shadowSrc.bakeCurrentTransformIntoVertices();
+  shadowSrc.material = shadowMat;
+  shadowSrc.isVisible = false;
+  shadowSrc.isPickable = false;
 
   return {
     moldyDough: {
@@ -63,49 +97,140 @@ function makeTypes(scene) {
         return body;
       },
     },
+    yeastBomb: {
+      cfg: CONFIG.yeastBomb,
+      build(root, e) {
+        const [w] = CONFIG.yeastBomb.size;
+        // Its own material, so it can turn pink as it swells.
+        e.ownMat = mat(scene, 'yeastMat', YEAST_PALE);
+        const body = MeshBuilder.CreateSphere('yeast', { diameter: w, segments: 10 }, scene);
+        body.position.y = w / 2;
+        body.scaling.y = 0.92;
+        body.material = e.ownMat;
+        body.parent = root;
+        // Bubbly top
+        for (const [x, y, z, d] of [
+          [0.15, 0.9, 0.1, 0.28],
+          [-0.2, 0.85, -0.05, 0.24],
+          [0.02, 0.95, -0.22, 0.2],
+          [-0.05, 0.75, 0.3, 0.18],
+        ]) {
+          const b = MeshBuilder.CreateSphere('bubble', { diameter: d, segments: 6 }, scene);
+          b.position.set(x * w, y * w, z * w);
+          b.material = e.ownMat;
+          b.parent = root;
+        }
+        return body;
+      },
+    },
+    staleLoaf: {
+      cfg: CONFIG.staleLoaf,
+      build(root, e) {
+        const [w, h] = CONFIG.staleLoaf.size;
+        // Tilts back around its back edge when it rears up for a slam.
+        const tilt = new TransformNode('loafTilt', scene);
+        tilt.parent = root;
+        tilt.position.z = -w * 0.6;
+        e.tilt = tilt;
+        const body = MeshBuilder.CreateCapsule('loaf', { radius: w * 0.36, height: w * 1.3, tessellation: 12 }, scene);
+        body.rotation.x = Math.PI / 2;
+        body.scaling.x = 1.15;
+        body.scaling.z = (h * 0.85) / (w * 0.72); // flatter than it is wide
+        body.position.set(0, h * 0.43, w * 0.6);
+        body.material = loafCrust;
+        body.parent = tilt;
+        // Score marks across the top
+        for (const z of [-0.45, 0, 0.45]) {
+          const mark = MeshBuilder.CreateBox('score', { width: w * 0.55, height: 0.06, depth: 0.12 }, scene);
+          mark.position.set(0, h * 0.85, w * 0.6 + z * w * 0.6);
+          mark.rotation.y = 0.5;
+          mark.material = loafScore;
+          mark.parent = tilt;
+        }
+        return body;
+      },
+    },
+    sprinkle: {
+      cfg: CONFIG.sprinkle,
+      build(root) {
+        // Shared meshes: every sprinkle is an instance, so a swarm costs almost nothing.
+        const src = sprinkleSrc[Math.floor(Math.random() * sprinkleSrc.length)];
+        const body = src.createInstance('sprinkle');
+        body.isPickable = false;
+        body.parent = root;
+        return body;
+      },
+    },
+    creamPuff: {
+      cfg: CONFIG.creamPuff,
+      build(root, e) {
+        const [w, h] = CONFIG.creamPuff.size;
+        const body = MeshBuilder.CreateSphere('puff', { diameter: w, segments: 10 }, scene);
+        body.scaling.y = (h * 0.8) / w;
+        body.position.y = h * 0.45;
+        body.material = puffMat;
+        body.parent = root;
+        const swirl = MeshBuilder.CreateCylinder('swirl', { diameterTop: 0, diameterBottom: w * 0.55, height: h * 0.5, tessellation: 8 }, scene);
+        swirl.position.y = h * 0.95;
+        swirl.material = creamMat;
+        swirl.parent = root;
+        const ring = MeshBuilder.CreateTorus('cream', { diameter: w * 0.62, thickness: 0.14, tessellation: 12 }, scene);
+        ring.position.y = h * 0.78;
+        ring.material = creamMat;
+        ring.parent = root;
+        // A shadow on the floor under it, so you can see where it is.
+        const shadow = shadowSrc.createInstance('puffShadow');
+        shadow.isPickable = false;
+        e.shadow = shadow;
+        return body;
+      },
+    },
   };
 }
 
 /**
  * All living enemies. Each is a box collider that slides along the level with
  * moveAxis. Enemies start idle and wake up (then chase) when they see the
- * player, the player gets close, or they're shot. Chasing enemies head
+ * player, the player gets close, or they're shot. Walking enemies head
  * straight at the player when they can see them, and otherwise follow the
- * level's flow field around walls and through doorways.
+ * level's flow field around walls and through doorways. Cream Puffs fly.
  *
  * Callbacks:
- *   onMeleeHit(damage, fromPos)      a Moldy Dough hits the player
- *   onSpit(origin, dir)              a Crumb Spitter fires a crumb
- *   onKilled(enemy)                  an enemy dies (drops are handled by the game)
+ *   onMeleeHit(damage, fromPos)          a Moldy Dough, sprinkle or diving Cream Puff hits the player
+ *   onSlam(damage, fromPos, [vx, vy, vz]) a Stale Loaf slams the player away
+ *   onSpit(origin, dir)                  a Crumb Spitter fires a crumb
+ *   onPop(center)                        a Yeast Bomb pops (the game makes the blast)
+ *   onKilled(enemy, { drops })           an enemy dies (drops are handled by the game);
+ *                                        drops is false when a Yeast Bomb pops on its own
  */
-export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
+export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled }) {
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
   let flow = null;
+  let ceilingY = Infinity;
+  const pendingPops = []; // { pos, delay }: Yeast Bombs killed by a shot or blast
   const E = CONFIG.enemies;
   const STEP = CONFIG.level.stepHeight;
 
-  /** Use a new level's colliders and flow field. */
-  function setLevel(levelColliders, flowField) {
+  /** Use a new level's colliders, flow field and ceiling height. */
+  function setLevel(levelColliders, flowField, ceiling = Infinity) {
     colliders = levelColliders;
     flow = flowField;
+    ceilingY = ceiling;
   }
 
   function spawn(typeId, [x, feetY, z], { id = null, awake = false } = {}) {
     const type = types[typeId];
     const { cfg } = type;
     const root = new TransformNode(typeId, scene);
-    const body = type.build(root);
-    body.overlayColor = new Color3(1, 1, 1);
-    body.overlayAlpha = 0.85;
     const half = [cfg.size[0] / 2, cfg.size[1] / 2, cfg.size[2] / 2];
     const enemy = {
       id,
       type: typeId,
       cfg,
       root,
-      body,
+      body: null,
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
       vy: 0, // falling speed: enemies drop off ledges
@@ -117,11 +242,30 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
       canSee: false, // cached line of sight to the player
       sightTimer: Math.random() * E.sightCheckInterval, // stagger checks across enemies
       hitFlash: 0,
-      attackTimer: cfg.attackWindup ?? 0,
+      attackTimer: (cfg.attackWindup ?? 0) * (0.5 + Math.random()), // swarms don't all bite at once
       fireTimer: cfg.firstShotDelay ?? 0,
       strafeDir: Math.random() < 0.5 ? -1 : 1,
       strafeTimer: cfg.strafeSwitchTime ?? 0,
+      // Yeast Bomb
+      fuse: null,
+      // Stale Loaf
+      windup: 0,
+      cooldown: 0,
+      // Cream Puff
+      mode: 'hover',
+      modeTime: 0,
+      diveCool: 0,
+      diveDir: null,
+      bob: Math.random() * 6,
     };
+    if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
+    enemy.homeY = enemy.pos[1];
+    const body = type.build(root, enemy);
+    if (!body.isAnInstance) {
+      body.overlayColor = new Color3(1, 1, 1);
+      body.overlayAlpha = 0.85;
+    }
+    enemy.body = body;
     list.push(enemy);
     syncMesh(enemy);
     return enemy;
@@ -130,10 +274,21 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
   function syncMesh(e) {
     e.root.position.set(e.pos[0], e.pos[1] - e.half[1], e.pos[2]);
     e.root.rotation.y = e.yaw;
+    if (e.shadow) {
+      // Shadow on whatever is under the puff.
+      const down = raycast(e.pos, [0, -1, 0], colliders);
+      const y = Number.isFinite(down) ? e.pos[1] - down : flow?.floorAt(e.pos[0], e.pos[2]) ?? 0;
+      e.shadow.position.set(e.pos[0], y + 0.03, e.pos[2]);
+      const s = Math.max(0.5, 1.2 - (e.pos[1] - y) * 0.06);
+      e.shadow.scaling.set(s, 1, s);
+    }
   }
 
   function remove(e) {
+    e.dead = true;
     e.root.dispose();
+    e.shadow?.dispose();
+    e.ownMat?.dispose();
     list.splice(list.indexOf(e), 1);
   }
 
@@ -147,16 +302,28 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
     for (const e of list) wake(e);
   }
 
+  const center = (e) => [e.pos[0], e.pos[1], e.pos[2]];
+
   /** Damage an enemy (waking it). Returns true if it died. */
   function damage(e, amount) {
+    if (e.dead) return false;
     wake(e);
     e.health -= amount;
     e.hitFlash = HIT_FLASH_TIME;
-    e.body.renderOverlay = true;
+    if (!e.body.isAnInstance) e.body.renderOverlay = true;
     if (e.health > 0) return false;
-    onKilled(e);
+    onKilled(e, { drops: true });
     remove(e);
+    // A Yeast Bomb you kill pops where it is (a moment later, so blasts can chain).
+    if (e.type === 'yeastBomb') pendingPops.push({ pos: center(e), delay: e.cfg.chainDelay });
     return true;
+  }
+
+  /** A Yeast Bomb that reached you pops on its own: no coins. */
+  function popNow(e) {
+    onKilled(e, { drops: false });
+    remove(e);
+    onPop(center(e));
   }
 
   /** Move horizontally toward (dirX, dirZ) * speed, sliding along the level. */
@@ -239,14 +406,220 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
     else walk(e, nx, nz, speed, dt);
   }
 
+  // --- Behaviors: one per enemy type. `c` holds this step's facts about the player.
+
+  /** Moldy Dough and sprinkles: walk up and bite. */
+  function melee(e, c) {
+    const { cfg } = e;
+    // It can only reach you if your feet are below its middle, so standing on
+    // a counter or flour sacks keeps you out of reach.
+    const canReach = c.feet < e.pos[1];
+    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    else if (!canReach) {
+      // Right below you: if there's a way up (a ramp or stairs), take it.
+      const dir = flow?.direction(e.pos[0], e.pos[2]);
+      if (dir) walk(e, dir[0], dir[1], c.spd, c.dt);
+    }
+    if (c.dist <= cfg.attackRange && canReach) {
+      e.attackTimer -= c.dt;
+      if (e.attackTimer <= 0) {
+        onMeleeHit(cfg.damage, center(e));
+        e.attackTimer = cfg.attackCooldown;
+      }
+    } else {
+      e.attackTimer = Math.max(e.attackTimer, cfg.attackWindup);
+    }
+  }
+
+  /** Crumb Spitter: keep its distance, strafe, spit. */
+  function spitter(e, c) {
+    const { cfg } = e;
+    const { p, nx, nz, dist, spd, dt } = c;
+    if (!e.canSee) {
+      // Find a way to where it can see you.
+      approach(e, p, nx, nz, spd, dt, c.feet);
+    } else if (dist > cfg.maxDistance) {
+      walk(e, nx, nz, spd, dt, { noDrop: true });
+    } else if (dist < cfg.minDistance) {
+      walk(e, -nx, -nz, spd, dt, { noDrop: true });
+    } else {
+      e.strafeTimer -= dt;
+      if (e.strafeTimer <= 0) {
+        e.strafeDir *= -1;
+        e.strafeTimer = cfg.strafeSwitchTime;
+      }
+      walk(e, -nz * e.strafeDir, nx * e.strafeDir, spd * 0.6, dt, { noDrop: true });
+    }
+    // Spit only when it can see you.
+    e.fireTimer -= dt;
+    if (e.fireTimer <= 0) {
+      if (e.canSee) {
+        const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
+        const tx = p[0] - origin[0];
+        const ty = p[1] - origin[1];
+        const tz = p[2] - origin[2];
+        const len = Math.hypot(tx, ty, tz);
+        const dir = [tx / len, ty / len, tz / len];
+        if (raycast(origin, dir, colliders) > len) {
+          onSpit(origin, dir);
+          e.fireTimer = cfg.fireInterval;
+        } else {
+          e.fireTimer = 0.25;
+        }
+      } else {
+        e.fireTimer = 0.25; // try again soon
+      }
+    }
+  }
+
+  /** Yeast Bomb: chase, then stop, swell up and pop once it's close. */
+  function yeastBomb(e, c) {
+    const { cfg } = e;
+    if (e.fuse === null) {
+      const close = c.dist <= cfg.fuseRange && Math.abs(c.p[1] - e.pos[1]) < 2.5 && e.canSee;
+      if (close) e.fuse = 0;
+      else approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    }
+    if (e.fuse === null) return;
+    // Once it starts swelling it can't stop.
+    e.fuse += c.dt;
+    const k = Math.min(1, e.fuse / cfg.fuseTime);
+    e.root.scaling.setAll(1 + (cfg.swellScale - 1) * k);
+    e.ownMat.diffuseColor.set(...YEAST_PALE.map((v, i) => v + (YEAST_PINK[i] - v) * k));
+    // Flashes faster and faster.
+    e.body.renderOverlay = Math.floor(e.fuse * (4 + 14 * k)) % 2 === 0;
+    if (e.fuse >= cfg.fuseTime) popNow(e);
+  }
+
+  /** Stale Loaf: lumber up, rear back, slam you away. */
+  function staleLoaf(e, c) {
+    const { cfg } = e;
+    const canReach = c.feet < e.pos[1];
+    if (e.windup > 0) {
+      e.windup -= c.dt;
+      e.tilt.rotation.x = -LOAF_REAR * Math.min(1, 1 - e.windup / cfg.attackWindup);
+      if (e.windup <= 0) {
+        // Slam! It only lands if you're still in reach.
+        if (c.dist <= cfg.attackRange * 1.15 && canReach) {
+          onSlam(cfg.damage, center(e), [c.nx * cfg.knockback, cfg.knockUp, c.nz * cfg.knockback]);
+        }
+        e.cooldown = cfg.attackCooldown;
+        e.tilt.rotation.x = 0.15; // nose down after the slam
+      }
+      return;
+    }
+    e.tilt.rotation.x *= Math.max(0, 1 - c.dt * 8); // settle back
+    e.cooldown -= c.dt;
+    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    else if (!canReach) {
+      const dir = flow?.direction(e.pos[0], e.pos[2]);
+      if (dir) walk(e, dir[0], dir[1], c.spd, c.dt);
+    }
+    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
+  }
+
+  /** Fly toward `target`: straight when the way is clear, else along the walking path, staying high. */
+  function fly(e, target, speed, dt, top) {
+    const tx = target[0] - e.pos[0];
+    const ty = target[1] - e.pos[1];
+    const tz = target[2] - e.pos[2];
+    const len = Math.hypot(tx, ty, tz);
+    if (len < 0.05) return;
+    let dir = [tx / len, ty / len, tz / len];
+    if (raycast(e.pos, dir, colliders) < len) {
+      const d = flow?.direction(e.pos[0], e.pos[2]);
+      const flat = Math.hypot(tx, tz) || 1;
+      const [hx, hz] = d ?? [tx / flat, tz / flat];
+      const wantY = Math.min(top, Math.max(target[1], (flow?.floorAt(e.pos[0], e.pos[2]) ?? 0) + e.cfg.hoverHeight));
+      const vy = Math.max(-1, Math.min(1, (wantY - e.pos[1]) / 2));
+      const n = Math.hypot(hx, vy, hz) || 1;
+      dir = [hx / n, vy / n, hz / n];
+    }
+    const step = Math.min(speed * dt, len);
+    const bx = moveAxis(e.pos, e.half, 0, dir[0] * step, colliders);
+    const bz = moveAxis(e.pos, e.half, 2, dir[2] * step, colliders);
+    // Something in the way sideways (a counter): rise over it.
+    let dy = bx || bz ? speed * dt : dir[1] * step;
+    if (e.pos[1] + dy > top) dy = top - e.pos[1]; // stay under the ceiling
+    moveAxis(e.pos, e.half, 1, dy, colliders);
+  }
+
+  /** Cream Puff: hover above you, wobble, dive, float back up. */
+  function creamPuff(e, c) {
+    const { cfg } = e;
+    const { p, dt } = c;
+    // Mixers can still knock it around, but it doesn't fall.
+    applyKnock(e, colliders, dt);
+    e.vy = 0;
+    const top = ceilingY - cfg.ceilingGap - e.half[1];
+    e.bob += dt;
+    if (!e.awake) {
+      moveAxis(e.pos, e.half, 1, e.homeY + Math.sin(e.bob * 2) * 0.15 - e.pos[1], colliders);
+      return;
+    }
+    const spd = cfg.speed * (e.speedScale ?? 1);
+    e.diveCool -= dt;
+    e.modeTime += dt;
+    const toMode = (m) => {
+      e.mode = m;
+      e.modeTime = 0;
+    };
+    e.root.rotation.z = 0;
+    if (e.mode === 'hover') {
+      fly(e, [p[0], Math.min(p[1] + cfg.hoverHeight, top), p[2]], spd, dt, top);
+      const side = Math.hypot(p[0] - e.pos[0], p[2] - e.pos[2]);
+      if (e.diveCool <= 0 && e.canSee && side < cfg.diveRange && e.pos[1] - p[1] > 1.5) toMode('warn');
+    } else if (e.mode === 'warn') {
+      e.root.rotation.z = Math.sin(e.modeTime * 40) * 0.25; // wobble: here it comes
+      if (e.modeTime >= cfg.diveWarning) {
+        const tx = p[0] - e.pos[0];
+        const ty = p[1] - e.pos[1];
+        const tz = p[2] - e.pos[2];
+        const len = Math.hypot(tx, ty, tz) || 1;
+        e.diveDir = [tx / len, ty / len, tz / len];
+        toMode('dive');
+      }
+    } else if (e.mode === 'dive') {
+      const d = cfg.diveSpeed * dt;
+      const hit =
+        moveAxis(e.pos, e.half, 0, e.diveDir[0] * d, colliders) ||
+        moveAxis(e.pos, e.half, 1, e.diveDir[1] * d, colliders) ||
+        moveAxis(e.pos, e.half, 2, e.diveDir[2] * d, colliders);
+      if (c.touching(e)) {
+        onMeleeHit(cfg.damage, center(e));
+        toMode('rise');
+      } else if (hit || e.modeTime > cfg.diveTime) toMode('rise');
+    } else if (e.mode === 'rise') {
+      const up = Math.min(spd * 1.5 * dt, top - e.pos[1]);
+      const blocked = up <= 0 || moveAxis(e.pos, e.half, 1, up, colliders);
+      if (blocked || e.pos[1] >= p[1] + cfg.hoverHeight - 0.5 || e.modeTime > cfg.riseTime) {
+        toMode('hover');
+        e.diveCool = cfg.diveCooldown;
+      }
+    }
+  }
+
+  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff };
+
   function tick(dt, player) {
+    // Yeast Bombs killed by shots and blasts pop now.
+    for (let i = pendingPops.length - 1; i >= 0; i--) {
+      pendingPops[i].delay -= dt;
+      if (pendingPops[i].delay <= 0) onPop(pendingPops.splice(i, 1)[0].pos);
+    }
+
     const p = player.state.position;
+    const feet = p[1] - player.half[1];
+    // Is the enemy's box touching the player's?
+    const touching = (e) =>
+      Math.abs(p[0] - e.pos[0]) <= player.half[0] + e.half[0] &&
+      Math.abs(p[1] - e.pos[1]) <= player.half[1] + e.half[1] &&
+      Math.abs(p[2] - e.pos[2]) <= player.half[2] + e.half[2];
     for (const e of [...list]) {
+      if (e.dead) continue; // popped by another one this step
       const dx = p[0] - e.pos[0];
       const dz = p[2] - e.pos[2];
       const dist = Math.hypot(dx, dz) || 1e-6;
-      const nx = dx / dist;
-      const nz = dz / dist;
 
       e.sightTimer -= dt;
       if (e.sightTimer <= 0) {
@@ -258,75 +631,22 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
         if (dist <= E.wakeDistance || e.canSee) wake(e);
       }
 
-      if (e.awake) {
-        e.yaw = Math.atan2(dx, dz);
-        const spd = e.cfg.speed * (e.speedScale ?? 1); // walk-in fridges slow enemies down
-        if (e.type === 'moldyDough') {
-          const { cfg } = e;
-          // It can only reach you if your feet are below its middle, so standing on
-          // a counter or flour sacks keeps you out of reach.
-          const feet = p[1] - player.half[1];
-          const canReach = feet < e.pos[1];
-          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, spd, dt, feet);
-          else if (!canReach) {
-            // Right below you: if there's a way up (a ramp or stairs), take it.
-            const dir = flow?.direction(e.pos[0], e.pos[2]);
-            if (dir) walk(e, dir[0], dir[1], spd, dt);
-          }
-          if (dist <= cfg.attackRange && canReach) {
-            e.attackTimer -= dt;
-            if (e.attackTimer <= 0) {
-              onMeleeHit(cfg.damage, [e.pos[0], e.pos[1], e.pos[2]]);
-              e.attackTimer = cfg.attackCooldown;
-            }
-          } else {
-            e.attackTimer = Math.max(e.attackTimer, cfg.attackWindup);
-          }
-        } else {
-          const { cfg } = e;
-          if (!e.canSee) {
-            // Find a way to where it can see you.
-            approach(e, p, nx, nz, spd, dt, p[1] - player.half[1]);
-          } else if (dist > cfg.maxDistance) {
-            walk(e, nx, nz, spd, dt, { noDrop: true });
-          } else if (dist < cfg.minDistance) {
-            walk(e, -nx, -nz, spd, dt, { noDrop: true });
-          } else {
-            e.strafeTimer -= dt;
-            if (e.strafeTimer <= 0) {
-              e.strafeDir *= -1;
-              e.strafeTimer = cfg.strafeSwitchTime;
-            }
-            walk(e, -nz * e.strafeDir, nx * e.strafeDir, spd * 0.6, dt, { noDrop: true });
-          }
-          // Spit only when it can see you.
-          e.fireTimer -= dt;
-          if (e.fireTimer <= 0) {
-            if (e.canSee) {
-              const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
-              const tx = p[0] - origin[0];
-              const ty = p[1] - origin[1];
-              const tz = p[2] - origin[2];
-              const len = Math.hypot(tx, ty, tz);
-              const dir = [tx / len, ty / len, tz / len];
-              if (raycast(origin, dir, colliders) > len) {
-                onSpit(origin, dir);
-                e.fireTimer = cfg.fireInterval;
-              } else {
-                e.fireTimer = 0.25;
-              }
-            } else {
-              e.fireTimer = 0.25; // try again soon
-            }
-          }
+      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: e.cfg.speed * (e.speedScale ?? 1) }; // fridges slow enemies down
+      if (e.cfg.hoverHeight) {
+        if (e.awake) e.yaw = Math.atan2(dx, dz);
+        creamPuff(e, c);
+      } else {
+        if (e.awake) {
+          e.yaw = Math.atan2(dx, dz);
+          BEHAVIOR[e.type](e, c);
         }
+        if (e.dead) continue;
+        fall(e, dt);
       }
-
-      fall(e, dt);
 
       if (e.hitFlash > 0) {
         e.hitFlash -= dt;
-        if (e.hitFlash <= 0) e.body.renderOverlay = false;
+        if (e.hitFlash <= 0 && !e.body.isAnInstance && e.fuse === null) e.body.renderOverlay = false;
       }
       syncMesh(e);
     }
@@ -336,6 +656,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i];
         const b = list[j];
+        if (Math.abs(b.pos[1] - a.pos[1]) >= a.half[1] + b.half[1]) continue; // one is above the other
         const dx = b.pos[0] - a.pos[0];
         const dz = b.pos[2] - a.pos[2];
         const d = Math.hypot(dx, dz);
@@ -368,6 +689,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
 
   function clear() {
     while (list.length) remove(list[list.length - 1]);
+    pendingPops.length = 0;
   }
 
   return { list, setLevel, spawn, damage, wake, wakeAll, tick, raycastEnemies, clear };
