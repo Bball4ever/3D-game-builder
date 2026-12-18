@@ -1,15 +1,15 @@
 # Doughm
 
-A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap. **Current phase: 3 (Shop and upgrades).**
+A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap and [CLAUDE.md](CLAUDE.md) for how work is done, one step at a time.
 
-Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. When you die, spend your coins in the **Shop** (guns, upgrades, armor), pick a gun to bring, and try again from your last checkpoint.
+Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level, then pick a gun to bring along with the pistol.
 
 **Play:** https://bball4ever.github.io/3D-game-builder/
 
 ## Controls
 - Click to play (locks the mouse), Esc to pause
 - WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster)
-- 1 / 2 or the mouse wheel to switch between the pistol and your second gun
+- 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress are saved in the browser. **Reset Progress** in Settings wipes everything except your controls.
 
 ## Making levels

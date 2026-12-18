@@ -3,7 +3,7 @@
 A bakery themed, single player, Doom style shooter that runs in the browser. Built with Babylon.js and Vite, deployed to GitHub Pages.
 
 ## Core loop
-Each level is a kitchen with a secret recipe hidden somewhere. Fight and jump your way to it, grab it, and escape. Enemies drop coins. When you die, you keep your coins, spend them in the shop on guns and upgrades, and respawn at your last checkpoint.
+Each level is part of a kitchen with a secret recipe hidden somewhere. Fight and jump your way to it, grab it, and escape. Enemies drop coins. Spend coins in the shop after you die or after you beat a level. When you die, you respawn at your last checkpoint.
 
 ## Difficulty goal
 A first time player should have to die and shop at least 2 or 3 times before beating level 3.
@@ -11,119 +11,136 @@ A first time player should have to die and shop at least 2 or 3 times before bea
 - Level 2 needs at least one upgrade.
 - Level 3 needs several upgrades.
 
-Every phase that adds or changes content ends by retuning the numbers in src/config.js to hit this goal.
+Every step that adds or changes content ends by retuning the numbers in src/config.js to hit this goal.
 
 ## Decisions already made
 - Single player only. No multiplayer.
-- You start with a pistol. Guns you buy become starting picks.
+- You carry the pistol plus one gun you own, picked before each life.
 - You keep all coins you've picked up when you die. Coins still on the ground are lost.
-- The shop only opens after you die.
+- When you die, enemies you killed since your last checkpoint come back. Enemies killed before reaching it stay dead. The recipe counts as a checkpoint.
+- The shop opens after you die and on the Level Complete screen.
 - Standing on obstacles to get away from Moldy Dough is allowed.
-- When you die, enemies you killed since your last checkpoint come back. Enemies you killed before reaching that checkpoint stay dead.
+- Enemies can use ramps and stairs, but not ladders or toaster pads.
 - Theme: bakery. All names can change.
 
 ## Rules for building
-- Only build the current phase. Don't add features from later phases.
-- Every phase has to be playable and deployed before the next one starts.
-- Use simple shapes, colors and simple generated textures for art until Phase 7.
+- Only build the current step. Don't add features from later steps.
+- Every step has to be playable and deployed before the next one starts.
+- Use simple shapes, colors and simple generated textures for art until real 3D models are added.
 - All controls live in one place in the code, and every new action gets added to the Settings menu.
-- All game numbers (health, damage, speeds, prices, timers) live in src/config.js.
+- All game numbers (health, damage, speeds, prices, timers, effect limits) live in src/config.js.
 - Levels are text grid map files so Zane can design and edit levels himself.
 - Every new map symbol goes in the legend at the top of each map file and in the level checker.
+- Keep it smooth on a Chromebook: reuse objects from pools and cap how many effects are on screen.
 - Nothing from the real Doom: no art, sounds, names, maps or logos.
 
 ## Controls
-WASD to move, mouse to look, Space to jump, left click to shoot. Phase 3 adds switching guns with the number keys or mouse wheel. Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
+WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns. Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
 
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
-- Crumb Spitter (ranged): keeps its distance and spits slow crumbs you can dodge. Rare, at most a quarter of a level's enemies and no more than 3 per level.
-- Phase 5 adds four more types.
+- Crumb Spitter (ranged): keeps its distance and spits slow crumbs you can dodge. At most a quarter of a level's enemies and no more than 3 per level.
 
 ## Done so far
 - Phase 1, Combat: pistol, Moldy Dough, Crumb Spitter, coins saved in the browser, donut drops, death screen.
 - Phase 1.5, Polish: hit marker (red on a kill), damage direction markers, Crumb Spitter limits.
-- Phase 2, Levels: 3 levels built from text grid maps, npm run check-levels, flow field pathfinding, enemies that stay put until they notice you, find the recipe and escape, checkpoints, Level Complete and You Win screens, saved level progress, Restart from level 1.
+- Phase 2, Levels: 3 levels from text grid maps, npm run check-levels, flow field pathfinding, enemies that wait until they notice you, find the recipe and escape, checkpoints, Level Complete and You Win screens, saved level progress, Restart from level 1.
+- Phase 3, Shop: shop on the death screen with Guns, Upgrades and Armor tabs, Sprinkle Shotgun, Whisk Blaster, Baguette Launcher, ammo and ammo pickups, gun pick before each life, armor, Reset Progress, fewer donuts, more enemies, the new death rule.
+- Step 1, Shop between levels: Shop button on the Level Complete screen, gun pick before the next level, Next/Previous gun toggle with two guns.
 
-## Phase 3: Shop and upgrades (current phase)
+## Steps
 
-Quick fixes:
-- Fewer donuts. Moldy Dough drop one about 1 in 12 times, and each level has at most 1 placed donut.
-- More enemies. Add about 50% more enemies to each of the current level maps.
-- Reset Progress button in the Settings menu. It asks "Are you sure?" and then wipes coins, upgrades, unlocked guns and level progress. Control settings are kept.
+### Step 1: Shop between levels (done)
+- The Level Complete screen gets a Shop button next to Next Level.
+- Next gun and Previous gun wrap around, so with two guns they toggle back and forth.
+- Retune prices if needed, since you can now shop more often.
 
-Shop:
-- The death screen gets a Shop button next to Try Again.
-- The shop has three tabs: Guns, Upgrades and Armor.
-- Each upgrade level costs more than the last. All prices live in the config.
-- Everything you buy is saved in the browser and kept until Reset Progress.
+### Step 2: Gun effects
+Every gun should look like what it shoots.
+- Pistol: small dough pellets that leave a little splat where they hit.
+- Sprinkle Shotgun: fires visible, colorful sprinkles. Enemies it kills burst and leave sprinkles splattered on the floor around them.
+- Whisk Blaster: fires streaks of whipped cream that leave cream splats on enemies, walls and floors.
+- Baguette Launcher: the explosion bursts into flour and crumbs.
+- Every kill leaves a splat that matches the gun that made it. Splats fade out after a while.
+- Effects come from pools with on screen caps set in the config.
 
-Guns (names are placeholders):
-- Pistol: the starter. Unlimited ammo.
-- Sprinkle Shotgun: wide spread, strong up close, slow to fire.
-- Whisk Blaster: fires fast, low damage per shot.
-- Baguette Launcher: slow explosive shot with splash damage. The splash can hurt you too.
-- Every gun except the pistol uses ammo. You start each life with full ammo, and ammo pickups are placed in levels with a new map symbol.
+### Step 3: Heights and climbing
+Get a tall, multi level map working before building the real kitchen.
+- The map format gets a way to mark floor heights, so counter tops and shelves become places you can walk around on.
+- Ways to get between heights, each with its own map symbol:
+  - Ladders: walk into one and hold forward to climb, jump to let go. Enemies can't use ladders, so they're good escape routes.
+  - Cutting board ramps leaning against counters. Enemies can use these.
+  - Stairs made of stacked cookbooks. Enemies can use these too.
+  - Toaster pads that launch you high into the air to reach the highest spots. You can steer while in the air. Enemies can't use these.
+- Pathfinding works across heights, using ramps and stairs.
+- The level checker understands heights, jumps, ladders and toaster pads when it checks that the recipe and exit can be reached.
+- Update the current 3 levels with some raised areas so all of this can be tested and played.
 
-Loadout:
-- When you press Try Again, you pick one gun you own to bring along with the pistol.
-- Switch guns with the number keys or the mouse wheel. Both can be rebound in Settings.
-
-Upgrades:
-- Each gun: damage, fire rate and ammo capacity, 3 levels each.
-- Your character: max health and move speed, 3 levels each.
-
-Armor:
-- Armor levels decide how much armor you start each life with: 25, 50, 75 or 100.
-- Armor takes two thirds of incoming damage until it runs out.
-- The HUD shows an armor bar next to health.
-
-Finish by retuning to hit the difficulty goal.
-
-## Phase 4: Real kitchens
-Rebuild all 3 levels so they look and play like real kitchens.
-
-Look:
-- Checkered tile floors, cabinets along the walls, kitchen lighting, and a ceiling high enough for toaster jumps.
+### Step 4: Real kitchen
+Rebuild all 3 levels as parts of one giant kitchen that you work your way up and through.
+- The player is tiny, about the size of a bread roll. Counters are cliffs you climb and jump between, stove burners are huge rings of fire, and reaching the top shelf is a real climb. Enemies are your size, since they're bakery stuff too.
+- Look: checkered tile floors, giant cabinets along the walls, kitchen lighting and a very tall ceiling.
 - Counters, kitchen islands, stoves, sinks, fridges and shelves. Still simple shapes, but it should obviously be a kitchen.
+- Counters connect into routes, and some areas can only be reached by jumping across counters or climbing.
+- Enemies are placed on counter tops too, so being up high isn't automatically safe.
+- Remake levels 1 to 3 this way with more enemies than now, then retune.
 
-Getting around:
-- Counters connect into routes. Some areas can only be reached by jumping across counters.
-- Toaster pads launch you high into the air to reach tall spots like fridge tops and upper shelves. You can steer while in the air.
-- Some routes are faster but more dangerous because they go over hazards.
-- The level checker understands jumps and toaster pads when it checks that the recipe and exit can be reached.
-
-Hazards (things that hurt you but aren't enemies):
+### Step 5: Kitchen hazards
+Things that hurt or slow you but aren't enemies:
 - Stove burners that flare up on a timer. Watch the pattern and time your move.
+- Hot ovens: get too close and you start losing health, faster the closer you are.
+- Walk-in fridge: the longer you stay inside, the slower you move. Your speed comes back after you leave. Use it as a risky shortcut.
 - Spinning mixer blades that hurt you and knock you back.
 - Grease spills that make you slide.
 - Exploding pressure cookers. Shoot one and it blows up, hurting everything nearby, enemies and you.
 - Hazards hurt enemies too, so you can lure enemies into them.
+- Bonus coins for fast runs: each map has a par time line. Beat it for bonus coins. The Level Complete screen shows your time, the par time and any bonus.
+- Add the hazards to all 3 levels, then retune.
 
-Bonus coins for fast runs:
-- Each level map has a par time line. Beat the level under par for bonus coins.
-- The Level Complete screen shows your time, the par time and any bonus.
-
-Remake levels 1 to 3 with all of this and more enemies than now, then retune to hit the difficulty goal.
-
-## Phase 5: New enemies
+### Step 6: New enemies
 - Yeast Bomb: swells up as it chases you, then pops. The pop hurts nearby enemies too.
 - Stale Baguette: a slow tank with lots of health and a big hit that knocks you back.
 - Sprinkle Swarm: small, fast, weak enemies that come in groups.
 - Cream Puff: a flying enemy that floats over counters and dive bombs you, so counters aren't always safe.
+- Add each one to the levels and the map legend, then retune.
 
-Add each one to the levels and the map legend, then retune to hit the difficulty goal.
-
-## Phase 6: Boss
+### Step 7: Boss
 - A boss fight at the end of level 3, The Burnt Loaf (name can change). It guards the level 3 recipe, so you have to beat it before you can escape.
 - A big health bar at the top of the screen during the fight.
 - At least three attacks, like throwing rolling pins, slamming the ground to send out a shockwave you have to jump over, and calling in Moldy Dough.
 - It gets faster and meaner at half health.
 - Beating it is required for the You Win screen.
 
-## Phase 7: Extras
+### Step 8: Level builder
+- The Settings menu gets a Level Builder button.
+- A top down grid editor. Pick any map piece from a palette and click or drag to paint cells, including floor heights, ladders, ramps and stairs. Set the level name and par time.
+- A Test Play button that plays the level right away.
+- The same checks as npm run check-levels run in the builder, with problems shown on the grid.
+- Custom levels are saved in the browser. A Custom Levels list lets you play, edit or delete them.
+- Copy and paste the map text to share a level.
+- Custom levels don't give coins or count toward progress, so they can't be used to farm coins.
+
+### Step 9: More guns
+Ask me to confirm the names first.
+- Piping Bag Sniper: slow, powerful and long range, with a zoom.
+- Cookie Cutter Launcher: throws discs that bounce off walls.
+- Frosting Thrower: a short range stream that slows enemies.
+- Each one gets its own effects like Step 2, plus shop prices and upgrades. Then retune.
+
+### Step 10: More worlds
+- Group levels into worlds. The kitchen is World 1.
+- Add World 2 with 3 levels. Ask me for its theme first. Ideas: Pantry, Walk-in Freezer, Bakery Storefront.
+- Beating a world unlocks the next one. Add a world select screen. Coins, guns and upgrades carry over.
+- Later worlds follow the same pattern, one world per step.
+
+### Step 11: Workshop
+Ask me before starting this one, since I might skip it.
+- A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
+- Sliders for things like damage, fire rate, spread, speed, health, size and color, plus a base type (guns: instant hit, pellets, projectile, stream; enemies: melee, ranged, flying, exploding).
+- Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
+
+## Later ideas (not scheduled yet)
 - Bombs with their own key.
 - Secret rooms with bonus coins.
 - Dash move: a quick burst of speed on a key, with a cooldown.
-- More guns, more enemy types, more levels.
 - Real 3D models in the bakery theme, using free models from Kenney.nl or Quaternius.

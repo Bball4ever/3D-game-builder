@@ -117,7 +117,15 @@ export function createMenu(
     if (getScreen() === 'dead') onTryAgain();
     play();
   });
-  screenButton('nextLevelBtn', 'complete', onNextLevel);
+  // Next Level: pick a gun first if you own more than the pistol.
+  $('nextLevelBtn').addEventListener('click', () => {
+    if (getScreen() === 'complete' && ownedGuns().length > 1) {
+      showLoadout();
+      return;
+    }
+    if (getScreen() === 'complete') onNextLevel();
+    play();
+  });
   screenButton('playAgainBtn', 'win', onPlayAgain);
   restartBtn.addEventListener('click', () => {
     onRestart();
@@ -228,6 +236,7 @@ export function createMenu(
   function renderShop() {
     $('shopCoins').textContent = String(getCoins());
     $('deathTotalCoins').textContent = String(getCoins());
+    $('completeTotalCoins').textContent = String(getCoins());
     for (const t of tabs) t.classList.toggle('active', t.dataset.tab === shopTab);
     const rows = [];
     if (shopTab === 'guns') {
@@ -276,16 +285,22 @@ export function createMenu(
     });
   }
   onShopChange(renderShop);
-  $('shopBtn').addEventListener('click', () => {
+  // The shop opens from the death screen and the Level Complete screen;
+  // Back returns to whichever one is up.
+  function openShop() {
     renderShop();
     showPanel(shopPanel);
-  });
+  }
+  $('shopBtn').addEventListener('click', openShop);
+  $('completeShopBtn').addEventListener('click', openShop);
   $('shopBackBtn').addEventListener('click', () => {
-    $('deathTotalCoins').textContent = String(getCoins());
-    showPanel(getScreen() === 'dead' ? deathPanel : startPanel);
+    renderShop(); // refreshes the screens' coin totals
+    showPanel(screenPanels[getScreen()] ?? startPanel);
   });
 
   // --- Loadout --------------------------------------------------------------
+  // Shown before a new life: on Try Again (death) and on Next Level.
+  const loadoutActions = { dead: () => onTryAgain(), complete: () => onNextLevel() };
   function showLoadout() {
     const list = $('loadoutList');
     const picked = getLoadout();
@@ -298,9 +313,10 @@ export function createMenu(
         b.classList.toggle('picked', id === picked);
         b.classList.toggle('primary', id === picked);
         b.addEventListener('click', () => {
-          if (getScreen() === 'dead') {
+          const start = loadoutActions[getScreen()];
+          if (start) {
             setLoadout(id);
-            onTryAgain();
+            start();
           }
           play();
         });
@@ -309,7 +325,7 @@ export function createMenu(
     list.replaceChildren(...buttons);
     showPanel(loadoutPanel);
   }
-  $('loadoutBackBtn').addEventListener('click', () => showPanel(deathPanel));
+  $('loadoutBackBtn').addEventListener('click', () => showPanel(screenPanels[getScreen()] ?? startPanel));
 
   // --- Key bindings -------------------------------------------------------
   for (const action of ACTIONS) {
