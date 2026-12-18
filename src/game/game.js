@@ -158,12 +158,13 @@ export function createGame({ scene, input, hud, menu }) {
     pickups.clear();
     for (const t of level().things) {
       const [x, , z] = cellCenter(t.col, t.row);
+      const y = lvl.built.cellHeight(t.col, t.row);
       if (ENEMY_TYPES.includes(t.type) && !lvl.deadIds.has(t.id)) {
-        enemies.spawn(t.type, [x, 0, z], { id: t.id, awake: lvl.hasRecipe });
+        enemies.spawn(t.type, [x, y, z], { id: t.id, awake: lvl.hasRecipe });
       } else if (t.type === 'donut' && !lvl.takenIds.has(t.id)) {
-        pickups.spawn('donut', [x, 0.3, z], { pop: false, id: t.id });
+        pickups.spawn('donut', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'ammo') {
-        pickups.spawn('ammo', [x, 0.3, z], { pop: false });
+        pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
       }
     }
   }
@@ -205,8 +206,10 @@ export function createGame({ scene, input, hud, menu }) {
     saveLevelIndex(index);
     const built = buildLevel(scene, level());
     lvl.built = built;
-    lvl.flow = createFlowField({ width: level().width, height: level().height, walkable: built.walkable });
+    lvl.flow = createFlowField(built.nav);
     player.setColliders(built.colliders);
+    player.setLadders(built.ladders);
+    lvl.toasterCooldown = 0;
     enemies.setLevel(built.colliders, lvl.flow);
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
@@ -302,10 +305,26 @@ export function createGame({ scene, input, hud, menu }) {
   /** Nearest enemy along a ray (for baguettes), or Infinity. */
   const enemyHitT = (origin, dir) => enemies.raycastEnemies(origin, dir)?.t ?? Infinity;
 
-  /** Is the player standing at (x, z), on the floor? */
-  function playerAt([x, , z]) {
+  /** Is the player standing at (x, y, z), where y is that spot's floor height? */
+  function playerAt([x, y, z]) {
     const p = player.state.position;
-    return Math.hypot(p[0] - x, p[2] - z) < CONFIG.level.pickupRadius && player.feetY < 1.5;
+    const feet = player.feetY;
+    return Math.hypot(p[0] - x, p[2] - z) < CONFIG.level.pickupRadius && feet > y - 0.5 && feet < y + 1.5;
+  }
+
+  /** Toaster pads: stand on one and it launches you. */
+  function checkToasters(dt) {
+    lvl.toasterCooldown = Math.max(0, lvl.toasterCooldown - dt);
+    if (lvl.toasterCooldown > 0 || !player.state.grounded) return;
+    const p = player.state.position;
+    for (const t of lvl.built.toasters) {
+      if (Math.hypot(p[0] - t.pos[0], p[2] - t.pos[2]) < 0.8 && Math.abs(player.feetY - t.pos[1]) < 0.2) {
+        player.launch(Math.sqrt(2 * CONFIG.move.gravity * CONFIG.level.toasterHeight));
+        t.pop();
+        lvl.toasterCooldown = CONFIG.level.toasterCooldown;
+        return;
+      }
+    }
   }
 
   function checkTriggers() {
@@ -349,6 +368,7 @@ export function createGame({ scene, input, hud, menu }) {
 
   function step() {
     player.step(dt);
+    checkToasters(dt);
     lvl.flow.update(player.state.position[0], player.state.position[2]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);

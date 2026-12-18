@@ -3,7 +3,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
-import { moveAxis, raycast, raycastBox } from '../physics/collision.js';
+import { moveAxis, moveWithStep, raycast, raycastBox } from '../physics/collision.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -83,6 +83,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
   let colliders = [];
   let flow = null;
   const E = CONFIG.enemies;
+  const STEP = CONFIG.level.stepHeight;
 
   /** Use a new level's colliders and flow field. */
   function setLevel(levelColliders, flowField) {
@@ -106,6 +107,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
       body,
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
+      vy: 0, // falling speed: enemies drop off ledges
       health: cfg.health,
       awake,
       yaw: Math.random() * Math.PI * 2,
@@ -156,8 +158,13 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
 
   /** Move horizontally toward (dirX, dirZ) * speed, sliding along the level. */
   function walk(e, dirX, dirZ, speed, dt) {
-    moveAxis(e.pos, e.half, 0, dirX * speed * dt, colliders);
-    moveAxis(e.pos, e.half, 2, dirZ * speed * dt, colliders);
+    moveWithStep(e.pos, e.half, dirX * speed * dt, dirZ * speed * dt, colliders, STEP);
+  }
+
+  /** Gravity: fall until something is underfoot. */
+  function fall(e, dt) {
+    e.vy = Math.max(e.vy - CONFIG.move.gravity * dt, -30);
+    if (moveAxis(e.pos, e.half, 1, e.vy * dt, colliders)) e.vy = 0;
   }
 
   /** Is there a clear line from the enemy's eyes to the player's center? */
@@ -175,15 +182,23 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
    * Walk toward the player: straight if visible, else along the flow field.
    * If the straight line is blocked (say, by a corner), fall back to the flow field.
    */
-  function approach(e, p, nx, nz, speed, dt) {
+  function approach(e, p, nx, nz, speed, dt, playerFeet = -Infinity) {
+    // When you're up higher than it can step, a straight line just runs it
+    // into the side of your platform: follow the path (ramps, stairs) instead.
+    const above = playerFeet > e.pos[1] - e.half[1] + 0.5;
+    const pathDir = above ? flow?.direction(e.pos[0], e.pos[2]) : null;
+    if (pathDir) {
+      walk(e, pathDir[0], pathDir[1], speed, dt);
+      return;
+    }
     if (e.canSee) {
       // Try the straight move on a copy first, so a blocked attempt doesn't
       // half-move the enemy and fight the flow-field step below.
       const trial = [...e.pos];
-      moveAxis(trial, e.half, 0, nx * speed * dt, colliders);
-      moveAxis(trial, e.half, 2, nz * speed * dt, colliders);
+      moveWithStep(trial, e.half, nx * speed * dt, nz * speed * dt, colliders, STEP);
       if (Math.hypot(trial[0] - e.pos[0], trial[2] - e.pos[2]) > speed * dt * 0.5) {
         e.pos[0] = trial[0];
+        e.pos[1] = trial[1];
         e.pos[2] = trial[2];
         return;
       }
@@ -216,11 +231,17 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
         e.yaw = Math.atan2(dx, dz);
         if (e.type === 'moldyDough') {
           const { cfg } = e;
-          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, cfg.speed, dt);
           // It can only reach you if your feet are below its middle, so standing on
           // a counter or flour sacks keeps you out of reach.
           const feet = p[1] - player.half[1];
-          if (dist <= cfg.attackRange && feet < e.pos[1]) {
+          const canReach = feet < e.pos[1];
+          if (dist > cfg.attackRange * 0.85) approach(e, p, nx, nz, cfg.speed, dt, feet);
+          else if (!canReach) {
+            // Right below you: if there's a way up (a ramp or stairs), take it.
+            const dir = flow?.direction(e.pos[0], e.pos[2]);
+            if (dir) walk(e, dir[0], dir[1], cfg.speed, dt);
+          }
+          if (dist <= cfg.attackRange && canReach) {
             e.attackTimer -= dt;
             if (e.attackTimer <= 0) {
               onMeleeHit(cfg.damage, [e.pos[0], e.pos[1], e.pos[2]]);
@@ -233,7 +254,7 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
           const { cfg } = e;
           if (!e.canSee) {
             // Find a way to where it can see you.
-            approach(e, p, nx, nz, cfg.speed, dt);
+            approach(e, p, nx, nz, cfg.speed, dt, p[1] - player.half[1]);
           } else if (dist > cfg.maxDistance) {
             walk(e, nx, nz, cfg.speed, dt);
           } else if (dist < cfg.minDistance) {
@@ -268,6 +289,8 @@ export function createEnemies(scene, { onMeleeHit, onSpit, onKilled }) {
           }
         }
       }
+
+      fall(e, dt);
 
       if (e.hitFlash > 0) {
         e.hitFlash -= dt;

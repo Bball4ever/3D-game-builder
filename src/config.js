@@ -27,12 +27,20 @@ export const CONFIG = {
 
   level: {
     cellSize: 2, // each map character is a cellSize × cellSize square
-    wallHeight: 3.5,
+    wallHeight: 3.5, // the lowest walls get; taller levels get taller walls
     counterHeight: 1, // '=' jump onto it
     flourHeight: 0.7, // 'f' jump onto it
     ovenHeight: 2, // 'O' just jumpable
     shelfHeight: 2.8, // 'H' too tall to jump
     pickupRadius: 1.2, // recipe, checkpoint and exit trigger distance
+    heightUnit: 1, // meters per digit in a map's heights grid
+    maxRise: 2, // most a ramp or cookbook stairs can climb, in height digits (2 m at heightUnit 1)
+    stepHeight: 0.3, // you and enemies step up ledges this high without jumping
+    climbSpeed: 3, // ladder climbing speed, m/s
+    toasterHeight: 6, // a toaster pad launches you this high
+    toasterSteer: 2.5, // cells you can steer sideways during a launch from a standing start (for the level checker)
+    toasterCooldown: 0.6, // seconds before a pad can launch you again
+    wallMargin: 2, // walls are this much taller than the highest point you can reach
   },
 
   // Checked by `npm run check-levels`.
@@ -198,3 +206,14 @@ export const CONFIG = {
     pickupRadius: 1.2,
   },
 };
+
+/** Movement abilities for navigation.js (enemy pathfinding and the level checker). */
+export const NAV_OPTIONS = {
+  step: CONFIG.level.stepHeight,
+  jumpUp: CONFIG.move.jumpHeight - 0.4, // with a little margin so the checker never asks for a perfect jump
+  toasterHeight: CONFIG.level.toasterHeight,
+  toasterCells: CONFIG.level.toasterSteer,
+};
+
+/** Options for parseLevel. */
+export const PARSE_OPTIONS = { heightUnit: CONFIG.level.heightUnit, maxRise: CONFIG.level.maxRise };

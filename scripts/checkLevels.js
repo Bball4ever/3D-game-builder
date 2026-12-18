@@ -1,8 +1,9 @@
 // Checks every level map in src/levels: run with `npm run check-levels`.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG } from '../src/config.js';
+import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../src/config.js';
 import { ENEMY_TYPES, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
+import { createNav } from '../src/levels/navigation.js';
 
 const dir = new URL('../src/levels/', import.meta.url).pathname;
 const files = readdirSync(dir).filter((f) => f.endsWith('.txt')).sort();
@@ -10,8 +11,8 @@ let failed = false;
 
 for (const file of files) {
   try {
-    const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file);
-    const problems = checkLevel(level, CONFIG.levelLimits);
+    const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, PARSE_OPTIONS);
+    const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
     const count = (type) => level.things.filter((t) => t.type === type).length;
     const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length;
     if (problems.length) {
@@ -23,6 +24,20 @@ for (const file of files) {
         `✓ ${file} (${level.name}): ${level.width}×${level.height} cells, ` +
           `${count('moldyDough')} Moldy Dough, ${count('crumbSpitter')} Crumb Spitters (${enemies} enemies), ` +
           `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo`,
+      );
+      // Info: raised spots and climbing.
+      const tallest = Math.max(...level.heights.flat());
+      const nav = createNav(level, NAV_OPTIONS);
+      const you = nav.reachable(level.start.col, level.start.row, 'player');
+      const theirs = new Set();
+      for (const t of level.things.filter((x) => ENEMY_TYPES.includes(x.type))) {
+        for (const k of nav.reachable(t.col, t.row, 'enemy')) theirs.add(k);
+      }
+      const safe = [...you].filter((k) => !theirs.has(k)).length;
+      const climbers = ['ladder', 'ramp', 'stairs', 'toaster'].map((c) => `${level.cells.flat().filter((x) => x === c).length} ${c}`);
+      console.log(
+        `    tallest floor ${tallest} m, ${climbers.join(', ')}; ` +
+          `enemies can't walk to ${safe} of the ${you.size} cells you can reach`,
       );
     }
   } catch (err) {

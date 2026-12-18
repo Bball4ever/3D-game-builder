@@ -1,0 +1,126 @@
+// Which cells you can move between on a level grid with heights. Plain
+// JavaScript (no Babylon), shared by enemy pathfinding and `npm run check-levels`.
+//
+// Everyone can walk between cells at the same height, go up and down ramps
+// and stairs, and drop off ledges. Only the player can also jump up, jump a
+// one-cell gap, climb ladders and ride toaster pads.
+
+const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
+const RAMPISH = ['ramp', 'stairs'];
+const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/**
+ * `level` is a parsed level. Options (meters, cells):
+ *   step           height difference that counts as level ground (default 0.3)
+ *   jumpUp         how high the player can jump onto something (default 2)
+ *   toasterHeight  how high a toaster pad launches you (default 6)
+ *   toasterCells   how far (in cells) you can steer during a launch (default 3)
+ */
+export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3 } = {}) {
+  const { width, height, cells, heights, links } = level;
+  const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
+  const cell = (c, r) => (inside(c, r) ? cells[r][c] : 'void');
+  const isSurface = (c, r) => SURFACES.includes(cell(c, r));
+  const h = (c, r) => heights[r][c];
+  const link = (c, r) => links.get(`${c},${r}`);
+
+  /** Can anyone walk (or drop) from (c, r) to the neighbor (c + dc, r + dr)? */
+  function canWalk(c, r, dc, dr) {
+    const nc = c + dc;
+    const nr = r + dr;
+    if (!isSurface(c, r) || !isSurface(nc, nr)) return false;
+    const hA = h(c, r);
+    const hB = h(nc, nr);
+    const into = RAMPISH.includes(cell(nc, nr)) ? link(nc, nr) : null;
+    const from = RAMPISH.includes(cell(c, r)) ? link(c, r) : null;
+    if (into) {
+      if (dc === into.dc && dr === into.dr) return Math.abs(hA - into.base) <= step; // onto the low end
+      if (dc === -into.dc && dr === -into.dr) return Math.abs(hA - into.top) <= step || hA > into.top; // onto the top end
+      return hA >= into.top - step; // dropping onto it from the side
+    }
+    if (from) {
+      if (dc === from.dc && dr === from.dr) return hB <= from.top + step; // off the top end
+      return hB <= from.base + step; // off the low end or the sides
+    }
+    return hB <= hA + step; // level ground, or a drop
+  }
+
+  /** Cells an enemy can move to in one step from (c, r). */
+  function enemyMoves(c, r) {
+    const out = [];
+    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr)) out.push([c + dc, r + dr]);
+    return out;
+  }
+
+  /** Does a straight line between two cell centers stay clear of walls? */
+  function clearFlight(c0, r0, c1, r1) {
+    const n = Math.ceil(Math.hypot(c1 - c0, r1 - r0) * 3);
+    for (let i = 1; i < n; i++) {
+      const c = Math.floor(c0 + 0.5 + ((c1 - c0) * i) / n);
+      const r = Math.floor(r0 + 0.5 + ((r1 - r0) * i) / n);
+      if (['wall', 'void', 'shelf'].includes(cell(c, r))) return false;
+    }
+    return true;
+  }
+
+  /** Cells the player can reach in one move from (c, r). */
+  function playerMoves(c, r) {
+    const out = enemyMoves(c, r);
+    if (!isSurface(c, r)) return out;
+    const hA = h(c, r);
+    const add = (nc, nr) => {
+      if (!out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
+    };
+    for (const [dc, dr] of ORTHO) {
+      const nc = c + dc;
+      const nr = r + dr;
+      // Jump up onto a neighbor.
+      if (isSurface(nc, nr) && !RAMPISH.includes(cell(nc, nr)) && h(nc, nr) <= hA + jumpUp) add(nc, nr);
+      // Jump a one-cell gap to the same height or lower.
+      const gc = c + 2 * dc;
+      const gr = r + 2 * dr;
+      const mid = cell(nc, nr);
+      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && h(gc, gr) <= hA + step) add(gc, gr);
+    }
+    // Ladder: climb to the cell it leans on.
+    const l = link(c, r);
+    if (cell(c, r) === 'ladder' && l) add(c + l.dc, r + l.dr);
+    // Toaster pad: launch, then steer to anything in range that isn't too high.
+    if (cell(c, r) === 'toaster') {
+      const R = Math.floor(toasterCells);
+      for (let dr = -R; dr <= R; dr++) {
+        for (let dc = -R; dc <= R; dc++) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if (Math.hypot(dc, dr) > toasterCells || !isSurface(nc, nr)) continue;
+          if (h(nc, nr) <= hA + toasterHeight - 0.5 && clearFlight(c, r, nc, nr)) add(nc, nr);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Every cell reachable from (c, r) as a Set of keys (row * width + col). */
+  function reachable(c, r, who = 'player') {
+    const moves = who === 'player' ? playerMoves : enemyMoves;
+    const seen = new Set([r * width + c]);
+    const queue = [[c, r]];
+    while (queue.length) {
+      const [qc, qr] = queue.shift();
+      for (const [nc, nr] of moves(qc, qr)) {
+        const k = nr * width + nc;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        queue.push([nc, nr]);
+      }
+    }
+    return seen;
+  }
+
+  /** Plain level ground (no ramp) at the same height, for diagonal steps. */
+  function flatWith(c, r, hRef) {
+    return isSurface(c, r) && !RAMPISH.includes(cell(c, r)) && Math.abs(h(c, r) - hRef) <= step;
+  }
+
+  return { width, height, inside, isSurface, h, link, canWalk, enemyMoves, playerMoves, reachable, flatWith };
+}
