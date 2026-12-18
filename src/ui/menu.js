@@ -17,12 +17,19 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
-/** Start screen + controls settings. Builds its rows from ACTIONS. */
-export function createMenu(canvas) {
+/**
+ * Start/pause screen, death screen and controls settings. Settings rows are
+ * built from ACTIONS. `isDead()` tells it which screen to show when the mouse
+ * is released; `onTryAgain()` restarts the arena.
+ */
+export function createMenu(canvas, { isDead = () => false, onTryAgain = () => {} } = {}) {
   const menu = $('menu');
   const startPanel = $('startPanel');
   const settingsPanel = $('settingsPanel');
   const lockHint = $('lockHint');
+  const deathPanel = $('deathPanel');
+  const deathLockHint = $('deathLockHint');
+  const playBtn = $('playBtn');
   const bindingList = $('bindingList');
   const bindingMessage = $('bindingMessage');
   const slider = $('sensitivity');
@@ -32,39 +39,62 @@ export function createMenu(canvas) {
   const buttons = new Map();
 
   // --- Pointer lock -------------------------------------------------------
+  let started = false;
+
   function play() {
     lockHint.hidden = true;
+    deathLockHint.hidden = true;
+    const failed = () => {
+      // Chrome refuses to re-lock for about a second after the mouse is released.
+      lockHint.hidden = false;
+      deathLockHint.hidden = false;
+    };
     try {
       const result = canvas.requestPointerLock();
-      // Chrome rejects re-locking for ~1s after Esc; show a hint instead of an error.
-      if (result && typeof result.catch === 'function') result.catch(() => (lockHint.hidden = false));
+      if (result && typeof result.catch === 'function') result.catch(failed);
     } catch {
-      lockHint.hidden = false;
+      failed();
     }
   }
-  document.addEventListener('pointerlockerror', () => (lockHint.hidden = false));
+  document.addEventListener('pointerlockerror', () => {
+    lockHint.hidden = false;
+    deathLockHint.hidden = false;
+  });
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     menu.classList.toggle('hidden', locked);
-    if (!locked) showStart();
+    if (locked) {
+      started = true;
+      playBtn.textContent = 'Resume';
+    } else if (isDead()) {
+      showPanel(deathPanel);
+    } else {
+      showStart();
+    }
   });
 
-  $('playBtn').addEventListener('click', play);
+  playBtn.addEventListener('click', play);
+  $('tryAgainBtn').addEventListener('click', () => {
+    if (isDead()) onTryAgain();
+    play();
+  });
   // Clicking the dimmed background (not a panel) on the start screen also plays.
   menu.addEventListener('click', (e) => {
     if (e.target === menu && !startPanel.hidden) play();
   });
 
   // --- Panels -------------------------------------------------------------
-  function showStart() {
+  function showPanel(panel) {
     stopListening();
-    settingsPanel.hidden = true;
-    startPanel.hidden = false;
+    for (const p of [startPanel, settingsPanel, deathPanel]) p.hidden = p !== panel;
+  }
+  function showStart() {
+    showPanel(startPanel);
+    playBtn.textContent = started ? 'Resume' : 'Click to play';
     renderControlsHint();
   }
   function showSettings() {
-    startPanel.hidden = true;
-    settingsPanel.hidden = false;
+    showPanel(settingsPanel);
     bindingMessage.textContent = '';
   }
   $('settingsBtn').addEventListener('click', showSettings);
@@ -73,7 +103,8 @@ export function createMenu(canvas) {
   function renderControlsHint() {
     const move = ['forward', 'left', 'back', 'right'].map((id) => bindingLabel(getBinding(id))).join('');
     $('controlsHint').textContent =
-      `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · Mouse to look · Esc to release`;
+      `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
+      `${bindingLabel(getBinding('shoot'))} to shoot · Mouse to look · Esc to pause`;
   }
 
   // --- Key bindings -------------------------------------------------------
@@ -99,8 +130,8 @@ export function createMenu(canvas) {
   }
 
   function startListening(actionId) {
-    listeningFor = listeningFor === actionId ? null : actionId; // click again to cancel
-    bindingMessage.textContent = listeningFor ? 'Press Esc to cancel.' : '';
+    listeningFor = actionId;
+    bindingMessage.textContent = 'Press a key or click a mouse button. Esc to cancel.';
     renderBindings();
   }
 
@@ -109,7 +140,16 @@ export function createMenu(canvas) {
     renderBindings();
   }
 
-  // Capture phase so the key never reaches gameplay or other handlers.
+  function finishListening(code) {
+    const actionId = listeningFor;
+    const other = actionForCode(code);
+    listeningFor = null;
+    rebind(actionId, code);
+    bindingMessage.textContent =
+      other && other !== actionId ? `Swapped with ${ACTIONS.find((a) => a.id === other).label}.` : '';
+  }
+
+  // Capture phase so the input never reaches gameplay or other handlers.
   window.addEventListener(
     'keydown',
     (e) => {
@@ -121,17 +161,44 @@ export function createMenu(canvas) {
         stopListening();
         return;
       }
-      const actionId = listeningFor;
-      const other = actionForCode(e.code);
-      listeningFor = null;
-      rebind(actionId, e.code);
-      bindingMessage.textContent =
-        other && other !== actionId
-          ? `Swapped with ${ACTIONS.find((a) => a.id === other).label}.`
-          : '';
+      finishListening(e.code);
     },
     true,
   );
+
+  // Mouse buttons can be bound too. The click that follows the mousedown is
+  // swallowed so it doesn't also press whatever button is under the cursor.
+  let swallowClick = false;
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (!listeningFor) return;
+      e.preventDefault();
+      e.stopPropagation();
+      swallowClick = true;
+      finishListening(`Mouse${e.button}`);
+    },
+    true,
+  );
+  window.addEventListener(
+    'click',
+    (e) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
+  window.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (listeningFor || swallowClick) e.preventDefault();
+    },
+    true,
+  );
+  // Right/middle clicks don't fire 'click', so clear the flag on mouseup too.
+  window.addEventListener('mouseup', () => setTimeout(() => (swallowClick = false), 0), true);
 
   // --- Sensitivity --------------------------------------------------------
   slider.min = SENSITIVITY_MIN;
@@ -155,4 +222,15 @@ export function createMenu(canvas) {
   }
   onChange(renderAll);
   renderAll();
+
+  return {
+    /** Show the death screen with this run's stats. */
+    showDeath({ wave, runCoins, totalCoins }) {
+      $('deathWave').textContent = `wave ${wave}`;
+      $('deathRunCoins').textContent = String(runCoins);
+      $('deathTotalCoins').textContent = String(totalCoins);
+      showPanel(deathPanel);
+      menu.classList.remove('hidden');
+    },
+  };
 }

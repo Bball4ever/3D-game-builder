@@ -1,0 +1,235 @@
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { CONFIG } from '../config.js';
+import { moveAxis, raycast, raycastBox } from '../physics/collision.js';
+
+const HIT_FLASH_TIME = 0.1;
+
+function mat(scene, name, color) {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = new Color3(...color);
+  m.specularColor = new Color3(0.08, 0.08, 0.08);
+  return m;
+}
+
+/** Enemy types: config plus how to build their simple-shape look. */
+function makeTypes(scene) {
+  const dough = mat(scene, 'doughMat', [0.92, 0.83, 0.64]);
+  const mold = mat(scene, 'moldMat', [0.35, 0.6, 0.25]);
+  const crust = mat(scene, 'spitterMat', [0.8, 0.52, 0.22]);
+  const dark = mat(scene, 'mouthMat', [0.2, 0.1, 0.06]);
+
+  return {
+    moldyDough: {
+      cfg: CONFIG.moldyDough,
+      build(root) {
+        const [w, h] = CONFIG.moldyDough.size;
+        const body = MeshBuilder.CreateSphere('dough', { diameter: w, segments: 10 }, scene);
+        body.scaling.y = h / w;
+        body.position.y = h / 2;
+        body.material = dough;
+        body.parent = root;
+        // Mold spots
+        for (const [x, y, z, d] of [
+          [0.3, 0.8, 0.35, 0.3],
+          [-0.35, 0.55, 0.3, 0.25],
+          [0.05, 1.05, -0.2, 0.28],
+          [-0.2, 0.35, -0.42, 0.22],
+        ]) {
+          const spot = MeshBuilder.CreateSphere('mold', { diameter: d, segments: 6 }, scene);
+          spot.position.set(x, y, z);
+          spot.material = mold;
+          spot.parent = root;
+        }
+        return body;
+      },
+    },
+    crumbSpitter: {
+      cfg: CONFIG.crumbSpitter,
+      build(root) {
+        const [w, h] = CONFIG.crumbSpitter.size;
+        const body = MeshBuilder.CreateCapsule('spitter', { radius: w / 2, height: h, tessellation: 10 }, scene);
+        body.position.y = h / 2;
+        body.material = crust;
+        body.parent = root;
+        const mouth = MeshBuilder.CreateCylinder('mouth', { diameter: 0.3, height: 0.2, tessellation: 10 }, scene);
+        mouth.rotation.x = Math.PI / 2;
+        mouth.position.set(0, CONFIG.crumbSpitter.mouthHeight, w / 2);
+        mouth.material = dark;
+        mouth.parent = root;
+        return body;
+      },
+    },
+  };
+}
+
+/**
+ * All living enemies. Each is a box collider that slides along the level with
+ * moveAxis. Callbacks:
+ *   onMeleeHit(damage)               a Moldy Dough hits the player
+ *   onSpit(origin, dir)              a Crumb Spitter fires a crumb
+ *   onKilled(enemy)                  an enemy dies (drops are handled by the game)
+ */
+export function createEnemies(scene, colliders, { onMeleeHit, onSpit, onKilled }) {
+  const types = makeTypes(scene);
+  const list = [];
+
+  function spawn(typeId, [x, feetY, z]) {
+    const type = types[typeId];
+    const { cfg } = type;
+    const root = new TransformNode(typeId, scene);
+    const body = type.build(root);
+    body.overlayColor = new Color3(1, 1, 1);
+    body.overlayAlpha = 0.85;
+    const half = [cfg.size[0] / 2, cfg.size[1] / 2, cfg.size[2] / 2];
+    const enemy = {
+      type: typeId,
+      cfg,
+      root,
+      body,
+      half,
+      pos: [x, feetY + half[1], z], // center of the collision box
+      health: cfg.health,
+      hitFlash: 0,
+      attackTimer: cfg.attackWindup ?? 0,
+      fireTimer: cfg.firstShotDelay ?? 0,
+      strafeDir: Math.random() < 0.5 ? -1 : 1,
+      strafeTimer: cfg.strafeSwitchTime ?? 0,
+    };
+    list.push(enemy);
+    syncMesh(enemy, 0);
+    return enemy;
+  }
+
+  function syncMesh(e, yaw) {
+    e.root.position.set(e.pos[0], e.pos[1] - e.half[1], e.pos[2]);
+    e.root.rotation.y = yaw;
+  }
+
+  function remove(e) {
+    e.root.dispose();
+    list.splice(list.indexOf(e), 1);
+  }
+
+  /** Damage an enemy. Returns true if it died. */
+  function damage(e, amount) {
+    e.health -= amount;
+    e.hitFlash = HIT_FLASH_TIME;
+    e.body.renderOverlay = true;
+    if (e.health > 0) return false;
+    onKilled(e);
+    remove(e);
+    return true;
+  }
+
+  /** Move horizontally toward (dirX, dirZ) * speed, sliding along the level. */
+  function walk(e, dirX, dirZ, speed, dt) {
+    moveAxis(e.pos, e.half, 0, dirX * speed * dt, colliders);
+    moveAxis(e.pos, e.half, 2, dirZ * speed * dt, colliders);
+  }
+
+  function tick(dt, player) {
+    const p = player.state.position;
+    for (const e of [...list]) {
+      const dx = p[0] - e.pos[0];
+      const dz = p[2] - e.pos[2];
+      const dist = Math.hypot(dx, dz) || 1e-6;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      const yaw = Math.atan2(dx, dz);
+
+      if (e.type === 'moldyDough') {
+        const { cfg } = e;
+        if (dist > cfg.attackRange * 0.85) walk(e, nx, nz, cfg.speed, dt);
+        if (dist <= cfg.attackRange && Math.abs(p[1] - e.pos[1]) < 1.5) {
+          e.attackTimer -= dt;
+          if (e.attackTimer <= 0) {
+            onMeleeHit(cfg.damage);
+            e.attackTimer = cfg.attackCooldown;
+          }
+        } else {
+          e.attackTimer = Math.max(e.attackTimer, cfg.attackWindup);
+        }
+      } else {
+        const { cfg } = e;
+        // Keep a comfortable distance; strafe when in the sweet spot.
+        if (dist > cfg.maxDistance) {
+          walk(e, nx, nz, cfg.speed, dt);
+        } else if (dist < cfg.minDistance) {
+          walk(e, -nx, -nz, cfg.speed, dt);
+        } else {
+          e.strafeTimer -= dt;
+          if (e.strafeTimer <= 0) {
+            e.strafeDir *= -1;
+            e.strafeTimer = cfg.strafeSwitchTime;
+          }
+          walk(e, -nz * e.strafeDir, nx * e.strafeDir, cfg.speed * 0.6, dt);
+        }
+        // Spit when it can see you.
+        e.fireTimer -= dt;
+        if (e.fireTimer <= 0) {
+          const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
+          const tx = p[0] - origin[0];
+          const ty = p[1] - origin[1];
+          const tz = p[2] - origin[2];
+          const len = Math.hypot(tx, ty, tz);
+          const dir = [tx / len, ty / len, tz / len];
+          if (raycast(origin, dir, colliders) > len) {
+            onSpit(origin, dir);
+            e.fireTimer = cfg.fireInterval;
+          } else {
+            e.fireTimer = 0.25; // try again soon
+          }
+        }
+      }
+
+      if (e.hitFlash > 0) {
+        e.hitFlash -= dt;
+        if (e.hitFlash <= 0) e.body.renderOverlay = false;
+      }
+      syncMesh(e, yaw);
+    }
+
+    // Light push apart so enemies don't stack inside each other.
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        const dx = b.pos[0] - a.pos[0];
+        const dz = b.pos[2] - a.pos[2];
+        const d = Math.hypot(dx, dz);
+        const minD = a.half[0] + b.half[0];
+        if (d >= minD) continue;
+        const push = ((minD - d) / 2) * 0.5;
+        const ux = d > 1e-6 ? dx / d : 1;
+        const uz = d > 1e-6 ? dz / d : 0;
+        moveAxis(a.pos, a.half, 0, -ux * push, colliders);
+        moveAxis(a.pos, a.half, 2, -uz * push, colliders);
+        moveAxis(b.pos, b.half, 0, ux * push, colliders);
+        moveAxis(b.pos, b.half, 2, uz * push, colliders);
+      }
+    }
+  }
+
+  /** Nearest enemy a ray hits: { enemy, t } or null. */
+  function raycastEnemies(origin, dir) {
+    let best = null;
+    for (const e of list) {
+      const box = {
+        min: [e.pos[0] - e.half[0], e.pos[1] - e.half[1], e.pos[2] - e.half[2]],
+        max: [e.pos[0] + e.half[0], e.pos[1] + e.half[1], e.pos[2] + e.half[2]],
+      };
+      const t = raycastBox(origin, dir, box);
+      if (t < (best?.t ?? Infinity)) best = { enemy: e, t };
+    }
+    return best;
+  }
+
+  function clear() {
+    while (list.length) remove(list[list.length - 1]);
+  }
+
+  return { list, spawn, damage, tick, raycastEnemies, clear };
+}

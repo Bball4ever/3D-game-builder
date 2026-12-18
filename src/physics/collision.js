@@ -41,3 +41,45 @@ export function moveAxis(pos, half, axis, delta, colliders) {
   }
   return hit;
 }
+
+/** True if two boxes given as center + half-extents overlap (touching doesn't count). */
+export function boxesOverlap(posA, halfA, posB, halfB) {
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(posA[i] - posB[i]) >= halfA[i] + halfB[i] - SKIN) return false;
+  }
+  return true;
+}
+
+/** True if a box at `pos` with half-extents `half` overlaps any collider. */
+export function overlapsAny(pos, half, colliders) {
+  return colliders.some((box) => overlaps(pos, half, box));
+}
+
+/**
+ * Distance along a ray (origin + t * dir, dir normalized) to where it enters
+ * `box`, or Infinity if it misses. A ray starting inside the box returns 0.
+ */
+export function raycastBox(origin, dir, box) {
+  let tMin = 0;
+  let tMax = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(dir[i]) < 1e-12) {
+      if (origin[i] < box.min[i] || origin[i] > box.max[i]) return Infinity;
+      continue;
+    }
+    let t1 = (box.min[i] - origin[i]) / dir[i];
+    let t2 = (box.max[i] - origin[i]) / dir[i];
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return Infinity;
+  }
+  return tMin;
+}
+
+/** Nearest distance at which a ray hits any of `colliders`, or Infinity. */
+export function raycast(origin, dir, colliders) {
+  let best = Infinity;
+  for (const box of colliders) best = Math.min(best, raycastBox(origin, dir, box));
+  return best;
+}

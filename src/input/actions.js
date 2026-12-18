@@ -1,17 +1,18 @@
 // The single place where player controls are defined.
-// To add a new action (e.g. shoot, reload), append an entry here. The settings
+// To add a new action (e.g. reload), append an entry here. The settings
 // menu lists it automatically, and gameplay code reads it with
 // input.isDown('<id>') or input.pressed('<id>').
 //
 // Bindings are KeyboardEvent.code strings (layout-independent, e.g. 'KeyW',
-// 'Space'). The format 'MouseN' (e.g. 'Mouse0' for left click) is reserved for
-// mouse buttons once an action needs them.
+// 'Space') or mouse buttons as 'MouseN' ('Mouse0' left, 'Mouse1' middle,
+// 'Mouse2' right).
 export const ACTIONS = [
   { id: 'forward', label: 'Move forward', default: 'KeyW' },
   { id: 'back', label: 'Move back', default: 'KeyS' },
   { id: 'left', label: 'Move left', default: 'KeyA' },
   { id: 'right', label: 'Move right', default: 'KeyD' },
   { id: 'jump', label: 'Jump', default: 'Space' },
+  { id: 'shoot', label: 'Shoot', default: 'Mouse0' },
 ];
 
 export const DEFAULT_SENSITIVITY = 1;

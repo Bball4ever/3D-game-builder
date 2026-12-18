@@ -37,6 +37,10 @@ export function createInput(canvas) {
     held.add(code);
   });
   window.addEventListener('mouseup', (e) => held.delete(`Mouse${e.button}`));
+  // Right click can be bound, so don't open the context menu while playing.
+  window.addEventListener('contextmenu', (e) => {
+    if (enabled) e.preventDefault();
+  });
 
   document.addEventListener('mousemove', (e) => {
     if (!enabled) return;

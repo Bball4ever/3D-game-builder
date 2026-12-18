@@ -1,34 +1,18 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CONFIG } from '../config.js';
 import { getSensitivity } from '../input/settings.js';
 import { moveAxis } from '../physics/collision.js';
 
-// All movement tuning lives here.
-export const MOVE = {
-  tickRate: 60, // fixed physics steps per second
-  walkSpeed: 6, // m/s
-  groundAccel: 60, // m/s² toward the target velocity while grounded (also acts as friction)
-  airAccel: 12, // m/s² of air control
-  gravity: 25, // m/s²
-  jumpHeight: 2.4, // m the feet rise at the top of a jump: clears 2 m boxes, not 3 m
-  maxFallSpeed: 50, // m/s
-  coyoteTime: 0.1, // s after leaving a ledge you can still jump
-  jumpBuffer: 0.1, // s a jump press is remembered before landing
-  width: 0.8, // m, player collision box is width × height × width
-  height: 1.8, // m
-  eyeHeight: 1.6, // m above the feet
-  mouseRadiansPerPixel: 0.002, // at sensitivity 1
-  maxPitch: (89 * Math.PI) / 180,
-};
+const MOVE = CONFIG.move;
 
 /**
- * Custom first-person movement: velocity, gravity, ground check and jumping on
- * a fixed timestep. The player is a box that collides with the level's
- * colliders (see physics/collision.js), resolved one axis at a time.
+ * First-person movement: velocity, gravity, ground check and jumping. The game
+ * calls step(dt) at a fixed rate and render(alpha) every frame. The player is a
+ * box that collides with the level's colliders (see physics/collision.js).
  */
-export function createPlayer(scene, input, colliders, spawn = [0, 0, -10]) {
+export function createPlayer(scene, input, colliders) {
   const half = [MOVE.width / 2, MOVE.height / 2, MOVE.width / 2];
-  const dt = 1 / MOVE.tickRate;
 
   const camera = new FreeCamera('playerCamera', Vector3.Zero(), scene);
   camera.inputs.clear(); // driven by this controller, not Babylon's inputs
@@ -36,18 +20,17 @@ export function createPlayer(scene, input, colliders, spawn = [0, 0, -10]) {
   camera.fov = 1.2;
 
   const state = {
-    position: [spawn[0], spawn[1] + half[1], spawn[2]], // center of the collision box
+    position: [0, 0, 0], // center of the collision box
     velocity: [0, 0, 0],
     grounded: false,
     yaw: 0, // radians, 0 faces +Z
-    pitch: 0,
+    pitch: 0, // radians, positive looks down
     coyoteTimer: 0,
     jumpBufferTimer: 0,
   };
+  const prevPos = [0, 0, 0];
 
-  let accumulator = 0;
-  const prevPos = [...state.position];
-
+  /** Apply mouse movement. Call once per frame while playing. */
   function look() {
     const { x, y } = input.takeMouseDelta();
     const k = MOVE.mouseRadiansPerPixel * getSensitivity();
@@ -55,7 +38,7 @@ export function createPlayer(scene, input, colliders, spawn = [0, 0, -10]) {
     state.pitch = Math.max(-MOVE.maxPitch, Math.min(MOVE.maxPitch, state.pitch + y * k));
   }
 
-  function step() {
+  function step(dt) {
     const v = state.velocity;
     const pos = state.position;
 
@@ -122,40 +105,52 @@ export function createPlayer(scene, input, colliders, spawn = [0, 0, -10]) {
     if (hitY) v[1] = 0; // landed, or bumped head
   }
 
-  function update(frameSeconds) {
-    look();
-    accumulator += Math.min(frameSeconds, 0.25); // avoid a spiral after a long pause
-    while (accumulator >= dt) {
-      step();
-      accumulator -= dt;
-    }
-    input.endFrame();
-
-    // Smooth the camera between physics steps.
-    const a = accumulator / dt;
+  /** Place the camera, smoothed between the last two steps (alpha 0..1). */
+  function render(alpha) {
     const p = state.position;
     camera.position.set(
-      prevPos[0] + (p[0] - prevPos[0]) * a,
-      prevPos[1] + (p[1] - prevPos[1]) * a + MOVE.eyeHeight - half[1],
-      prevPos[2] + (p[2] - prevPos[2]) * a,
+      prevPos[0] + (p[0] - prevPos[0]) * alpha,
+      prevPos[1] + (p[1] - prevPos[1]) * alpha + MOVE.eyeHeight - half[1],
+      prevPos[2] + (p[2] - prevPos[2]) * alpha,
     );
     camera.rotation.set(state.pitch, state.yaw, 0);
+  }
+
+  /** Teleport to a feet position and look direction, with no velocity. */
+  function reset([x, feetY, z], yaw = 0) {
+    state.position[0] = prevPos[0] = x;
+    state.position[1] = prevPos[1] = feetY + half[1];
+    state.position[2] = prevPos[2] = z;
+    state.velocity.fill(0);
+    state.yaw = yaw;
+    state.pitch = 0;
+    state.grounded = false;
+    state.coyoteTimer = 0;
+    state.jumpBufferTimer = 0;
+  }
+
+  /** Eye position and look direction, for shooting. */
+  function aim() {
+    const p = state.position;
+    const cp = Math.cos(state.pitch);
+    return {
+      origin: [p[0], p[1] - half[1] + MOVE.eyeHeight, p[2]],
+      dir: [Math.sin(state.yaw) * cp, -Math.sin(state.pitch), Math.cos(state.yaw) * cp],
+    };
   }
 
   return {
     camera,
     state,
-    update,
+    half,
+    look,
+    step,
+    render,
+    reset,
+    aim,
     /** Height of the feet above y = 0. */
     get feetY() {
       return state.position[1] - half[1];
-    },
-    /** Teleport, e.g. to respawn. */
-    setPosition(x, feetY, z) {
-      state.position[0] = prevPos[0] = x;
-      state.position[1] = prevPos[1] = feetY + half[1];
-      state.position[2] = prevPos[2] = z;
-      state.velocity.fill(0);
     },
   };
 }

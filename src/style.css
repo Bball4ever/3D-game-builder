@@ -40,3 +40,40 @@ button.primary:hover { background: #3d8cf0; }
 
 .row { display: flex; gap: 10px; justify-content: space-between; margin-top: 4px; }
 .row button { flex: 1; }
+
+/* Death screen */
+.stat { margin: 0; display: flex; justify-content: space-between; gap: 24px; color: #d6dbe3; }
+.stat b { color: #fff; }
+#deathPanel h1 { color: #ff8a7a; }
+
+/* HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 16px system-ui, sans-serif; }
+#hud .hud-box {
+  position: absolute; padding: 8px 12px; border-radius: 8px; background: rgba(30, 20, 12, 0.55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); display: flex; align-items: center; gap: 8px;
+}
+#hud .top-left { top: 16px; left: 16px; }
+#hud .top-right { top: 16px; right: 16px; font-size: 20px; }
+#hud .bottom-left { bottom: 16px; left: 16px; }
+#hud .label { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: #f3dcc0; }
+#hud .bar { width: 180px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+#healthFill { height: 100%; width: 100%; background: #6fd36f; transition: width 0.15s; }
+#healthFill.low { background: #ff6b5a; }
+#healthText { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-size: 20px; }
+#coinText { font-variant-numeric: tabular-nums; }
+.coin-icon {
+  width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe680, #e0a800);
+  box-shadow: 0 0 0 2px #a87400 inset;
+}
+#crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); display: none; }
+#crosshair::before, #crosshair::after {
+  content: ''; position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+#crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+#crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+#hud.playing #crosshair { display: block; }
+#waveBanner {
+  position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 800;
+  color: #ffe7c2; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); opacity: 0;
+}
+#hurtFlash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, #d11 100%); opacity: 0; }
