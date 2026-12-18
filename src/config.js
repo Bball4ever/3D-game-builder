@@ -33,11 +33,11 @@ export const CONFIG = {
     ovenHeight: 2, // 'O' just jumpable
     shelfHeight: 2.8, // 'H' too tall to jump
     pickupRadius: 1.2, // recipe, checkpoint and exit trigger distance
-    heightUnit: 1, // meters per digit in a map's heights grid
-    maxRise: 2, // most a ramp or cookbook stairs can climb, in height digits (2 m at heightUnit 1)
+    heightUnit: 2, // meters per digit in a map's heights grid: you are tiny, a counter (3) is 6 m
+    maxRise: 2, // most a ramp or cookbook stairs can climb, in height digits (4 m at heightUnit 2)
     stepHeight: 0.3, // you and enemies step up ledges this high without jumping
     climbSpeed: 3, // ladder climbing speed, m/s
-    toasterHeight: 6, // a toaster pad launches you this high
+    toasterHeight: 9, // a toaster pad launches you this high (floor to counter top)
     toasterSteer: 2.5, // cells you can steer sideways during a launch from a standing start (for the level checker)
     toasterCooldown: 0.6, // seconds before a pad can launch you again
     wallMargin: 2, // walls are this much taller than the highest point you can reach

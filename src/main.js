@@ -19,8 +19,10 @@ scene.clearColor = new Color4(0.98, 0.92, 0.8, 1); // warm cream
 const hemi = new HemisphericLight('hemi', new Vector3(0, 1, 0), scene);
 hemi.intensity = 0.8;
 hemi.groundColor = new Color3(0.5, 0.45, 0.42);
+// Warm kitchen light from above (no shadows: keeps it smooth on a Chromebook).
 const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.6), scene);
-sun.intensity = 0.6;
+sun.intensity = 0.55;
+sun.diffuse = new Color3(1, 0.93, 0.8);
 
 const input = createInput(canvas);
 const hud = createHud();

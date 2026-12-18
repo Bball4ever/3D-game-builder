@@ -80,7 +80,9 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
       const gc = c + 2 * dc;
       const gr = r + 2 * dr;
       const mid = cell(nc, nr);
-      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && h(gc, gr) <= hA + step) add(gc, gr);
+      // The middle can't be taller than where you jump from (no jumping through blocks).
+      const midLow = inside(nc, nr) && h(nc, nr) <= hA + step;
+      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
     }
     // Ladder: climb to the cell it leans on.
     const l = link(c, r);
@@ -117,10 +119,40 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return seen;
   }
 
+  /**
+   * Every cell (as row * width + col) from which the player can get to (c, r):
+   * a backwards search over the player's moves.
+   */
+  function canReachTo(c, r) {
+    const into = new Map(); // target key -> list of source keys
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        if (!isSurface(col, row)) continue;
+        for (const [nc, nr] of playerMoves(col, row)) {
+          const k = nr * width + nc;
+          if (!into.has(k)) into.set(k, []);
+          into.get(k).push(row * width + col);
+        }
+      }
+    }
+    const goal = r * width + c;
+    const seen = new Set([goal]);
+    const queue = [goal];
+    while (queue.length) {
+      const k = queue.pop();
+      for (const from of into.get(k) ?? []) {
+        if (seen.has(from)) continue;
+        seen.add(from);
+        queue.push(from);
+      }
+    }
+    return seen;
+  }
+
   /** Plain level ground (no ramp) at the same height, for diagonal steps. */
   function flatWith(c, r, hRef) {
     return isSurface(c, r) && !RAMPISH.includes(cell(c, r)) && Math.abs(h(c, r) - hRef) <= step;
   }
 
-  return { width, height, inside, isSurface, h, link, canWalk, enemyMoves, playerMoves, reachable, flatWith };
+  return { width, height, inside, isSurface, h, link, canWalk, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
 }
