@@ -34,9 +34,13 @@ export const CONFIG = {
     shelfHeight: 2.8, // 'H' too tall to jump
     pickupRadius: 1.2, // recipe, checkpoint and exit trigger distance
     heightUnit: 2, // meters per digit in a map's heights grid: you are tiny, a counter (3) is 6 m
-    maxRise: 2, // most a ramp or cookbook stairs can climb, in height digits (4 m at heightUnit 2)
+    maxRampSlope: 30, // degrees: the steepest ramp you or an enemy can walk up (steeper ones slide you back down)
+    maxStairSlope: 40, // degrees: the steepest cookbook stairs
+    stairStep: 0.25, // height of one cookbook step (under stepHeight, so it's a normal step for you)
     stepHeight: 0.3, // you and enemies step up ledges this high without jumping
-    climbSpeed: 3, // ladder climbing speed, m/s
+    climbSpeed: 3, // m/s: touch a ladder and you climb up it on your own at this speed
+    ladderJumpSpeed: 7, // m/s: jumping off a ladder throws you this fast the way you're looking (flat)
+    ladderJumpUp: 3, // m/s: plus this much upward
     toasterHeight: 9, // a toaster pad launches you this high (floor to counter top)
     toasterSteer: 2.5, // cells you can steer sideways during a launch from a standing start (for the level checker)
     toasterCooldown: 0.6, // seconds before a pad can launch you again
@@ -216,4 +220,9 @@ export const NAV_OPTIONS = {
 };
 
 /** Options for parseLevel. */
-export const PARSE_OPTIONS = { heightUnit: CONFIG.level.heightUnit, maxRise: CONFIG.level.maxRise };
+export const PARSE_OPTIONS = {
+  heightUnit: CONFIG.level.heightUnit,
+  cellSize: CONFIG.level.cellSize,
+  maxRampSlope: CONFIG.level.maxRampSlope,
+  maxStairSlope: CONFIG.level.maxStairSlope,
+};

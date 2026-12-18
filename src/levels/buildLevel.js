@@ -5,7 +5,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { CONFIG, NAV_OPTIONS } from '../config.js';
-import { makeBox } from '../physics/collision.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { makeBox, makeWedge } from '../physics/collision.js';
 import { createNav } from './navigation.js';
 
 const L = CONFIG.level;
@@ -105,6 +106,63 @@ export function cellOf(x, z) {
 }
 
 /**
+ * A solid wedge mesh: the box from min to max with its top sloping from y0 to
+ * y1 along `axis`, rising toward +axis (sign 1) or -axis (sign -1).
+ */
+function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
+  // Corners on the low side (a) and high side (b), each at both sides across.
+  const lowAt = sign > 0 ? min[axis] : max[axis];
+  const highAt = sign > 0 ? max[axis] : min[axis];
+  const other = axis === 0 ? 2 : 0;
+  const P = (along, acrossV, y) => {
+    const p = [0, y, 0];
+    p[axis] = along;
+    p[other] = acrossV;
+    return p;
+  };
+  const a0 = P(lowAt, min[other], 0), a1 = P(lowAt, max[other], 0);
+  const b0 = P(highAt, min[other], 0), b1 = P(highAt, max[other], 0);
+  const at0 = P(lowAt, min[other], y0), at1 = P(lowAt, max[other], y0);
+  const bt0 = P(highAt, min[other], y1), bt1 = P(highAt, max[other], y1);
+  const quads = [
+    [at0, at1, bt1, bt0], // sloped top
+    [a0, b0, b1, a1], // bottom
+    [a0, a1, at1, at0], // low end
+    [b0, bt0, bt1, b1], // high end
+    [a0, at0, bt0, b0], // side
+    [a1, b1, bt1, at1], // other side
+  ];
+  const positions = [];
+  const indices = [];
+  for (const q of quads) {
+    const i = positions.length / 3;
+    for (const p of q) positions.push(...p);
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  // Wind every face outward (from the wedge's middle).
+  const mid = [(min[0] + max[0]) / 2, Math.max(y0, y1) / 3, (min[2] + max[2]) / 2];
+  for (let f = 0; f < indices.length; f += 3) {
+    const [i, j, k] = [indices[f], indices[f + 1], indices[f + 2]].map((v) => v * 3);
+    const u = [0, 1, 2].map((d) => positions[j + d] - positions[i + d]);
+    const v = [0, 1, 2].map((d) => positions[k + d] - positions[i + d]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const out = [0, 1, 2].map((d) => positions[i + d] - mid[d]);
+    // Babylon is left-handed: front faces wind clockwise, so flip when the cross product points out.
+    if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0) [indices[f + 1], indices[f + 2]] = [indices[f + 2], indices[f + 1]];
+  }
+  const normals = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  const mesh = new Mesh('rampBody', scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = normals;
+  data.uvs = new Array((positions.length / 3) * 2).fill(0); // so it merges with boxes
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
+/**
  * Build a parsed level into the scene. Returns the colliders plus handles
  * for the exit, recipe and checkpoints. Everything hangs off one root node,
  * so dispose() removes the whole level.
@@ -192,7 +250,8 @@ export function buildLevel(scene, level) {
   // Raised floor: merge runs of cells with the same height and look in each row.
   const TOPS = { counter: M.stone, island: M.butcherBlock, stove: M.stoveTop, sink: M.sinkMetal, fridge: M.fridge, shelf: M.shelfWood, box: M.box };
   const BODIES = { counter: M.cabinet, island: M.island, stove: M.stoveFront, sink: M.cabinet, fridge: M.fridge, shelf: M.shelfWood, box: M.box };
-  const raised = (col, row) => cellHeight(col, row) > 0 && level.cells[row][col] !== 'wall' && level.cells[row][col] !== 'void';
+  const raised = (col, row) =>
+    cellHeight(col, row) > 0 && !['wall', 'void', 'ramp', 'stairs'].includes(level.cells[row][col]);
   for (let row = 0; row < level.height; row++) {
     let col = 0;
     while (col < level.width) {
@@ -344,7 +403,61 @@ export function buildLevel(scene, level) {
     }
   }
 
-  // Ramps, stairs, ladders and toaster pads.
+  // Ramps and stairs: one sloped collider per run, so you and enemies walk
+  // smoothly up and down. Ramps are a long cutting board; stairs are stacked
+  // cookbooks, one step (stairStep high) per book.
+  for (const run of level.runs) {
+    const ux = run.dc;
+    const uz = -run.dr; // world direction of "up the run"
+    const corners = run.cells.map(([c, r]) => cellCenter(c, r));
+    const xs = corners.map((p) => p[0]);
+    const zs = corners.map((p) => p[2]);
+    const min = [Math.min(...xs) - CS / 2, 0, Math.min(...zs) - CS / 2];
+    const max = [Math.max(...xs) + CS / 2, run.h1, Math.max(...zs) + CS / 2];
+    const axis = ux !== 0 ? 0 : 2;
+    const sign = ux !== 0 ? ux : uz;
+    const most = run.kind === 'ramp' ? L.maxRampSlope : L.maxStairSlope;
+    colliders.push(makeWedge(min, max, { axis, sign, y0: run.h0, y1: run.h1, walkable: run.angle <= most + 1e-6 }));
+    const len = max[axis] - min[axis];
+    const rise = run.h1 - run.h0;
+    const cx = (min[0] + max[0]) / 2;
+    const cz = (min[2] + max[2]) / 2;
+    const across = (w) => (axis === 0 ? { width: len, depth: w } : { width: w, depth: len });
+    // A raised run sits on a block up to its bottom height.
+    if (run.h0 > 0) {
+      const [bc, br] = run.cells[0];
+      const look = lookAt(bc - run.dc, br - run.dr);
+      addBox('runBase', { ...across(CS), height: run.h0 }, [cx, run.h0 / 2, cz], BODIES[look] ?? M.box, { collide: false });
+    }
+    if (run.kind === 'ramp') {
+      const body = wedgeMesh(scene, min, max, axis, sign, run.h0, run.h1);
+      merge(body, M.board);
+      // The cutting board's top edge, a little darker.
+      const angle = Math.atan2(rise, len);
+      const plank = addBox('rampTop', { ...across(CS * 0.96), height: 0.08 }, [cx, (run.h0 + run.h1) / 2 + 0.02, cz], M.butcherBlock, { collide: false });
+      if (axis === 0) {
+        plank.scaling.x = Math.hypot(len, rise) / len;
+        plank.rotation.z = sign * angle;
+      } else {
+        plank.scaling.z = Math.hypot(len, rise) / len;
+        plank.rotation.x = -sign * angle;
+      }
+    } else {
+      const n = Math.max(1, Math.ceil(rise / L.stairStep - 1e-9));
+      const t = rise / n;
+      const tread = len / n;
+      for (let k = 1; k <= n; k++) {
+        // Book k: its front edge half a tread before where the slope reaches its top.
+        const front = Math.min(len, (k - 0.5) * tread);
+        const along = len - front;
+        const mid = front + along / 2 - len / 2; // from the run's center, uphill
+        const size = axis === 0 ? { width: along, height: t, depth: CS * 0.92 } : { width: CS * 0.92, height: t, depth: along };
+        addBox('book', size, [cx + ux * mid, run.h0 + (k - 0.5) * t, cz + uz * mid], M.books[k % 3], { collide: false });
+      }
+    }
+  }
+
+  // Ladders and toaster pads.
   const ladders = [];
   const toasters = [];
   for (let row = 0; row < level.height; row++) {
@@ -353,47 +466,7 @@ export function buildLevel(scene, level) {
       const [x, , z] = cellCenter(col, row);
       const base = cellHeight(col, row);
       const link = level.links.get(`${col},${row}`);
-      if (cell === 'ramp' || cell === 'stairs') {
-        // Colliders: small stacked steps (each under the step-up height), so
-        // you and enemies walk up them. World direction of "up" is [dc, -dr].
-        const ux = link.dc;
-        const uz = -link.dr;
-        const rise = link.top - base;
-        const n = Math.max(1, Math.ceil(rise / 0.25));
-        for (let i = 0; i < n; i++) {
-          const a0 = -CS / 2 + (i / n) * CS; // along the up direction
-          const a1 = CS / 2;
-          const top = base + ((i + 1) * rise) / n;
-          const mid = (a0 + a1) / 2;
-          const lenA = a1 - a0;
-          const cx = x + ux * mid;
-          const cz = z + uz * mid;
-          const hx = ux !== 0 ? lenA / 2 : CS / 2;
-          const hz = uz !== 0 ? lenA / 2 : CS / 2;
-          colliders.push(makeBox([cx - hx, base, cz - hz], [cx + hx, top, cz + hz]));
-          if (cell === 'stairs') {
-            // One cookbook per step, lying flat, spines in different colors.
-            const t = rise / n;
-            const bx = x + ux * (a0 + CS / (2 * n));
-            const bz = z + uz * (a0 + CS / (2 * n));
-            const along = CS / n;
-            const size = ux !== 0
-              ? { width: along * 0.98, height: (i + 1) * t, depth: CS * 0.92 }
-              : { width: CS * 0.92, height: (i + 1) * t, depth: along * 0.98 };
-            addBox('book', size, [bx, base + ((i + 1) * t) / 2, bz], M.books[(i + col + row) % 3], { collide: false });
-          }
-        }
-        if (cell === 'ramp') {
-          const angle = Math.atan2(rise, CS);
-          const plank = addBox('ramp', { width: ux !== 0 ? Math.hypot(CS, rise) : CS * 0.9, height: 0.12, depth: uz !== 0 ? Math.hypot(CS, rise) : CS * 0.9 },
-            [x, base + rise / 2 + 0.06, z], M.board, { collide: false });
-          if (ux !== 0) plank.rotation.z = ux * angle;
-          else plank.rotation.x = -uz * angle;
-          // A support under the high end, so it doesn't float.
-          addBox('rampLeg', { width: ux !== 0 ? 0.15 : CS * 0.8, height: rise, depth: uz !== 0 ? 0.15 : CS * 0.8 },
-            [x + ux * (CS / 2 - 0.1), base + rise / 2, z + uz * (CS / 2 - 0.1)], M.board, { collide: false });
-        }
-      } else if (cell === 'ladder') {
+      if (cell === 'ladder') {
         // Rails and rungs on the face of the higher cell.
         const ux = link.dc;
         const uz = -link.dr;

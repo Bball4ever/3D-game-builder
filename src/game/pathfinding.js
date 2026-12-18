@@ -104,7 +104,13 @@ export function createFlowField(nav) {
     /** Floor height of the walkable cell at (x, z), or Infinity if it isn't one. */
     floorAt(x, z) {
       const [c, r] = cellOf(x, z);
-      return nav.isSurface(c, r) ? nav.h(c, r) : Infinity;
+      if (!nav.isSurface(c, r)) return Infinity;
+      const l = nav.link(c, r);
+      if (!l || l.kind === 'ladder') return nav.h(c, r);
+      // Ramps and stairs: the height of the slope right here.
+      const [cx, , cz] = cellCenter(c, r);
+      const t = Math.min(1, Math.max(0, ((x - cx) * l.dc - (z - cz) * l.dr) / 2 + 0.5));
+      return l.base + (l.top - l.base) * t;
     },
     /** Steps from (x, z) to the player, or -1 if unknown. */
     stepsAt(x, z) {
