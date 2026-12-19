@@ -14,6 +14,10 @@ export const SYMBOLS = {
   C: { cell: 'floor', thing: 'checkpoint' },
   m: { cell: 'floor', thing: 'moldyDough' },
   s: { cell: 'floor', thing: 'crumbSpitter' },
+  y: { cell: 'floor', thing: 'yeastBomb' },
+  l: { cell: 'floor', thing: 'staleLoaf' },
+  z: { cell: 'floor', thing: 'sprinkleSwarm' },
+  u: { cell: 'floor', thing: 'creamPuff' },
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
   L: { cell: 'ladder' },
@@ -34,7 +38,9 @@ export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'
 export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff'];
+/** Enemies that fly: they don't need a walking path to you. */
+export const FLYING_TYPES = ['creamPuff'];
 /**
  * Letters in the optional looks grid: what a cell looks like. Most only change
  * the look; s (stove) gets burners and ovens, w is a cold walk-in fridge floor,
@@ -396,6 +402,14 @@ export function checkLevel(level, limits, moves = {}) {
       `${level.file}: ${spitters} of ${enemies.length} enemies are Crumb Spitters; ` +
         `at most ${Math.round(limits.maxSpitterShare * 100)}% are allowed.`,
     );
+  }
+  for (const [type, limit, name] of [
+    ['sprinkleSwarm', limits.maxSwarms, 'Sprinkle Swarms'],
+    ['creamPuff', limits.maxPuffs, 'Cream Puffs'],
+    ['staleLoaf', limits.maxLoaves, 'Stale Loaves'],
+  ]) {
+    const n = enemies.filter((t) => t.type === type).length;
+    if (limit !== undefined && n > limit) problems.push(`${level.file}: ${n} ${name}; the limit is ${limit} per level.`);
   }
   const donuts = level.things.filter((t) => t.type === 'donut').length;
   if (donuts > limits.maxDonuts) {

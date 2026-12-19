@@ -96,6 +96,9 @@ export const CONFIG = {
     maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
     maxSpitters: 3, // and never more than this many per level
     maxDonuts: 1, // placed donuts per level
+    maxSwarms: 3, // Sprinkle Swarms ('z') per level
+    maxPuffs: 4, // Cream Puffs per level
+    maxLoaves: 3, // Stale Loaves per level
   },
 
   enemies: {
@@ -233,6 +236,65 @@ export const CONFIG = {
     fireInterval: 2,
     firstShotDelay: 1.2, // after spawning
     mouthHeight: 1.2, // where crumbs come from, above its feet
+    coins: [3, 4],
+  },
+
+  // Swells up when it gets close, then pops. Shoot it and it pops where it is.
+  yeastBomb: {
+    health: 30,
+    speed: 4,
+    size: [1, 1, 1],
+    fuseRange: 2.5, // starts swelling when you're this close (and it can see you)
+    fuseTime: 1.2, // seconds from starting to swell to the pop
+    swellScale: 1.6, // how big it gets just before it pops
+    popDamage: 40, // at the middle of the pop
+    popRadius: 4,
+    popMin: 0.3, // share of the damage at the edge
+    chainDelay: 0.1, // a Yeast Bomb killed by a blast pops this long after
+    coins: [2, 3], // only when you kill it (not when it pops on you)
+  },
+
+  // Slow tank. Rears back, then slams you away.
+  staleLoaf: {
+    health: 250,
+    speed: 2,
+    size: [1.6, 1.4, 1.6],
+    attackRange: 2.2,
+    attackWindup: 0.8, // the rear-back warning before each slam
+    attackCooldown: 2,
+    damage: 35,
+    knockback: 10, // m/s away from it
+    knockUp: 4, // m/s up
+    coins: [6, 8],
+  },
+
+  // One 'z' in a map is a swarm of `groupSize` sprinkles.
+  sprinkle: {
+    groupSize: 5,
+    health: 10, // one pistol shot
+    speed: 5.5, // a bit slower than you (walkSpeed 6), so you can back up and shoot
+    size: [0.4, 0.4, 0.4],
+    attackRange: 1,
+    attackWindup: 0.3,
+    attackCooldown: 1.3,
+    damage: 3, // a full swarm biting at once: 5 x 3 / 1.3 = about 11.5 health/s, so 8+ s to kill you from full health
+    coins: [0, 1],
+  },
+
+  // Flies: hovers above you, wobbles, then dives. Floats back up after each dive.
+  creamPuff: {
+    health: 35,
+    speed: 4, // flying speed
+    size: [1, 0.9, 1],
+    hoverHeight: 4, // above your middle
+    ceilingGap: 1.5, // stays this far under the kitchen ceiling
+    diveRange: 3, // dives when it's within this far of you sideways...
+    diveWarning: 0.5, // ...after wobbling this long
+    diveSpeed: 12,
+    diveTime: 1.2, // a dive gives up after this long
+    diveCooldown: 2.5, // time between dives
+    riseTime: 1.5, // floating back up after a dive takes at most this long
+    damage: 25,
     coins: [3, 4],
   },
 

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../src/config.js';
-import { ENEMY_TYPES, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
+import { ENEMY_TYPES, FLYING_TYPES, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
 import { createNav } from '../src/levels/navigation.js';
 
 const dir = new URL('../src/levels/', import.meta.url).pathname;
@@ -14,7 +14,10 @@ for (const file of files) {
     const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, PARSE_OPTIONS);
     const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
     const count = (type) => level.things.filter((t) => t.type === type).length + level.cells.flat().filter((c) => c === type).length;
-    const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length;
+    const swarmSize = CONFIG.sprinkle.groupSize;
+    const n = (type, one, many = `${one}s`) => `${count(type)} ${count(type) === 1 ? one : many}`;
+    // Each Sprinkle Swarm is groupSize enemies.
+    const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length + count('sprinkleSwarm') * (swarmSize - 1);
     if (problems.length) {
       failed = true;
       console.log(`✗ ${file} (${level.name})`);
@@ -22,7 +25,9 @@ for (const file of files) {
     } else {
       console.log(
         `✓ ${file} (${level.name}): ${level.width}×${level.height} cells, ` +
-          `${count('moldyDough')} Moldy Dough, ${count('crumbSpitter')} Crumb Spitters (${enemies} enemies), ` +
+          `${count('moldyDough')} Moldy Dough, ${n('crumbSpitter', 'Crumb Spitter')}, ${n('yeastBomb', 'Yeast Bomb')}, ` +
+          `${n('staleLoaf', 'Stale Loaf', 'Stale Loaves')}, ${n('sprinkleSwarm', 'Sprinkle Swarm')} (${count('sprinkleSwarm') * swarmSize} sprinkles), ` +
+          `${n('creamPuff', 'Cream Puff')} (${enemies} enemies), ` +
           `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo`,
       );
       // Info: raised spots and climbing.
@@ -30,7 +35,8 @@ for (const file of files) {
       const nav = createNav(level, NAV_OPTIONS);
       const you = nav.reachable(level.start.col, level.start.row, 'player');
       const theirs = new Set();
-      for (const t of level.things.filter((x) => ENEMY_TYPES.includes(x.type))) {
+      // Flying enemies don't walk, so they don't count here.
+      for (const t of level.things.filter((x) => ENEMY_TYPES.includes(x.type) && !FLYING_TYPES.includes(x.type))) {
         for (const k of nav.reachable(t.col, t.row, 'enemy')) theirs.add(k);
       }
       const safe = [...you].filter((k) => !theirs.has(k)).length;
