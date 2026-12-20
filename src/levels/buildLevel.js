@@ -14,10 +14,12 @@ const L = CONFIG.level;
 const HZ = CONFIG.hazards;
 const CS = L.cellSize;
 
-// Materials are shared by every level and created once per scene.
-let materials = null;
+// Materials are shared by every level and created once per scene (the game
+// and the Level Builder's 3D view each have their own scene).
+const materialsByScene = new WeakMap();
 function getMaterials(scene) {
-  if (materials && materials.scene === scene) return materials;
+  const cached = materialsByScene.get(scene);
+  if (cached) return cached;
   const mat = (name, color, emissive) => {
     const m = new StandardMaterial(name, scene);
     m.diffuseColor = new Color3(...color);
@@ -25,7 +27,7 @@ function getMaterials(scene) {
     if (emissive) m.emissiveColor = new Color3(...emissive);
     return m;
   };
-  materials = {
+  const materials = {
     scene,
     floor: mat('floorMat', [0.66, 0.53, 0.4]),
     wall: mat('wallMat', [0.93, 0.86, 0.74]),
@@ -94,6 +96,8 @@ function getMaterials(scene) {
   materials.dome.alpha = 0.3;
   materials.grease.specularColor = new Color3(1, 1, 0.8);
   materials.grease.specularPower = 64;
+  materialsByScene.set(scene, materials);
+  scene.onDisposeObservable.addOnce(() => materialsByScene.delete(scene));
   return materials;
 }
 
@@ -185,8 +189,10 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
  * Build a parsed level into the scene. Returns the colliders plus handles
  * for the exit, recipe and checkpoints. Everything hangs off one root node,
  * so dispose() removes the whole level.
+ * `preview: true` (the Level Builder's 3D view) leaves out the ceiling and its
+ * lights so you can see in from above.
  */
-export function buildLevel(scene, level) {
+export function buildLevel(scene, level, { preview = false } = {}) {
   const M = getMaterials(scene);
   const root = new TransformNode(`level:${level.name}`, scene);
   const colliders = [];
@@ -254,14 +260,16 @@ export function buildLevel(scene, level) {
   const wallHeight = Math.max(L.wallHeight, maxFloor + L.toasterHeight + L.wallMargin);
 
   // Ceiling with a few big glowing light panels.
-  const ceiling = MeshBuilder.CreateGround('ceiling', { width: W, height: D }, scene);
-  ceiling.rotation.x = Math.PI; // face down
-  ceiling.position.set(W / 2, wallHeight, -D / 2);
-  ceiling.material = M.ceiling;
-  ceiling.parent = root;
-  for (let x = 16; x < W - 4; x += 24) {
-    for (let z = 12; z < D - 4; z += 20) {
-      addBox('ceilingLight', { width: 6, height: 0.2, depth: 3 }, [x, wallHeight - 0.1, -z], M.ceilingLight, { collide: false });
+  if (!preview) {
+    const ceiling = MeshBuilder.CreateGround('ceiling', { width: W, height: D }, scene);
+    ceiling.rotation.x = Math.PI; // face down
+    ceiling.position.set(W / 2, wallHeight, -D / 2);
+    ceiling.material = M.ceiling;
+    ceiling.parent = root;
+    for (let x = 16; x < W - 4; x += 24) {
+      for (let z = 12; z < D - 4; z += 20) {
+        addBox('ceilingLight', { width: 6, height: 0.2, depth: 3 }, [x, wallHeight - 0.1, -z], M.ceilingLight, { collide: false });
+      }
     }
   }
 
@@ -783,7 +791,8 @@ export function buildLevel(scene, level) {
     });
 
   // Who can move between which cells (enemy pathfinding uses this).
-  const nav = createNav(level, NAV_OPTIONS);
+  // (The builder's 3D view has no enemies walking around, so it skips this.)
+  const nav = preview ? null : createNav(level, NAV_OPTIONS);
 
   // Start position and facing: look away from the exit.
   const [sx, , sz] = cellCenter(level.start.col, level.start.row);

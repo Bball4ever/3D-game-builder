@@ -4,7 +4,7 @@
 //   #  wall (giant cabinets)  .  floor        (space)  outside the level
 //   P  player start       E  exit door (put it in a wall, next to P)
 //   R  secret recipe      C  checkpoint
-//   m  Moldy Dough        s  Crumb Spitter (keep these rare)
+//   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
 //   G  boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,

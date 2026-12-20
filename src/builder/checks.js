@@ -38,13 +38,26 @@ export function checkModel(model) {
     level = parseLevel(text, file, PARSE_OPTIONS);
   } catch (e) {
     if (!(e instanceof LevelError)) throw e;
-    return { level: null, problems: [toProblem(e.message)], enemies: 0 };
+    return { level: null, problems: [toProblem(e.message)], warnings: [], enemies: 0 };
   }
   const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS).map(toProblem);
-  const enemies =
+  const enemies = enemyCount(level);
+  return { level, problems, warnings: enemyWarnings(enemies), enemies };
+}
+
+/** Enemies in a parsed level; each Sprinkle Swarm counts as its whole group. */
+export function enemyCount(level) {
+  return (
     level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length +
-    level.things.filter((t) => t.type === 'sprinkleSwarm').length * (CONFIG.sprinkle.groupSize - 1);
-  return { level, problems, enemies };
+    level.things.filter((t) => t.type === 'sprinkleSwarm').length * (CONFIG.sprinkle.groupSize - 1)
+  );
+}
+
+/** Warnings never block playing or publishing: just a heads-up. */
+export function enemyWarnings(enemies) {
+  return enemies > CONFIG.builder.enemyWarning
+    ? [`${enemies} enemies. That many might run slow on a Chromebook (over ${CONFIG.builder.enemyWarning}).`]
+    : [];
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

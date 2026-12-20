@@ -202,12 +202,14 @@
           <button id="bDownloadBtn">Download</button>
           <button id="bLoadBtn">Load</button>
           <input id="bFile" type="file" accept=".txt,text/plain" hidden />
+          <button id="b3dBtn" title="Show or hide the 3D view">Hide 3D</button>
           <button id="bPublishBtn" hidden>Publish</button>
           <button id="bTestBtn" class="primary">Test Play</button>
           <button id="bBackBtn">Back</button>
         </div>
         <div class="b-main">
           <div class="b-palette">
+            <button id="bDeleteTool" class="b-delete" aria-pressed="false" title="Clear cells back to plain floor">Delete</button>
             <div class="tabs">
               <button class="tab" data-btab="pieces">Pieces</button>
               <button class="tab" data-btab="heights">Heights</button>
@@ -218,6 +220,10 @@
             <p class="hint">Left click or drag to paint. Right click to erase. Wheel to zoom; hold Space or the middle button and drag to move.</p>
           </div>
           <div class="b-canvas-wrap"><canvas id="bCanvas"></canvas><div id="bHover" class="b-hover"></div></div>
+          <div id="b3dWrap" class="b-3d-wrap">
+            <div class="b-3d-bar">3D view · drag to spin, wheel to zoom</div>
+            <p id="b3dNote" class="b-3d-note" hidden>Showing the last level that could be read.</p>
+          </div>
           <div class="b-side">
             <h3>Checks</h3>
             <p id="bStatus" class="b-status"></p>
