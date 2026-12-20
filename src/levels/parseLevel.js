@@ -18,6 +18,7 @@ export const SYMBOLS = {
   l: { cell: 'floor', thing: 'staleLoaf' },
   z: { cell: 'floor', thing: 'sprinkleSwarm' },
   u: { cell: 'floor', thing: 'creamPuff' },
+  G: { cell: 'floor', thing: 'boss' },
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
   L: { cell: 'ladder' },
@@ -49,6 +50,35 @@ export const FLYING_TYPES = ['creamPuff'];
 export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box', w: 'cold', g: 'grease' };
 
 export class LevelError extends Error {}
+
+/**
+ * A boss's platform: every cell joined to (col, row) at the same height that
+ * you can stand on. Returns { cells: Set of row * width + col, height, minCol,
+ * maxCol, minRow, maxRow }.
+ */
+export function bossPlatform(level, col, row) {
+  const h = level.heights[row][col];
+  const cells = new Set([row * level.width + col]);
+  const queue = [[col, row]];
+  let [minCol, maxCol, minRow, maxRow] = [col, col, row, row];
+  while (queue.length) {
+    const [c, r] = queue.pop();
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= level.width || nr >= level.height) continue;
+      const k = nr * level.width + nc;
+      if (cells.has(k) || level.cells[nr][nc] !== 'floor' || level.heights[nr][nc] !== h) continue;
+      cells.add(k);
+      queue.push([nc, nr]);
+      minCol = Math.min(minCol, nc);
+      maxCol = Math.max(maxCol, nc);
+      minRow = Math.min(minRow, nr);
+      maxRow = Math.max(maxRow, nr);
+    }
+  }
+  return { cells, height: h, minCol, maxCol, minRow, maxRow };
+}
 
 /**
  * Parse a level file.
@@ -410,6 +440,25 @@ export function checkLevel(level, limits, moves = {}) {
   ]) {
     const n = enemies.filter((t) => t.type === type).length;
     if (limit !== undefined && n > limit) problems.push(`${level.file}: ${n} ${name}; the limit is ${limit} per level.`);
+  }
+  const bosses = level.things.filter((t) => t.type === 'boss');
+  if (bosses.length > (limits.maxBosses ?? 1)) {
+    problems.push(`${level.file}: ${bosses.length} bosses ('G'); the limit is ${limits.maxBosses ?? 1} per level.`);
+  }
+  for (const b of bosses.slice(0, 1)) {
+    const pf = bossPlatform(level, b.col, b.row);
+    const wide = pf.maxCol - pf.minCol + 1;
+    const deep = pf.maxRow - pf.minRow + 1;
+    const min = limits.minBossPlatform ?? 6;
+    if (wide < min || deep < min || pf.cells.size < min * min) {
+      problems.push(
+        `${level.where(b.row, b.col)}: the boss's platform (the floor cells joined to it at the same height) is ` +
+          `${wide}×${deep} cells; make it at least ${min}×${min}.`,
+      );
+    }
+    if (!pf.cells.has(level.recipe.row * level.width + level.recipe.col)) {
+      problems.push(`${level.where(b.row, b.col)}: the boss guards the recipe, so put the recipe 'R' on the boss's platform (same height, joined to it).`);
+    }
   }
   const donuts = level.things.filter((t) => t.type === 'donut').length;
   if (donuts > limits.maxDonuts) {

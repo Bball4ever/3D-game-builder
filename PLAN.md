@@ -56,6 +56,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 4, Real kitchen: one giant kitchen where you're tiny (2 m per height digit, 6 m counters, 9 m toaster launches), tile floors, cabinet walls, a ceiling with lights, counters, islands, stoves, sinks, fridges and shelves from a new looks grid, kitchen clutter, 3 new 40×30 levels (floor, counters, top shelves) with 30% more enemies, and a level check for trap spots. Then real slopes: ramps and stairs are runs of cells with a max slope in the config (30° ramps, 40° stairs, 0.25 m cookbook steps), steeper slopes slide you and enemies back down, and ladders climb on their own until you jump off the way you're looking.
 - Step 5, Kitchen hazards: stove burners that flare in a wave, hot ovens under the stoves, walk-in fridges that slow you (and enemies), mixer blades with knockback, grease spills, pressure cookers that blow up and chain, hazards that hurt enemies too, and a par time per map with bonus coins (10/15/20) on the Level Complete screen and a HUD timer that only runs while playing.
 - Step 6, New enemies: Yeast Bombs that swell and pop (and pop early when shot), Stale Loaves that slam you back, Sprinkle Swarms of 5, flying Cream Puffs that dive from above, new map letters (y, l, z, u) with level limits, all 3 levels restocked, and a retune checked with a bot that misses about half its shots.
+- Step 7, Boss: The Burnt Loaf guards the level 3 recipe on a new wide top-shelf arena. It throws rolling pins, slams out shockwaves you jump over, and calls in Moldy Dough, and gets faster with combos at half health. It has a big health bar, can't be hurt before the fight starts, keeps throwing pins if you snipe from off its platform, and goes back to full health if you die. Also a glass dome over the recipe, a checkpoint at the arena ladder, a G map symbol with checker rules, and par 240 s for level 3.
 
 ## Steps
 
@@ -113,7 +114,7 @@ Things that hurt or slow you but aren't enemies:
 - Cream Puff: a flying enemy that floats over counters and dive bombs you, so counters aren't always safe.
 - Add each one to the levels and the map legend, then retune.
 
-### Step 7: Boss
+### Step 7: Boss (done)
 - A boss fight at the end of level 3, The Burnt Loaf (name can change). It guards the level 3 recipe, so you have to beat it before you can escape.
 - A big health bar at the top of the screen during the fight.
 - At least three attacks, like throwing rolling pins, slamming the ground to send out a shockwave you have to jump over, and calling in Moldy Dough.

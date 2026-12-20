@@ -15,6 +15,7 @@ import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
+import { createBoss } from './boss.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadLevelIndex, saveLevelIndex } from './progress.js';
 import { getLoadout, playerStats, resetShop } from './shop.js';
@@ -78,7 +79,7 @@ export function createGame({ scene, input, hud, menu }) {
     },
     onKilled: (e, { drops = true } = {}) => {
       if (e.id) lvl.deadIds.add(e.id);
-      if (!drops) return; // a Yeast Bomb that popped on its own
+      if (!drops || e.noDrops) return; // a Yeast Bomb that popped on its own, or dough the boss called in
       const [min, max] = e.cfg.coins;
       const n = min + Math.floor(Math.random() * (max - min + 1));
       for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
@@ -97,11 +98,33 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 8, up: 6 });
     },
   });
-  /** Shots and baguettes hit enemies and pressure cookers, whichever is nearer. */
+  const boss = createBoss(scene, {
+    hurtPlayer: (amount, from) => damagePlayer(amount, from),
+    knockPlayer: (vx, vy, vz) => {
+      if (!run.screen) player.knock(vx, vy, vz);
+    },
+    summon: (pos) => {
+      const e = enemies.spawn('moldyDough', pos, { awake: true });
+      e.noDrops = true; // no coin farming off the boss's helpers
+      return e;
+    },
+    onStart: () => hud.showBanner(`${CONFIG.boss.name}!`),
+    onDefeated: (pos) => {
+      for (let i = 0; i < CONFIG.boss.coins; i++) pickups.spawn('coin', pos);
+      particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
+      particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
+      lvl.built.recipe.setLocked(false);
+      hud.showBanner(`${CONFIG.boss.name} is beaten! Grab the recipe!`);
+    },
+  });
+
+  /** Shots and baguettes hit enemies, pressure cookers and the boss, whichever is nearest. */
   function hitTarget(origin, dir) {
-    const e = enemies.raycastEnemies(origin, dir);
-    const c = hazards.raycastCookers(origin, dir);
-    return (c?.t ?? Infinity) < (e?.t ?? Infinity) ? c : e;
+    let best = enemies.raycastEnemies(origin, dir);
+    for (const t of [hazards.raycastCookers(origin, dir), boss.raycastBoss(origin, dir)]) {
+      if ((t?.t ?? Infinity) < (best?.t ?? Infinity)) best = t;
+    }
+    return best;
   }
 
   // --- Shot effects: flying shots, splats and bursts -------------------------
@@ -116,6 +139,15 @@ export function createGame({ scene, input, hud, menu }) {
       const { stats } = shot;
       if (enemy.isCooker) {
         hazards.damageCooker(enemy, stats.damage * falloff(stats, shot.traveled));
+        guns.showImpact(point);
+        return;
+      }
+      if (enemy.isBoss) {
+        // Before the fight it takes no damage, but shooting it starts the fight.
+        if (boss.damage(stats.damage * falloff(stats, shot.traveled)) > 0) {
+          stepHits.hit = true;
+          stepHits.killed ||= !boss.alive();
+        }
         guns.showImpact(point);
         return;
       }
@@ -232,6 +264,7 @@ export function createGame({ scene, input, hud, menu }) {
     guns.setVisible(true);
     placeThings();
     hazards.reset();
+    boss.reset(); // a boss you haven't beaten is back to full health
     const stats = playerStats();
     player.setWalkSpeed(stats.walkSpeed);
     player.reset(lvl.checkpoint.pos, lvl.checkpoint.yaw);
@@ -253,6 +286,8 @@ export function createGame({ scene, input, hud, menu }) {
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
     hazards.setLevel(built);
+    boss.setLevel(level(), built);
+    built.recipe.setLocked(boss.alive());
     lvl.toasterCooldown = 0;
     enemies.setLevel(built.colliders, lvl.flow, built.wallHeight);
     crumbs.setColliders(built.colliders);
@@ -341,6 +376,14 @@ export function createGame({ scene, input, hud, menu }) {
       hit = true;
       if (damageEnemy(e, amountAt(dist), 'baguette')) killed = true;
     }
+    if (boss.alive()) {
+      const b = boss.boss;
+      const dist = distToBox(point, b.pos, b.half);
+      if (dist <= R && clearLine(point, b.pos) && boss.damage(amountAt(dist)) > 0) {
+        hit = true;
+        killed ||= !boss.alive();
+      }
+    }
     if (hit && !stats.quiet) hud.hitMarker(killed);
     const p = player.state.position;
     const dist = distToBox(point, p, player.half);
@@ -349,7 +392,7 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   /** Nearest enemy along a ray (for baguettes), or Infinity. */
-  const enemyHitT = (origin, dir) => enemies.raycastEnemies(origin, dir)?.t ?? Infinity;
+  const enemyHitT = (origin, dir) => Math.min(enemies.raycastEnemies(origin, dir)?.t ?? Infinity, boss.raycastBoss(origin, dir)?.t ?? Infinity);
 
   /** Is the player standing at (x, y, z), where y is that spot's floor height? */
   function playerAt([x, y, z]) {
@@ -375,7 +418,10 @@ export function createGame({ scene, input, hud, menu }) {
 
   function checkTriggers() {
     const built = lvl.built;
-    if (!lvl.hasRecipe && playerAt(built.recipe.pos)) {
+    const atRecipe = !lvl.hasRecipe && playerAt(built.recipe.pos);
+    if (atRecipe && boss.alive()) {
+      if (!lvl.nearRecipe) hud.showBanner(`Beat ${CONFIG.boss.name} first`);
+    } else if (atRecipe) {
       lvl.hasRecipe = true;
       built.recipe.setTaken(true);
       built.exit.setOpen(true);
@@ -383,6 +429,7 @@ export function createGame({ scene, input, hud, menu }) {
       saveCheckpoint(built.recipe.pos, player.state.yaw);
       hud.showBanner('Recipe grabbed! Escape!');
     }
+    lvl.nearRecipe = atRecipe;
     for (const c of built.checkpoints) {
       if (!lvl.usedCheckpoints.has(c.id) && playerAt(c.pos)) {
         lvl.usedCheckpoints.add(c.id);
@@ -438,6 +485,8 @@ export function createGame({ scene, input, hud, menu }) {
     if (stepHits.hit) hud.hitMarker(stepHits.killed);
     enemies.tick(dt, player);
     if (run.screen) return;
+    boss.tick(dt, player);
+    if (run.screen) return;
     for (const hit of crumbs.tick(dt, player.state.position, player.half)) damagePlayer(hit.damage, hit.from);
     if (run.screen) return;
     hazards.tick(dt, player, enemies);
@@ -492,6 +541,7 @@ export function createGame({ scene, input, hud, menu }) {
       playerPos: player.state.position,
       playerYaw: player.state.yaw,
       playing: playing(),
+      boss: boss.bar(),
     });
   }
 
@@ -511,6 +561,7 @@ export function createGame({ scene, input, hud, menu }) {
     nextLevel: () => startLevel(Math.min(lvl.index + 1, LEVELS.length - 1)),
     damagePlayer,
     hazards,
+    boss,
     heal,
     player,
     enemies,

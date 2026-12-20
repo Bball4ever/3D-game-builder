@@ -42,6 +42,7 @@ function getMaterials(scene) {
     checkpoint: mat('checkpointMat', [0.55, 0.55, 0.6]),
     checkpointOn: mat('checkpointOnMat', [0.4, 0.8, 1], [0.25, 0.6, 0.9]),
     recipe: mat('recipeMat', [1, 0.95, 0.75], [0.8, 0.7, 0.35]),
+    dome: mat('recipeDomeMat', [0.75, 0.9, 1], [0.15, 0.2, 0.25]),
     recipeInk: mat('recipeInkMat', [0.5, 0.2, 0.1], [0.3, 0.1, 0.05]),
     // Giant kitchen (you're bread roll sized).
     cabinet: mat('cabinetMat', [0.62, 0.42, 0.26]),
@@ -90,6 +91,7 @@ function getMaterials(scene) {
   };
   materials.flame.alpha = 0.8;
   materials.grease.alpha = 0.75;
+  materials.dome.alpha = 0.3;
   materials.grease.specularColor = new Color3(1, 1, 0.8);
   materials.grease.specularPower = 64;
   return materials;
@@ -748,6 +750,19 @@ export function buildLevel(scene, level) {
     line.parent = recipe;
   }
 
+  // A glass dome over the recipe when a boss guards it: it lifts when the boss dies.
+  let dome = null;
+  let domeLift = 0;
+  let domeOpen = true;
+  if (level.things.some((t) => t.type === 'boss')) {
+    dome = MeshBuilder.CreateSphere('recipeDome', { diameter: 2, segments: 16, slice: 0.5 }, scene);
+    dome.material = M.dome;
+    dome.parent = root;
+    dome.position.set(rx, recipeY, rz);
+    dome.isPickable = false;
+    domeOpen = false;
+  }
+
   // Checkpoints: flat pads that light up once used.
   const checkpoints = level.things
     .filter((t) => t.type === 'checkpoint')
@@ -812,6 +827,14 @@ export function buildLevel(scene, level) {
       setTaken(taken) {
         recipe.setEnabled(!taken);
       },
+      /** Under its glass dome (while the boss lives) or free. */
+      setLocked(locked) {
+        domeOpen = !locked;
+        if (!dome) return;
+        domeLift = locked ? 0 : domeLift;
+        dome.setEnabled(true);
+        dome.position.y = recipeY;
+      },
     },
     checkpoints,
     /** Per-frame animation. */
@@ -819,6 +842,12 @@ export function buildLevel(scene, level) {
       time += dt;
       recipe.rotation.y = time * 1.5;
       recipe.position.y = recipeY + 1.2 + Math.sin(time * 2.5) * 0.12;
+      if (dome && domeOpen && dome.isEnabled()) {
+        // The dome floats up and away.
+        domeLift += dt;
+        dome.position.y = recipeY + domeLift * 3;
+        if (domeLift > 3) dome.setEnabled(false);
+      }
       for (const { _t: t } of toasters) {
         // Pop: the glowing plate jumps up, then settles back.
         if (t.popTime > 0) t.popTime = Math.max(0, t.popTime - dt);
