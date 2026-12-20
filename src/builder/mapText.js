@@ -14,16 +14,17 @@ export const LEGEND = level1
 /**
  * The editor's level: { name, par, bonus, width, height,
  *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
- *   looks[row][col] (a looks letter or '.') }.
+ *   looks[row][col] (a looks letter or '.'),
+ *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing }.
  */
-export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0 } = {}) {
+export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null } = {}) {
   const map = [];
   for (let r = 0; r < height; r++) {
     const row = [];
     for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
     map.push(row);
   }
-  return { name, par, bonus, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.') };
+  return { name, par, bonus, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors };
 }
 
 /** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
@@ -66,6 +67,7 @@ export function modelToText(m, { legend = true } = {}) {
   const lines = legend ? [...LEGEND.split('\n'), ''] : [];
   lines.push(`name: ${m.name.replace(/\s+/g, ' ').trim() || 'My Level'}`);
   lines.push(`par: ${m.par}, bonus ${m.bonus}`);
+  if (m.doors) lines.push(`doors: open ${m.doors.open}, close ${m.doors.close}`);
   lines.push('');
   // Rows that are all outside at the top or bottom would be read as blank
   // lines, so leave them out of the file.
@@ -108,6 +110,7 @@ export function textToModel(text) {
   let name = 'My Level';
   let par = CONFIG.builder.newPar;
   let bonus = 0;
+  let doors = null;
   const parts = { map: [], heights: null, looks: null };
   let target = parts.map;
   lines.forEach((line, i) => {
@@ -123,6 +126,12 @@ export function textToModel(text) {
       if (!pm) throw new MapTextError(`Line ${i + 1}: write the par line like 'par: 150, bonus 10' (seconds, then coins).`);
       par = Number(pm[1]);
       bonus = Number(pm[2]);
+      return;
+    }
+    if (/^doors:/.test(t) && parts.map.length === 0) {
+      const dm = /^doors:\s*open\s+(\d+(?:\.\d+)?)\s*,\s*close\s+(\d+(?:\.\d+)?)\s*$/.exec(t);
+      if (!dm) throw new MapTextError(`Line ${i + 1}: write the doors line like 'doors: open 4, close 3' (meters, then seconds).`);
+      doors = { open: Number(dm[1]), close: Number(dm[2]) };
       return;
     }
     if (/^heights:\s*$/.test(t)) {
@@ -143,7 +152,7 @@ export function textToModel(text) {
   const height = parts.map.length;
   const width = Math.max(...parts.map.map((l) => l.text.length));
   if (width > maxSize || height > maxSize) throw new MapTextError(`This map is ${width}×${height} cells; the most is ${maxSize}×${maxSize}.`);
-  const m = blankModel(Math.max(width, 1), height, { name, par, bonus });
+  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors });
   m.map = parts.map.map(({ text: t, lineNo }) => {
     const row = t.padEnd(width, ' ').split('');
     row.forEach((ch, c) => {

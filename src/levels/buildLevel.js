@@ -477,7 +477,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       const y = cellHeight(col, row);
       if (look === 'cold') {
         addBox('frost', { width: CS, height: 0.03, depth: CS }, [x, y + 0.015, z], M.frost, { collide: false });
-        addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
+        // (A fridge door's doorway has the wall strip above its door instead.)
+        if (level.cells[row][col] !== 'door') addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
       } else {
         const spill = MeshBuilder.CreateCylinder('grease', { diameter: CS * 1.05, height: 0.03, tessellation: 10 }, scene);
         spill.scaling.set(1, 1, 0.8 + ((col * 7 + row * 3) % 4) * 0.08);
@@ -742,6 +743,80 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
+  // Doors ('D'): a giant cabinet door that slides straight up into a strip
+  // of wall above the doorway. The strip is always solid, so nothing gets
+  // over a door. The door's collider moves with it, so a closed door blocks
+  // movement, shots and sight, and an open one blocks nothing.
+  const DR = CONFIG.doors;
+  const passable = new Set(); // doors enemies can walk through right now (open ones)
+  const doors = (level.doors ?? []).map(({ col, row, axis }) => {
+    const [x, , z] = cellCenter(col, row);
+    const y0 = cellHeight(col, row);
+    // A walk-in fridge's door is as tall as the fridge's own ceiling.
+    const fridgeDoor = rawLook(col, row) === 'cold';
+    const h = Math.min(fridgeDoor ? HZ.fridge.ceilingHeight : DR.height, wallHeight - y0 - 1);
+    const above = wallHeight - y0 - h;
+    addBox('doorLintel', { width: CS, height: above, depth: CS }, [x, y0 + h + above / 2, z], M.wall);
+    addBox('doorTrim', { width: CS + 0.02, height: 0.4, depth: CS + 0.02 }, [x, y0 + h + 0.2, z], M.wallTrim, { collide: false });
+    const along = axis === 'x' ? { width: CS, depth: DR.thickness } : { width: DR.thickness, depth: CS };
+    const node = new TransformNode(`door@${col},${row}`, scene);
+    node.parent = root;
+    node.position.set(x, y0 + h / 2, z);
+    const part = (name, size, pos, material) => {
+      const m = MeshBuilder.CreateBox(name, size, scene);
+      m.material = material;
+      m.parent = node;
+      m.position.set(...pos);
+      m.isPickable = false;
+      return m;
+    };
+    part('doorPanel', { ...along, height: h }, [0, 0, 0], M.cabinetDoor);
+    // Raised trim and a handle on both faces.
+    const t = DR.thickness / 2 + 0.06;
+    for (const s of [-1, 1]) {
+      const off = axis === 'x' ? [0, 0, s * t] : [s * t, 0, 0];
+      const flat = (w, d) => (axis === 'x' ? { width: w, depth: d } : { width: d, depth: w });
+      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], h / 2 - 0.4, off[2]], M.cabinet);
+      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], -h / 2 + 0.4, off[2]], M.cabinet);
+      part('doorHandle', { ...flat(1.1, 0.2), height: 0.22 }, [off[0] * 1.5, -h / 2 + 1.3, off[2] * 1.5], M.handle);
+    }
+    const half = [along.width / 2, h / 2, along.depth / 2];
+    const box = makeBox([x - half[0], y0, z - half[2]], [x + half[0], y0 + h, z + half[2]]);
+    colliders.push(box);
+    // Fully open, the door's bottom reaches the top of the doorway (or as far
+    // as the wall above it lets it).
+    const slide = Math.min(h, wallHeight - y0 - h);
+    let amount = 0;
+    const key = row * level.width + col;
+    return {
+      col,
+      row,
+      axis,
+      pos: [x, y0, z],
+      floor: y0,
+      height: h,
+      /** The doorway's footprint, for "is anyone standing in it?". */
+      min: [x - CS / 2, y0, z - CS / 2],
+      max: [x + CS / 2, y0 + h, z + CS / 2],
+      /** 0 = shut, 1 = all the way up. */
+      get amount() {
+        return amount;
+      },
+      setAmount(a) {
+        amount = Math.min(1, Math.max(0, a));
+        const dy = amount * slide;
+        node.position.y = y0 + h / 2 + dy;
+        box.min[1] = y0 + dy;
+        box.max[1] = y0 + h + dy;
+      },
+      /** Whether enemy pathfinding may use this doorway. */
+      setPassable(on) {
+        if (on) passable.add(key);
+        else passable.delete(key);
+      },
+    };
+  });
+
   // Recipe card: glowing, bobbing, spinning.
   const [rx, , rz] = cellCenter(level.recipe.col, level.recipe.row);
   const recipeY = cellHeight(level.recipe.col, level.recipe.row);
@@ -792,7 +867,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
 
   // Who can move between which cells (enemy pathfinding uses this).
   // (The builder's 3D view has no enemies walking around, so it skips this.)
-  const nav = preview ? null : createNav(level, NAV_OPTIONS);
+  const nav = preview ? null : createNav(level, { ...NAV_OPTIONS, doorOpen: (c, r) => passable.has(r * level.width + c) });
 
   // Start position and facing: look away from the exit.
   const [sx, , sz] = cellCenter(level.start.col, level.start.row);
@@ -809,6 +884,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     ovens,
     mixers,
     cookers,
+    doors,
     /** The looks name of the cell under (x, z) if it's a floor hazard ('cold' or 'grease') at that height, else null. */
     floorLookAt(x, z, feet) {
       const [c, r] = cellOf(x, z);

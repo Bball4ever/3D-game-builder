@@ -194,6 +194,10 @@
           <label>Bonus <input id="bBonus" type="number" min="0" max="100" /> coins</label>
           <label>Size <input id="bWidth" type="number" /> × <input id="bHeight" type="number" /></label>
           <button id="bResizeBtn">Resize</button>
+          <span id="bDoorFields" class="b-doors" hidden title="How close you get before doors open, and how long they stay open after you leave">
+            <label>Doors open at <input id="bDoorOpen" type="number" step="0.5" /> m</label>
+            <label>close after <input id="bDoorClose" type="number" step="0.5" /> s</label>
+          </span>
           <span class="b-spacer"></span>
           <button id="bUndoBtn" title="Ctrl+Z">Undo</button>
           <button id="bRedoBtn" title="Ctrl+Y">Redo</button>

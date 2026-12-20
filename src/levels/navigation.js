@@ -5,7 +5,7 @@
 // and stairs (long runs of cells that rise a bit per cell), and drop off ledges. Only the player can also jump up, jump a
 // one-cell gap, climb ladders and ride toaster pads.
 
-const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
+const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door'];
 const RAMPISH = ['ramp', 'stairs'];
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -15,8 +15,11 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  *   jumpUp         how high the player can jump onto something (default 2)
  *   toasterHeight  how high a toaster pad launches you (default 6)
  *   toasterCells   how far (in cells) you can steer during a launch (default 3)
+ *   doorOpen       (col, row) => is that door open right now? Enemies can't
+ *                  open doors, so they only go through open ones. The player
+ *                  always can (doors open for you). Default: all closed.
  */
-export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3 } = {}) {
+export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, doorOpen = () => false } = {}) {
   const { width, height, cells, heights, links } = level;
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const cell = (c, r) => (inside(c, r) ? cells[r][c] : 'void');
@@ -43,10 +46,11 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
    * Yes if the lowest point of the neighbor's near side is at most a step
    * above the highest point of this cell's side facing it.
    */
-  function canWalk(c, r, dc, dr) {
+  function canWalk(c, r, dc, dr, who = 'enemy') {
     const nc = c + dc;
     const nr = r + dr;
     if (!isSurface(c, r) || !isSurface(nc, nr)) return false;
+    if (who !== 'player' && ((cell(c, r) === 'door' && !doorOpen(c, r)) || (cell(nc, nr) === 'door' && !doorOpen(nc, nr)))) return false;
     return edge(nc, nr, -dc, -dr)[0] <= edge(c, r, dc, dr)[1] + step;
   }
 
@@ -54,9 +58,9 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   const standHeight = (c, r) => (RAMPISH.includes(cell(c, r)) ? link(c, r).base : h(c, r));
 
   /** Cells an enemy can move to in one step from (c, r). */
-  function enemyMoves(c, r) {
+  function enemyMoves(c, r, who = 'enemy') {
     const out = [];
-    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr)) out.push([c + dc, r + dr]);
+    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr, who)) out.push([c + dc, r + dr]);
     return out;
   }
 
@@ -66,14 +70,14 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     for (let i = 1; i < n; i++) {
       const c = Math.floor(c0 + 0.5 + ((c1 - c0) * i) / n);
       const r = Math.floor(r0 + 0.5 + ((r1 - r0) * i) / n);
-      if (['wall', 'void', 'shelf'].includes(cell(c, r))) return false;
+      if (['wall', 'void', 'shelf', 'door'].includes(cell(c, r))) return false; // a door has wall above it
     }
     return true;
   }
 
   /** Cells the player can reach in one move from (c, r). */
   function playerMoves(c, r) {
-    const out = enemyMoves(c, r);
+    const out = enemyMoves(c, r, 'player');
     if (!isSurface(c, r)) return out;
     const hA = standHeight(c, r);
     const add = (nc, nr) => {

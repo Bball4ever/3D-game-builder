@@ -5,6 +5,7 @@ import { LEVELS } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES } from '../levels/parseLevel.js';
 import { createFlowField } from './pathfinding.js';
+import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
 import { createLooks, randomSprinkle } from './effectLooks.js';
@@ -91,6 +92,7 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
 
+  const doors = createDoors();
   const hazards = createHazards({
     hurtPlayer: (amount, from) => damagePlayer(amount, from),
     hurtEnemy: (e, amount) => damageEnemy(e, amount, 'hazard'),
@@ -266,6 +268,7 @@ export function createGame({ scene, input, hud, menu }) {
     guns.setVisible(true);
     placeThings();
     hazards.reset();
+    doors.reset();
     boss.reset(); // a boss you haven't beaten is back to full health
     const stats = playerStats();
     player.setWalkSpeed(stats.walkSpeed);
@@ -312,6 +315,7 @@ export function createGame({ scene, input, hud, menu }) {
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
     hazards.setLevel(built);
+    doors.setLevel(built);
     boss.setLevel(level(), built);
     built.recipe.setLocked(boss.alive());
     lvl.toasterCooldown = 0;
@@ -501,6 +505,7 @@ export function createGame({ scene, input, hud, menu }) {
   function step() {
     player.step(dt);
     checkToasters(dt);
+    if (doors.tick(dt, player, enemies.list)) lvl.flow.reset(); // enemies only path through open doors
     lvl.flow.update(player.state.position[0], player.state.position[2]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
@@ -594,6 +599,7 @@ export function createGame({ scene, input, hud, menu }) {
     nextLevel: () => startLevel(Math.min(lvl.index + 1, LEVELS.length - 1)),
     damagePlayer,
     hazards,
+    doors,
     boss,
     heal,
     player,

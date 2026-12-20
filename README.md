@@ -32,6 +32,7 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
 | `/` | cutting board ramp (a straight line of cells) | `B` | cookbook stairs (a straight line of cells) |
 | `X` | mixer (spinning blades hurt and knock you back) | `U` | pressure cooker (shoot it and it blows up) |
+| `D` | door (in a 1-cell gap between two walls; slides up when you come close) | | |
 
 **Par time.** Every map needs a `par:` line above the grid, like `par: 120, bonus 10`: beat that many seconds and you get that many bonus coins. The clock only runs while you're playing (not on the death screen, in the shop, on the gun pick or paused), and it keeps going across deaths. The HUD shows your time and the par time; the Level Complete screen shows both and the bonus.
 
@@ -47,9 +48,11 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `b` | cardboard box | `.` | default |
 | `w` | **plays:** walk-in fridge floor (floor cells only). The longer you stay, the slower you get; enemies too | `g` | **plays:** grease spill (floor cells only). You barely grip and keep sliding |
 
+**Doors.** A `D` goes in a 1-cell gap with a wall on both sides (left and right, or above and below) and plain floor at the same height on the two open sides. It slides up when you get within `openDistance` (4 m) and slides back down `closeDelay` (3 s) after you leave, both in the `doors` section of `src/config.js`. It never closes on you or an enemy standing in the doorway. A closed door blocks you, shots, crumbs, blasts and enemy sight. Enemies can't open doors, so pathfinding, the reachability check and the trap check treat a door as open for you and shut for enemies. A custom level can set its own timing with a `doors: open 4, close 3` line under the par line (meters, then seconds, within the config's limits); the main levels always use the config. Put `w` in the looks grid on a door into a walk-in fridge to give it the fridge look.
+
 All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease grip, cooker blast) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file and add it to `src/levels/index.js`.
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a door that isn't in a 1-cell gap between walls or a bad doors line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ### Level Builder
 You can also make levels in the game: **Settings → Level Builder**.
@@ -57,6 +60,7 @@ You can also make levels in the game: **Settings → Level Builder**.
 - **Painting:** paint pieces, floor heights and looks on a top-down grid. Left click or drag paints, right click erases, the wheel zooms, and Space or the middle button pans. Undo and Redo work too (Ctrl+Z / Ctrl+Y).
 - **Delete tool:** the Delete button above the palette clears every cell you click or drag over back to plain floor (piece, height and look). It stays on, highlighted, until you pick something in the palette.
 - **3D view:** next to the grid, the level built the same way the game builds it (no ceiling). It updates half a second after you stop painting; drag to spin, wheel to zoom, and the cell under your mouse glows. Hide 3D gives the grid more room. It's freed from memory whenever you leave the editor or go to Test Play.
+- **Door timing:** when the map has a door, the top bar shows Doors open at (meters) and close after (seconds) for this level. Leaving them at 4 and 3 uses the normal timing.
 - **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid. More than 100 enemies shows a yellow warning that never blocks anything.
 - **Test Play** plays the level right away with your shop gear.
 - **No coins:** custom levels never give coins or change your level progress.
@@ -88,6 +92,7 @@ npm run dev
 | `src/input/input.js` | Keyboard/mouse state. Gameplay asks `input.isDown('jump')` / `input.pressed('shoot')`, never raw keys. |
 | `src/game/game.js` | The game: level loading, fixed-step loop, shooting and splash damage, armor, recipe, checkpoints, exit, death and respawn. |
 | `src/game/pathfinding.js` | Flow field so enemies follow you around walls, through doorways and up ramps and stairs. |
+| `src/game/doors.js` | Doors: opening when you come close, closing after a delay (never on someone in the doorway), and telling pathfinding when they change. |
 | `src/game/hazards.js` | Kitchen hazards: stove burners, ovens, walk-in fridges, mixers, grease and pressure cookers. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/progress.js` | Saves which level you're on. |

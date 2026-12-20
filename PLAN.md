@@ -61,6 +61,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 8, Level builder: Settings → Level Builder. It has a top-down grid editor for pieces, heights and looks, with undo and live level checks outlined on the grid. Test Play uses your shop gear, and custom levels give no coins or progress. Levels are saved in the browser by hidden id, with copy/paste map text and download/load as safe-named .txt files. Zane's Levels come from src/levels/custom/ and are checked by check-levels.
 - Step 8b, Publish levels: Settings has a hidden Publisher Key field with Forget Key. With a key saved, the builder can publish a checked level to src/levels/custom/ on GitHub (replace or rename on a name clash) and unpublish Zane's Levels with an "Are you sure?". The deploy runs check-levels first, and broken custom files show as broken instead of crashing.
 - Step 8 follow-up: no per-level enemy limits (only 1 boss and 1 donut, with a yellow builder warning over 100 enemies), a Delete tool that clears cells to plain floor, and a live 3D view in the Level Builder (spin, zoom, hover highlight, Hide 3D) that's freed when you leave the editor.
+- Step 8c, Doors: a D map symbol for doors that slide up like cabinet doors when you come close and close 3 s after you leave (never on someone in the doorway), block shots, sight and movement while shut, can't be opened by enemies, are understood by pathfinding and the checker, sit on the walk-in fridges in all 3 levels, and can have their own timing in custom levels.
 
 ## Steps
 
@@ -146,7 +147,7 @@ Things that hurt or slow you but aren't enemies:
 - An Unpublish button that removes a level from Zane's Levels, with an "Are you sure?" check.
 - The Publish and Unpublish buttons only show up when a key is saved.
 
-### Step 8c: Doors
+### Step 8c: Doors (done)
 - Doors that open automatically when I get within a set distance, and close again a few seconds after I leave. The distance and timing go in the config.
 - A new map symbol for doors, placed in a gap between two walls. Add it to the legend, the checker and the Level Builder palette.
 - Bakery look, like a swinging kitchen door or a cabinet door that slides up.

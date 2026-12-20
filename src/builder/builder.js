@@ -21,6 +21,7 @@ const LOOK = {
   ' ': { fill: '#0e1117' },
   P: { dot: '#3fbf5f', text: 'P' },
   E: { fill: '#2f7de1', text: 'E' },
+  D: { fill: '#c58a4f', text: 'D' },
   R: { dot: '#f2c230', text: 'R' },
   C: { dot: '#7fd6ff', text: 'C' },
   m: { dot: '#7a9b4a', text: 'm' },
@@ -262,6 +263,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   function syncFields() {
     $('bName').value = model.name;
     $('bPar').value = model.par;
+    updateDoorFields();
     $('bBonus').value = model.bonus;
     $('bWidth').value = model.width;
     $('bHeight').value = model.height;
@@ -285,6 +287,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** Save to the browser and re-check soon. Called after every change. */
   function changed() {
     save();
+    updateDoorFields();
     nameWarning();
     updateUndoButtons();
     scheduleChecks();
@@ -338,6 +341,33 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       remember();
       model[key] = Math.min(max, Math.max(min, v));
       $(field).value = model[key];
+      changed();
+    });
+  }
+
+  // Door timing: only shown once the level has a door. The main game's
+  // numbers unless you change them; then the level file gets a 'doors:' line.
+  const DOORS = CONFIG.doors;
+  function updateDoorFields() {
+    const has = model.map.some((row) => row.includes('D'));
+    $('bDoorFields').hidden = !has;
+    if (document.activeElement?.id === 'bDoorOpen' || document.activeElement?.id === 'bDoorClose') return;
+    $('bDoorOpen').value = model.doors?.open ?? DOORS.openDistance;
+    $('bDoorClose').value = model.doors?.close ?? DOORS.closeDelay;
+  }
+  $('bDoorOpen').min = DOORS.minOpenDistance;
+  $('bDoorOpen').max = DOORS.maxOpenDistance;
+  $('bDoorClose').min = DOORS.minCloseDelay;
+  $('bDoorClose').max = DOORS.maxCloseDelay;
+  for (const id of ['bDoorOpen', 'bDoorClose']) {
+    $(id).addEventListener('change', () => {
+      const clamp = (v, lo, hi, def) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 2) / 2)) : def);
+      const open = clamp(Number($('bDoorOpen').value), DOORS.minOpenDistance, DOORS.maxOpenDistance, model.doors?.open ?? DOORS.openDistance);
+      const close = clamp(Number($('bDoorClose').value), DOORS.minCloseDelay, DOORS.maxCloseDelay, model.doors?.close ?? DOORS.closeDelay);
+      remember();
+      model.doors = open === DOORS.openDistance && close === DOORS.closeDelay ? null : { open, close };
+      $('bDoorOpen').value = open;
+      $('bDoorClose').value = close;
       changed();
     });
   }
@@ -465,7 +495,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       model.map[r][c] = sym;
       if (!canRaise(sym)) model.heights[r][c] = 0;
       const cell = SYMBOLS[sym].cell;
-      if ('wg'.includes(model.looks[r][c]) && !['floor', 'mixer', 'cooker'].includes(cell)) model.looks[r][c] = '.';
+      const lookOk = ['floor', 'mixer', 'cooker'].includes(cell) || (cell === 'door' && model.looks[r][c] === 'w'); // a fridge door
+      if ('wg'.includes(model.looks[r][c]) && !lookOk) model.looks[r][c] = '.';
     } else if (tab === 'heights') {
       const h = erase ? 0 : picked.heights;
       if (h > 0 && !canRaise(model.map[r][c])) {
