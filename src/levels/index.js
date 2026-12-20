@@ -1,8 +1,10 @@
 // The levels, in order. To add a level, make a new .txt map (copy one of
-// these for the legend) and add it to this list.
+// these for the legend), add it to this list and to its world in
+// CONFIG.worlds (src/config.js).
 import level1 from './level1.txt?raw';
 import level2 from './level2.txt?raw';
 import level3 from './level3.txt?raw';
+import level4 from './level4.txt?raw';
 import { checkLevel, parseLevel } from './parseLevel.js';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../config.js';
 
@@ -10,9 +12,33 @@ const SOURCES = [
   ['level1.txt', level1],
   ['level2.txt', level2],
   ['level3.txt', level3],
+  ['level4.txt', level4],
 ];
 
 export const LEVELS = SOURCES.map(([file, text]) => parseLevel(text, file, PARSE_OPTIONS));
+
+/**
+ * Worlds, in order: { number, name, levels: [indexes into LEVELS] }.
+ * Every level is in exactly one world, in the same order as LEVELS.
+ */
+export const WORLDS = CONFIG.worlds.map((w, i) => ({
+  number: i + 1,
+  name: w.name,
+  levels: w.levels.map((file) => {
+    const index = SOURCES.findIndex(([f]) => f === file);
+    if (index < 0) throw new Error(`CONFIG.worlds: ${file} isn't in the levels list (src/levels/index.js).`);
+    return index;
+  }),
+}));
+
+/** Which world level `index` is in, and where: { world, place } (both from 0). */
+export function worldOf(index) {
+  for (let w = 0; w < WORLDS.length; w++) {
+    const place = WORLDS[w].levels.indexOf(index);
+    if (place >= 0) return { world: w, place };
+  }
+  return { world: 0, place: 0 };
+}
 
 /**
  * Zane's Levels: approved custom levels in src/levels/custom/. Drop a .txt

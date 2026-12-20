@@ -238,3 +238,13 @@ button.danger:hover { background: #a8332c; }
 .b-3d-note { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 3px 8px; border-radius: 6px; background: rgba(60, 30, 20, 0.8); color: #ffd479; font-size: 12px; pointer-events: none; }
 .b-doors { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
 .b-doors input { width: 48px; }
+
+/* World select */
+.worlds-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.world-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); text-align: left; }
+.world-row .world-text { flex: 1; }
+.world-row .world-name { font-weight: 600; }
+.world-row .world-status { font-size: 13px; color: #b8c0cc; }
+.world-row .world-status.cleared { color: #8fe39a; }
+.world-row.locked { opacity: 0.55; }
+.world-row .lock { font-size: 13px; color: #b8c0cc; white-space: nowrap; }

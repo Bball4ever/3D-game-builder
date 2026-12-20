@@ -346,6 +346,36 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     return flow.floorAt(pos[0], pos[2]) < e.pos[1] - e.half[1] - 0.5;
   }
 
+  /**
+   * On ice an enemy can't turn or stop quickly: where its behavior wanted to
+   * go this step becomes the velocity it slowly speeds up toward.
+   */
+  function slideOnIce(e, x0, z0, dt) {
+    const wantX = (e.pos[0] - x0) / dt;
+    const wantZ = (e.pos[2] - z0) / dt;
+    e.iceVel ??= [0, 0];
+    if (!e.onIce || !e.grounded) {
+      e.iceVel[0] = wantX;
+      e.iceVel[1] = wantZ;
+      return;
+    }
+    const dx = wantX - e.iceVel[0];
+    const dz = wantZ - e.iceVel[1];
+    const d = Math.hypot(dx, dz);
+    const max = CONFIG.hazards.ice.enemyGrip * dt;
+    if (d > max) {
+      e.iceVel[0] += (dx / d) * max;
+      e.iceVel[1] += (dz / d) * max;
+    } else {
+      e.iceVel[0] = wantX;
+      e.iceVel[1] = wantZ;
+    }
+    e.pos[0] = x0;
+    e.pos[2] = z0;
+    if (moveAxis(e.pos, e.half, 0, e.iceVel[0] * dt, colliders)) e.iceVel[0] = 0;
+    if (moveAxis(e.pos, e.half, 2, e.iceVel[1] * dt, colliders)) e.iceVel[1] = 0;
+  }
+
   /** Gravity: fall until something is underfoot. */
   function fall(e, dt) {
     applyKnock(e, colliders, dt); // knocked away by a mixer
@@ -640,10 +670,13 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         if (e.awake) e.yaw = Math.atan2(dx, dz);
         creamPuff(e, c);
       } else {
+        const x0 = e.pos[0];
+        const z0 = e.pos[2];
         if (e.awake) {
           e.yaw = Math.atan2(dx, dz);
           BEHAVIOR[e.type](e, c);
         }
+        if (!e.dead) slideOnIce(e, x0, z0, dt);
         if (e.dead) continue;
         fall(e, dt);
       }

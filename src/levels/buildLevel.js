@@ -16,10 +16,18 @@ const CS = L.cellSize;
 
 // Materials are shared by every level and created once per scene (the game
 // and the Level Builder's 3D view each have their own scene).
-const materialsByScene = new WeakMap();
-function getMaterials(scene) {
-  const cached = materialsByScene.get(scene);
+// Each theme gets its own set, made the first time a level with it is built.
+const materialsByScene = new WeakMap(); // scene -> Map(theme -> materials)
+function getMaterials(scene, theme = 'kitchen') {
+  let byTheme = materialsByScene.get(scene);
+  if (!byTheme) {
+    byTheme = new Map();
+    materialsByScene.set(scene, byTheme);
+    scene.onDisposeObservable.addOnce(() => materialsByScene.delete(scene));
+  }
+  const cached = byTheme.get(theme);
   if (cached) return cached;
+  const look = CONFIG.themes[theme] ?? CONFIG.themes.kitchen;
   const mat = (name, color, emissive) => {
     const m = new StandardMaterial(name, scene);
     m.diffuseColor = new Color3(...color);
@@ -84,7 +92,7 @@ function getMaterials(scene) {
     ceiling: mat('ceilingMat', [0.96, 0.94, 0.9], [0.62, 0.6, 0.56]),
     ceilingLight: mat('ceilingLightMat', [1, 0.98, 0.9], [1, 0.95, 0.8]),
     spoon: mat('spoonMat', [0.76, 0.56, 0.34]),
-    tile: tileMaterial(scene),
+    tile: tileMaterial(scene, look.tiles),
     board: mat('boardMat', [0.82, 0.62, 0.38]),
     books: [mat('bookRedMat', [0.72, 0.18, 0.16]), mat('bookBlueMat', [0.2, 0.35, 0.7]), mat('bookGreenMat', [0.25, 0.55, 0.3])],
     ladder: mat('ladderMat', [0.6, 0.6, 0.64]),
@@ -96,18 +104,41 @@ function getMaterials(scene) {
   materials.dome.alpha = 0.3;
   materials.grease.specularColor = new Color3(1, 1, 0.8);
   materials.grease.specularPower = 64;
-  materialsByScene.set(scene, materials);
-  scene.onDisposeObservable.addOnce(() => materialsByScene.delete(scene));
+  for (const [name, color] of Object.entries(look.colors ?? {})) materials[name].diffuseColor = new Color3(...color);
+  for (const [name, color] of Object.entries(look.emissive ?? {})) materials[name].emissiveColor = new Color3(...color);
+  // Freezer hazards (made for every theme; custom kitchen levels can use them too).
+  materials.ice = mat('iceMat', [0.45, 0.75, 0.98], [0.18, 0.32, 0.45]);
+  materials.ice.alpha = 0.8;
+  materials.ice.specularColor = new Color3(1, 1, 1);
+  materials.ice.specularPower = 96;
+  materials.ventGrate = mat('ventGrateMat', [0.5, 0.56, 0.62]);
+  materials.ventMist = mat('ventMistMat', [0.9, 0.97, 1], [0.6, 0.75, 0.85]);
+  materials.ventMist.alpha = 0.55;
+  materials.icicle = mat('icicleMat', [0.8, 0.94, 1], [0.35, 0.5, 0.6]);
+  materials.icicle.alpha = 0.9;
+  materials.icicleShadow = mat('icicleShadowMat', [0.1, 0.15, 0.25]);
+  materials.icicleShadow.alpha = 0.5;
+  byTheme.set(theme, materials);
   return materials;
 }
 
+/** The sky color and light tint for a theme (lights named 'hemi' and 'sun'). */
+function applyTheme(scene, theme) {
+  const look = CONFIG.themes[theme] ?? CONFIG.themes.kitchen;
+  scene.clearColor.set(...look.sky, 1);
+  const hemi = scene.getLightByName('hemi');
+  if (hemi) hemi.groundColor = new Color3(...look.hemiGround);
+  const sun = scene.getLightByName('sun');
+  if (sun) sun.diffuse = new Color3(...look.sun);
+}
+
 /** Checkered kitchen tiles: one small generated texture, repeated. */
-function tileMaterial(scene) {
+function tileMaterial(scene, [light, dark] = ['#f2ece0', '#4a5a6a']) {
   const tex = new DynamicTexture('tileTex', { width: 64, height: 64 }, scene, false);
   const ctx = tex.getContext();
-  ctx.fillStyle = '#f2ece0';
+  ctx.fillStyle = light;
   ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = '#4a5a6a';
+  ctx.fillStyle = dark;
   ctx.fillRect(0, 0, 32, 32);
   ctx.fillRect(32, 32, 32, 32);
   tex.update();
@@ -193,7 +224,9 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
  * lights so you can see in from above.
  */
 export function buildLevel(scene, level, { preview = false } = {}) {
-  const M = getMaterials(scene);
+  const theme = level.theme ?? 'kitchen';
+  const M = getMaterials(scene, theme);
+  applyTheme(scene, theme);
   const root = new TransformNode(`level:${level.name}`, scene);
   const colliders = [];
   const toMerge = new Map(); // material -> meshes to merge into one draw call
@@ -237,7 +270,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const cellHeight = (col, row) =>
     col >= 0 && row >= 0 && col < level.width && row < level.height ? level.heights[row][col] : 0;
   const rawLook = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
-  const FLOOR_LOOKS = ['cold', 'grease'];
+  const FLOOR_LOOKS = ['cold', 'grease', 'ice'];
   /** What a raised block looks like (fridge floors and grease take the block's look from a neighbor). */
   const lookAt = (col, row) => {
     const look = rawLook(col, row);
@@ -404,6 +437,81 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
+  // Frost vents: a floor grate with a mist column that puffs on a timer.
+  const vents = level.things
+    .filter((t) => t.type === 'vent')
+    .map((t) => {
+      const [x, , z] = cellCenter(t.col, t.row);
+      return { col: t.col, row: t.row, pos: [x, cellHeight(t.col, t.row), z] };
+    });
+  if (vents.length) {
+    const mistSrc = MeshBuilder.CreateCylinder('ventMist', { diameterTop: HZ.vent.radius * 2.2, diameterBottom: 1.1, height: 1, tessellation: 12, cap: Mesh.NO_CAP }, scene);
+    mistSrc.material = M.ventMist;
+    mistSrc.parent = root;
+    mistSrc.isVisible = false;
+    mistSrc.isPickable = false;
+    for (const v of vents) {
+      const [x, y, z] = v.pos;
+      addBox('ventFrame', { width: 1.5, height: 0.06, depth: 1.5 }, [x, y + 0.03, z], M.handle, { collide: false });
+      for (let i = -2; i <= 2; i++) addBox('ventSlat', { width: 1.2, height: 0.08, depth: 0.1 }, [x, y + 0.05, z + i * 0.24], M.ventGrate, { collide: false });
+      v.mist = mistSrc.createInstance('ventMist');
+      v.mist.parent = root;
+      v.mist.position.set(x, y, z);
+      v.mist.setEnabled(false);
+      v.setPuff = (k, warning) => {
+        // k: 0 (off) to 1 (full puff). The warning is a short, thin wisp.
+        if (k <= 0) return v.mist.setEnabled(false);
+        v.mist.setEnabled(true);
+        const h = warning ? 0.5 * k : HZ.vent.height * k;
+        const w = warning ? 0.5 : 0.6 + 0.4 * k;
+        v.mist.scaling.set(w, h, w);
+        v.mist.position.y = y + h / 2;
+      };
+    }
+  }
+
+  // Icicles: hang from the ceiling over their cell, with a shadow disc on the floor.
+  const icicles = level.things
+    .filter((t) => t.type === 'icicle')
+    .map((t) => {
+      const [x, , z] = cellCenter(t.col, t.row);
+      const y = cellHeight(t.col, t.row);
+      // Inside a walk-in fridge it hangs from the fridge's own lower ceiling.
+      const top = rawLook(t.col, t.row) === 'cold' ? y + HZ.fridge.ceilingHeight : wallHeight;
+      return { col: t.col, row: t.row, pos: [x, y, z], top };
+    });
+  if (icicles.length) {
+    const len = HZ.icicle.length;
+    const iceSrc = MeshBuilder.CreateCylinder('icicle', { diameterTop: HZ.icicle.width, diameterBottom: 0, height: len, tessellation: 8 }, scene);
+    iceSrc.material = M.icicle;
+    iceSrc.parent = root;
+    iceSrc.isVisible = false;
+    iceSrc.isPickable = false;
+    const shadowSrc = MeshBuilder.CreateCylinder('icicleShadow', { diameter: HZ.icicle.hitRadius * 2, height: 0.02, tessellation: 16 }, scene);
+    shadowSrc.material = M.icicleShadow;
+    shadowSrc.parent = root;
+    shadowSrc.isVisible = false;
+    shadowSrc.isPickable = false;
+    for (const ic of icicles) {
+      const [x, y, z] = ic.pos;
+      ic.hangY = ic.top - len / 2; // middle of the icicle while hanging
+      ic.mesh = iceSrc.createInstance('icicle');
+      ic.mesh.parent = root;
+      ic.mesh.position.set(x, ic.hangY, z);
+      ic.shadow = shadowSrc.createInstance('icicleShadow');
+      ic.shadow.parent = root;
+      ic.shadow.position.set(x, y + 0.03, z);
+      ic.shadow.setEnabled(false);
+      // A frosty patch on the ceiling with small icicles around it, so you can see where they grow.
+      addBox('icicleStub', { width: 1.6, height: 0.2, depth: 1.6 }, [x, ic.top - 0.1, z], M.icicle, { collide: false });
+      for (const [dx, dz, k] of [[0.55, 0.3, 0.45], [-0.5, 0.45, 0.35], [-0.35, -0.55, 0.5], [0.45, -0.45, 0.3]]) {
+        const small = MeshBuilder.CreateCylinder('icicleSmall', { diameterTop: HZ.icicle.width * k, diameterBottom: 0, height: len * k, tessellation: 6 }, scene);
+        small.position.set(x + dx, ic.top - (len * k) / 2, z + dz);
+        merge(small, M.icicle);
+      }
+    }
+  }
+
   const isFridgeWall = (col, row) => level.cells[row][col] === 'wall' && level.looks?.[row]?.[col] === 'fridge';
   /** A fridge wall cell beside a doorway (cold floor in the wall line) gets the big handle. */
   const nextToDoor = (col, row) =>
@@ -479,6 +587,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         addBox('frost', { width: CS, height: 0.03, depth: CS }, [x, y + 0.015, z], M.frost, { collide: false });
         // (A fridge door's doorway has the wall strip above its door instead.)
         if (level.cells[row][col] !== 'door') addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
+      } else if (look === 'ice') {
+        // A glassy sheet of ice, a little wider than the cell so patches join up.
+        addBox('ice', { width: CS * 1.02, height: 0.04, depth: CS * 1.02 }, [x, y + 0.02, z], M.ice, { collide: false });
       } else {
         const spill = MeshBuilder.CreateCylinder('grease', { diameter: CS * 1.05, height: 0.03, tessellation: 10 }, scene);
         spill.scaling.set(1, 1, 0.8 + ((col * 7 + row * 3) % 4) * 0.08);
@@ -885,7 +996,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     mixers,
     cookers,
     doors,
-    /** The looks name of the cell under (x, z) if it's a floor hazard ('cold' or 'grease') at that height, else null. */
+    vents,
+    icicles,
+    /** The looks name of the cell under (x, z) if it's a floor hazard ('cold', 'grease' or 'ice') at that height, else null. */
     floorLookAt(x, z, feet) {
       const [c, r] = cellOf(x, z);
       if (c < 0 || r < 0 || c >= level.width || r >= level.height) return null;

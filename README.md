@@ -2,7 +2,7 @@
 
 A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap and [CLAUDE.md](CLAUDE.md) for how work is done, one step at a time.
 
-Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level, then pick a gun to bring along with the pistol.
+Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3) and World 2 is The Walk-in Freezer. Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level, then pick a gun to bring along with the pistol.
 
 **Play:** https://bball4ever.github.io/3D-game-builder/
 
@@ -13,10 +13,10 @@ Each level hides a secret recipe. Grab it (every enemy wakes up), then escape ou
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
 - **Guns** in the shop: Sprinkle Shotgun (30), Whisk Blaster (40), Frosting Thrower (45: short-range spray that slows enemies to half speed for 2 s; the boss only to 80%), Piping Bag Sniper (50: slow, strong, long range), Baguette Launcher (60) and Cookie Cutter Launcher (70: star discs that bounce off walls up to 3 times, so you can hit around corners; your own discs never hurt you).
-- Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress are saved in the browser. **Reset Progress** in Settings wipes everything except your controls.
+- Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
-Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`): three parts of one giant kitchen, where you're the size of a bread roll. Each character is a 2 m × 2 m cell, and every file starts with a legend:
+Levels are text maps in `src/levels/` (`level1.txt` to `level4.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), and level 4 is the start of the walk-in freezer (World 2). Each character is a 2 m × 2 m cell, and every file starts with a legend:
 
 | Symbol | Meaning | Symbol | Meaning |
 | --- | --- | --- | --- |
@@ -35,6 +35,9 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `/` | cutting board ramp (a straight line of cells) | `B` | cookbook stairs (a straight line of cells) |
 | `X` | mixer (spinning blades hurt and knock you back) | `U` | pressure cooker (shoot it and it blows up) |
 | `D` | door (in a 1-cell gap between two walls; slides up when you come close) | | |
+| `V` | frost vent: puffs freezing air on a timer (a thin wisp of mist first); anyone in the puff slows to 30% for 1.5 s | `I` | icicle: hangs from the ceiling; when you come within 3 m it shakes and its shadow shows on the floor, then it drops (25 damage to anyone under it) and grows back after 10 s |
+
+**Theme.** A map can have a `theme: freezer` line under the par line for the freezer look: frosty steel shelving, pale blue tiles and a cold light. Without it a level uses the kitchen look. The theme colors are in the `themes` section of `src/config.js`, and the worlds (names and their levels) in its `worlds` section.
 
 **Par time.** Every map needs a `par:` line above the grid, like `par: 120, bonus 10`: beat that many seconds and you get that many bonus coins. The clock only runs while you're playing (not on the death screen, in the shop, on the gun pick or paused), and it keeps going across deaths. The HUD shows your time and the par time; the Level Complete screen shows both and the bonus.
 
@@ -49,12 +52,15 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 | `f` | fridge (a tall block), or on `#` walls next to `w`: walk-in fridge walls | `h` | shelf with jars |
 | `b` | cardboard box | `.` | default |
 | `w` | **plays:** walk-in fridge floor (floor cells only). The longer you stay, the slower you get; enemies too | `g` | **plays:** grease spill (floor cells only). You barely grip and keep sliding |
+| `e` | **plays:** ice (floor cells only). Even slicker than grease, and enemies slide too: they speed up and turn slowly | | |
+
+**Slows don't stack.** The fridge, frost vents and anything else that slows you each count on their own, and only the strongest one applies.
 
 **Doors.** A `D` goes in a 1-cell gap with a wall on both sides (left and right, or above and below) and plain floor at the same height on the two open sides. It slides up when you get within `openDistance` (4 m) and slides back down `closeDelay` (3 s) after you leave, both in the `doors` section of `src/config.js`. It never closes on you or an enemy standing in the doorway. A closed door blocks you, shots, crumbs, blasts and enemy sight. Enemies can't open doors, so pathfinding, the reachability check and the trap check treat a door as open for you and shut for enemies. A custom level can set its own timing with a `doors: open 4, close 3` line under the par line (meters, then seconds, within the config's limits); the main levels always use the config. Put `w` in the looks grid on a door into a walk-in fridge to give it the fridge look.
 
-All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease grip, cooker blast) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
+All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease and ice grip, cooker blast, frost vent timing and slow, icicle timing and damage) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a door that isn't in a 1-cell gap between walls or a bad doors line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file and add it to `src/levels/index.js`.
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w`, `g` or `e` off the floor and fridge walls with no fridge floor), a missing or bad par line, a door that isn't in a 1-cell gap between walls or a bad doors line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, more than one placed donut, and more than 40 frost vents or 40 icicles. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file, add it to `src/levels/index.js` and add it to its world in the `worlds` section of `src/config.js`.
 
 ### Level Builder
 You can also make levels in the game: **Settings → Level Builder**.
@@ -62,6 +68,7 @@ You can also make levels in the game: **Settings → Level Builder**.
 - **Painting:** paint pieces, floor heights and looks on a top-down grid. Left click or drag paints, right click erases, the wheel zooms, and Space or the middle button pans. Undo and Redo work too (Ctrl+Z / Ctrl+Y).
 - **Delete tool:** the Delete button above the palette clears every cell you click or drag over back to plain floor (piece, height and look). It stays on, highlighted, until you pick something in the palette.
 - **3D view:** next to the grid, the level built the same way the game builds it (no ceiling). It updates half a second after you stop painting; drag to spin, wheel to zoom, and the cell under your mouse glows. Hide 3D gives the grid more room. It's freed from memory whenever you leave the editor or go to Test Play.
+- **Theme:** the Theme dropdown in the top bar picks the Kitchen or Freezer look (it writes the `theme:` line). The 3D view shows it straight away.
 - **Door timing:** when the map has a door, the top bar shows Doors open at (meters) and close after (seconds) for this level. Leaving them at 4 and 3 uses the normal timing.
 - **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid. More than 100 enemies shows a yellow warning that never blocks anything.
 - **Test Play** plays the level right away with your shop gear.
@@ -95,9 +102,9 @@ npm run dev
 | `src/game/game.js` | The game: level loading, fixed-step loop, shooting and splash damage, armor, recipe, checkpoints, exit, death and respawn. |
 | `src/game/pathfinding.js` | Flow field so enemies follow you around walls, through doorways and up ramps and stairs. |
 | `src/game/doors.js` | Doors: opening when you come close, closing after a delay (never on someone in the doorway), and telling pathfinding when they change. |
-| `src/game/hazards.js` | Kitchen hazards: stove burners, ovens, walk-in fridges, mixers, grease and pressure cookers. |
+| `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
-| `src/game/progress.js` | Saves which level you're on. |
+| `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |
 | `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash, sliding to the middle while scoped. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
 | `src/game/shots.js` | Flying shots for every gun but the Baguette Launcher, including bouncing Cookie Cutter discs. |

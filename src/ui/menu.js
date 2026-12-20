@@ -63,6 +63,8 @@ export function createMenu(
     onBackToBuilder = () => {},
     onCustomAgain = () => {},
     onCustomCancel = () => {},
+    getWorlds = () => [],
+    onStartWorld = () => {},
   } = {},
 ) {
   const menu = $('menu');
@@ -75,7 +77,9 @@ export function createMenu(
   const shopPanel = $('shopPanel');
   const loadoutPanel = $('loadoutPanel');
   const customDonePanel = $('customDonePanel');
-  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel };
+  const worldDonePanel = $('worldDonePanel');
+  const worldsPanel = $('worldsPanel');
+  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel, worldDone: worldDonePanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
   const restartBtn = $('restartBtn');
@@ -146,6 +150,15 @@ export function createMenu(
     play();
   });
   screenButton('playAgainBtn', 'win', onPlayAgain);
+  // Next World: pick a gun first if you own more than the pistol.
+  $('nextWorldBtn').addEventListener('click', () => {
+    if (getScreen() === 'worldDone' && ownedGuns().length > 1) {
+      showLoadout();
+      return;
+    }
+    if (getScreen() === 'worldDone') onNextLevel();
+    play();
+  });
   restartBtn.addEventListener('click', () => {
     onRestart();
     started = false;
@@ -159,7 +172,7 @@ export function createMenu(
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel];
+    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel, worldDonePanel, worldsPanel];
     for (const p of all) p.hidden = p !== panel;
   }
   function showStart() {
@@ -321,6 +334,7 @@ export function createMenu(
   }
   $('shopBtn').addEventListener('click', openShop);
   $('completeShopBtn').addEventListener('click', openShop);
+  $('worldDoneShopBtn').addEventListener('click', openShop);
   $('shopBackBtn').addEventListener('click', () => {
     renderShop(); // refreshes the screens' coin totals
     showPanel(screenPanels[getScreen()] ?? startPanel);
@@ -328,10 +342,12 @@ export function createMenu(
 
   // --- Loadout --------------------------------------------------------------
   // Shown before a new life: on Try Again (death) and on Next Level.
-  const loadoutActions = { dead: () => onTryAgain(), complete: () => onNextLevel() };
-  let pendingStart = null; // starting a custom level: runs after the gun pick
-  function showLoadout(start = null) {
+  const loadoutActions = { dead: () => onTryAgain(), complete: () => onNextLevel(), worldDone: () => onNextLevel() };
+  let pendingStart = null; // starting a custom level or a world: runs after the gun pick
+  let pendingCancel = null; // what Back does then
+  function showLoadout(start = null, cancel = onCustomCancel) {
     pendingStart = start;
+    pendingCancel = start ? cancel : null;
     const list = $('loadoutList');
     const picked = getLoadout();
     const buttons = ownedGuns()
@@ -358,12 +374,66 @@ export function createMenu(
   }
   $('loadoutBackBtn').addEventListener('click', () => {
     if (pendingStart) {
+      const cancel = pendingCancel;
       pendingStart = null;
-      onCustomCancel();
+      pendingCancel = null;
+      cancel?.();
       return;
     }
     showPanel(screenPanels[getScreen()] ?? startPanel);
   });
+
+  // --- World select ---------------------------------------------------------
+  function showWorlds() {
+    const rows = getWorlds().map((w, i) => {
+      const row = document.createElement('div');
+      row.className = 'world-row';
+      row.classList.toggle('locked', !w.unlocked);
+      row.dataset.world = String(i);
+      const text = document.createElement('div');
+      text.className = 'world-text';
+      const name = document.createElement('div');
+      name.className = 'world-name';
+      name.textContent = `World ${w.number}: ${w.name}`;
+      const status = document.createElement('div');
+      status.className = 'world-status';
+      if (!w.unlocked) status.textContent = `${w.levels} level${w.levels === 1 ? '' : 's'}`;
+      else if (w.cleared && w.at === 0) {
+        status.textContent = 'Cleared · play again from level 1';
+        status.classList.add('cleared');
+      } else status.textContent = `Level ${w.at + 1} of ${w.levels}${w.cleared ? ' · cleared' : ''}`;
+      text.append(name, status);
+      row.append(text);
+      if (w.unlocked) {
+        const b = document.createElement('button');
+        b.className = 'primary';
+        b.textContent = 'Play';
+        b.addEventListener('click', () => {
+          const start = () => onStartWorld(i);
+          if (ownedGuns().length > 1) {
+            showLoadout(start, showWorlds);
+            return;
+          }
+          start();
+          showStart();
+          play();
+        });
+        row.append(b);
+      } else {
+        const lock = document.createElement('span');
+        lock.className = 'lock';
+        lock.textContent = `🔒 Beat World ${w.number - 1} to unlock`;
+        row.append(lock);
+      }
+      return row;
+    });
+    $('worldsList').replaceChildren(...rows);
+    showPanel(worldsPanel);
+  }
+  $('worldsBtn').addEventListener('click', showWorlds);
+  $('worldDoneSelectBtn').addEventListener('click', showWorlds);
+  $('winSelectBtn').addEventListener('click', showWorlds);
+  $('worldsBackBtn').addEventListener('click', () => showPanel(screenPanels[getScreen()] ?? startPanel));
 
   // --- Key bindings -------------------------------------------------------
   for (const action of ACTIONS) {
@@ -496,8 +566,8 @@ export function createMenu(
 
   return {
     /** Current level, shown on the start screen. */
-    setLevelInfo({ number, name, custom = false }) {
-      $('levelInfo').textContent = custom ? `Custom level: ${name}` : `Level ${number}: ${name}`;
+    setLevelInfo({ world = 1, number, name, custom = false }) {
+      $('levelInfo').textContent = custom ? `Custom level: ${name}` : `World ${world} · Level ${number}: ${name}`;
       restartBtn.hidden = custom || number === 1;
       $('quitCustomBtn').hidden = !custom;
     },
@@ -542,6 +612,16 @@ export function createMenu(
       showPanel(completePanel);
       menu.classList.remove('hidden');
     },
+    showWorldDone({ worldName, nextWorld, levelCoins, totalCoins, time = 0, par = 0, bonus = 0 }) {
+      $('worldDoneName').textContent = worldName;
+      $('worldDoneUnlocked').textContent = `${nextWorld} unlocked!`;
+      showPar('worldDone', time, par, bonus);
+      $('worldDoneLevelCoins').textContent = String(levelCoins);
+      $('worldDoneTotalCoins').textContent = String(totalCoins);
+      showPanel(worldDonePanel);
+      menu.classList.remove('hidden');
+    },
+    showWorlds,
     showWin({ totalCoins, time = 0, par = 0, bonus = 0 }) {
       showPar('win', time, par, bonus);
       $('winTotalCoins').textContent = String(totalCoins);

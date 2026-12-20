@@ -47,9 +47,10 @@
         <p id="levelInfo" class="level-info"></p>
         <p class="hint">Find the secret recipe, then escape out the exit where you started.</p>
         <button id="playBtn" class="primary">Click to play</button>
+        <button id="worldsBtn">Worlds</button>
         <button id="settingsBtn">Settings</button>
         <button id="quitCustomBtn" hidden>Back to Builder</button>
-        <button id="restartBtn" class="link" hidden>Restart from level 1</button>
+        <button id="restartBtn" class="link" hidden>Restart this world</button>
         <p id="controlsHint" class="hint"></p>
         <p id="lockHint" class="hint warn" hidden>The browser needs a moment after Esc. Click again to play.</p>
       </div>
@@ -83,6 +84,31 @@
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>
 
+      <div id="worldDonePanel" class="panel" hidden>
+        <h1 class="good">World Cleared!</h1>
+        <p class="stat">World <b id="worldDoneName"></b></p>
+        <p id="worldDoneUnlocked" class="level-info"></p>
+        <p class="stat">Last level time <b id="worldDoneTime"></b></p>
+        <p class="stat">Par time <b id="worldDonePar"></b></p>
+        <p class="stat">Par bonus <b id="worldDoneBonus"></b></p>
+        <p class="stat">Coins this level <b id="worldDoneLevelCoins"></b></p>
+        <p class="stat">Total coins <b id="worldDoneTotalCoins"></b></p>
+        <div class="row">
+          <button id="worldDoneShopBtn">Shop</button>
+          <button id="worldDoneSelectBtn">World Select</button>
+          <button id="nextWorldBtn" class="primary">Next World</button>
+        </div>
+        <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
+      </div>
+
+      <div id="worldsPanel" class="panel wide" hidden>
+        <h2>Worlds</h2>
+        <p class="hint">Beat a world to unlock the next one. Coins, guns and upgrades come with you.</p>
+        <div id="worldsList" class="worlds-list"></div>
+        <button id="worldsBackBtn" class="link">Back</button>
+        <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
+      </div>
+
       <div id="winPanel" class="panel" hidden>
         <h1 class="good">You Win!</h1>
         <p class="hint">You escaped with every secret recipe.</p>
@@ -90,7 +116,10 @@
         <p class="stat">Par time <b id="winPar"></b></p>
         <p class="stat">Par bonus <b id="winBonus"></b></p>
         <p class="stat">Total coins <b id="winTotalCoins"></b></p>
-        <button id="playAgainBtn" class="primary">Play Again</button>
+        <div class="row">
+          <button id="winSelectBtn">World Select</button>
+          <button id="playAgainBtn" class="primary">Play Again</button>
+        </div>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>
 
@@ -200,6 +229,7 @@
           <span id="bNameWarn" class="b-warn" hidden></span>
           <label>Par <input id="bPar" type="number" min="1" max="3600" /> s</label>
           <label>Bonus <input id="bBonus" type="number" min="0" max="100" /> coins</label>
+          <label>Theme <select id="bTheme"><option value="kitchen">Kitchen</option><option value="freezer">Freezer</option></select></label>
           <label>Size <input id="bWidth" type="number" /> × <input id="bHeight" type="number" /></label>
           <button id="bResizeBtn">Resize</button>
           <span id="bDoorFields" class="b-doors" hidden title="How close you get before doors open, and how long they stay open after you leave">

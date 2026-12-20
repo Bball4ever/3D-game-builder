@@ -11,18 +11,26 @@ const HZ = CONFIG.hazards;
  *   mixers   spinning blades hurt and knock you back
  *   grease   spills where you barely grip the floor (just you)
  *   cookers  pressure cookers that blow up when shot or caught in a blast
+ * Freezer hazards:
+ *   ice      even slicker than grease, and enemies slide too
+ *   vents    frost vents puff freezing air in a wave; a puff slows anyone in it
+ *   icicles  shake when you come near, then drop and hurt anyone under them
  * Everything that hurts you hurts enemies too.
+ *
+ * Slows on you never stack: each one writes its own share of your speed into
+ * player.state.slows and the strongest one wins.
  *
  * Callbacks: hurtPlayer(amount, from), hurtEnemy(enemy, amount),
  * blast(point, stats) (the game's explosion: damages everyone in range and
- * calls blastCookers so cookers chain), burst(point) (cooker effects).
+ * calls blastCookers so cookers chain), burst(point) (cooker effects),
+ * shatter(point) (icicle effects).
  */
-export function createHazards({ hurtPlayer, hurtEnemy, blast, burst }) {
+export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = () => {} }) {
   let built = null;
   let colliders = [];
   let time = 0;
   let heatTimer = 0;
-  const you = { burnKeys: new Set(), mixerCooldown: 0, cold: 0 };
+  const you = { burnKeys: new Set(), mixerCooldown: 0, cold: 0, ventTime: 0 };
 
   function setLevel(b) {
     built = b;
@@ -38,6 +46,8 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst }) {
     you.burnKeys.clear();
     you.mixerCooldown = 0;
     you.cold = 0;
+    you.ventTime = 0;
+    for (const ic of built.icicles ?? []) hangIcicle(ic);
     for (const c of built.cookers) {
       c.alive = true;
       c.fuse = 0;
@@ -131,12 +141,118 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst }) {
     const p = player.state.position;
     const look = built.floorLookAt(p[0], p[2], player.feetY);
     you.cold = chill(you.cold, look === 'cold', dt);
-    player.state.speedScale = speedFor(you.cold);
+    you.ventTime = Math.max(0, you.ventTime - dt);
+    const slows = (player.state.slows ??= {});
+    slows.fridge = speedFor(you.cold);
+    slows.vent = you.ventTime > 0 ? V.slow : 1;
     player.state.onGrease = look === 'grease';
+    player.state.onIce = look === 'ice';
     for (const e of enemies.list) {
-      const inside = built.floorLookAt(e.pos[0], e.pos[2], e.pos[1] - e.half[1]) === 'cold';
-      e.cold = chill(e.cold ?? 0, inside, dt);
-      e.speedScale = speedFor(e.cold);
+      const under = built.floorLookAt(e.pos[0], e.pos[2], e.pos[1] - e.half[1]);
+      e.cold = chill(e.cold ?? 0, under === 'cold', dt);
+      e.ventTime = Math.max(0, (e.ventTime ?? 0) - dt);
+      // Enemies don't stack slows either (the Frosting Thrower is on top, in enemies.js).
+      e.speedScale = Math.min(speedFor(e.cold), e.ventTime > 0 ? V.slow : 1);
+      e.onIce = under === 'ice';
+    }
+  }
+
+  // --- Frost vents -----------------------------------------------------------
+  const V = HZ.vent;
+  /** Where in its cycle a vent is: { warning, puffing, k } (k: how far into the puff, 0..1). */
+  function ventState(v) {
+    const offset = (((v.col + v.row) % V.waveSteps) * V.cycle) / V.waveSteps;
+    const phase = (time + offset) % V.cycle;
+    const puffing = phase >= V.cycle - V.puff;
+    const warning = !puffing && phase >= V.cycle - V.puff - V.warning;
+    const k = puffing ? (phase - (V.cycle - V.puff)) / V.puff : warning ? (phase - (V.cycle - V.puff - V.warning)) / V.warning : 0;
+    return { warning, puffing, k };
+  }
+
+  /** Is a body (center, half-extents) inside vent v's puff? */
+  function inPuff(v, pos, half) {
+    const feet = pos[1] - half[1];
+    return feet > v.pos[1] - 0.3 && feet < v.pos[1] + V.height && Math.hypot(pos[0] - v.pos[0], pos[2] - v.pos[2]) < V.radius + half[0] * 0.5;
+  }
+
+  function tickVents(player, enemies) {
+    for (const v of built.vents ?? []) {
+      const s = ventState(v);
+      if (s.puffing) v.setPuff(0.6 + 0.4 * Math.sin(Math.min(1, s.k * 4) * Math.PI * 0.5), false);
+      else if (s.warning) v.setPuff(Math.floor(time * 12) % 2 ? 1 : 0.6, true); // a flickering hiss of mist
+      else v.setPuff(0);
+      if (!s.puffing) continue;
+      if (inPuff(v, player.state.position, player.half)) you.ventTime = V.slowTime;
+      for (const e of enemies.list) if (inPuff(v, e.pos, e.half)) e.ventTime = V.slowTime;
+    }
+  }
+
+  // --- Icicles ---------------------------------------------------------------
+  const IC = HZ.icicle;
+  function hangIcicle(ic) {
+    ic.state = 'hang';
+    ic.timer = 0;
+    ic.vy = 0;
+    ic.y = ic.hangY;
+    ic.mesh.setEnabled(true);
+    ic.mesh.position.set(ic.pos[0], ic.hangY, ic.pos[2]);
+    ic.mesh.rotation.set(0, 0, 0);
+    ic.mesh.scaling.setAll(1);
+    ic.shadow.setEnabled(false);
+  }
+
+  /** Is a body under icicle ic, between `low` and `high` (heights of the tip)? */
+  const underIcicle = (ic, pos, half, low, high) =>
+    Math.hypot(pos[0] - ic.pos[0], pos[2] - ic.pos[2]) < IC.hitRadius + half[0] * 0.5 && pos[1] + half[1] > low && pos[1] - half[1] < high;
+
+  function breakIcicle(ic, player, enemies) {
+    const tip = [ic.pos[0], Math.max(ic.pos[1], ic.y - IC.length / 2), ic.pos[2]];
+    const low = ic.pos[1] - 0.3;
+    const high = ic.y + IC.length / 2;
+    if (underIcicle(ic, player.state.position, player.half, low, high)) hurtPlayer(IC.damage, [ic.pos[0], high, ic.pos[2]]);
+    for (const e of [...enemies.list]) if (underIcicle(ic, e.pos, e.half, low, high)) hurtEnemy(e, IC.damage);
+    shatter(tip);
+    ic.state = 'gone';
+    ic.timer = IC.regrow;
+    ic.mesh.setEnabled(false);
+    ic.shadow.setEnabled(false);
+  }
+
+  function tickIcicles(dt, player, enemies) {
+    const p = player.state.position;
+    for (const ic of built.icicles ?? []) {
+      if (ic.state === 'hang') {
+        // You must be on its floor (or close to it) and near enough.
+        const near = Math.hypot(p[0] - ic.pos[0], p[2] - ic.pos[2]) < IC.trigger && player.feetY < ic.top && player.feetY > ic.pos[1] - 2;
+        if (near) {
+          ic.state = 'shake';
+          ic.timer = IC.shake;
+          ic.shadow.setEnabled(true);
+        }
+      } else if (ic.state === 'shake') {
+        ic.timer -= dt;
+        const k = 1 - ic.timer / IC.shake; // shakes harder as it's about to go
+        ic.mesh.rotation.x = Math.sin(time * 47) * 0.06 * (0.4 + k);
+        ic.mesh.rotation.z = Math.cos(time * 53) * 0.06 * (0.4 + k);
+        ic.shadow.scaling.set(0.5 + 0.5 * k, 1, 0.5 + 0.5 * k);
+        if (ic.timer <= 0) {
+          ic.state = 'fall';
+          ic.vy = 0;
+          ic.mesh.rotation.set(0, 0, 0);
+        }
+      } else if (ic.state === 'fall') {
+        ic.vy += IC.gravity * dt;
+        ic.y -= ic.vy * dt;
+        ic.mesh.position.y = ic.y;
+        const tipY = ic.y - IC.length / 2;
+        // It breaks on whoever it hits first, or on the floor.
+        const hitSomeone =
+          underIcicle(ic, p, player.half, tipY, tipY + 0.4) || enemies.list.some((e) => underIcicle(ic, e.pos, e.half, tipY, tipY + 0.4));
+        if (tipY <= ic.pos[1] || hitSomeone) breakIcicle(ic, player, enemies);
+      } else if (ic.state === 'gone') {
+        ic.timer -= dt;
+        if (ic.timer <= 0) hangIcicle(ic);
+      }
     }
   }
 
@@ -245,7 +361,9 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst }) {
   function tick(dt, player, enemies) {
     if (!built) return;
     time += dt;
+    tickVents(player, enemies);
     tickFloors(dt, player, enemies);
+    tickIcicles(dt, player, enemies);
     tickCookers(dt);
     tickBurners(player, enemies);
     tickOvens(dt, player, enemies);
@@ -263,10 +381,15 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst }) {
     get cold() {
       return you.cold;
     },
+    /** Seconds left of your frost vent slow (for tests). */
+    get ventTime() {
+      return you.ventTime;
+    },
     get time() {
       return time;
     },
     burnerState,
+    ventState,
   };
 }
 

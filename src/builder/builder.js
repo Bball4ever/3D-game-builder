@@ -43,8 +43,10 @@ const LOOK = {
   T: { box: '#e07b39', text: 'T' },
   X: { box: '#c9ccd2', text: 'X' },
   U: { box: '#7b8592', text: 'U' },
+  V: { dot: '#bfe6ff', text: 'V' },
+  I: { dot: '#e6f7ff', text: 'I', textColor: '#2a5d84' },
 };
-const LOOK_TINT = { s: '#3b3f46', c: null, i: '#d7b48a', k: '#c8d4dc', f: '#e8eef2', h: '#b08458', b: '#cfa46a', w: '#8fd3ff', g: '#c9a23a' };
+const LOOK_TINT = { s: '#3b3f46', c: null, i: '#d7b48a', k: '#c8d4dc', f: '#e8eef2', h: '#b08458', b: '#cfa46a', w: '#8fd3ff', g: '#c9a23a', e: '#bfefff' };
 
 /** A floor colour that gets darker the higher it is. */
 function floorColor(h) {
@@ -265,6 +267,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bPar').value = model.par;
     updateDoorFields();
     $('bBonus').value = model.bonus;
+    $('bTheme').value = model.theme ?? 'kitchen';
     $('bWidth').value = model.width;
     $('bHeight').value = model.height;
     $('bWidth').min = $('bHeight').min = B.minSize;
@@ -344,6 +347,13 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       changed();
     });
   }
+
+  // Theme: how the level looks (kitchen or freezer).
+  $('bTheme').addEventListener('change', () => {
+    remember();
+    model.theme = $('bTheme').value;
+    changed();
+  });
 
   // Door timing: only shown once the level has a door. The main game's
   // numbers unless you change them; then the level file gets a 'doors:' line.
@@ -731,7 +741,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     ctx.fillRect(x, y, z, z);
     if (look !== '.' && LOOK_TINT[look] && sym !== ' ') {
       ctx.fillStyle = LOOK_TINT[look];
-      ctx.globalAlpha = look === 'w' || look === 'g' ? 0.55 : 0.4;
+      ctx.globalAlpha = look === 'w' || look === 'g' || look === 'e' ? 0.55 : 0.4;
       ctx.fillRect(x, y, z, z);
       ctx.globalAlpha = 1;
     }
