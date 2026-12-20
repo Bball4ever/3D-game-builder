@@ -34,6 +34,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - Every new map symbol goes in the legend at the top of each map file and in the level checker.
 - Keep it smooth on a Chromebook: reuse objects from pools and cap how many effects are on screen.
 - Nothing from the real Doom: no art, sounds, names, maps or logos.
+- Once the Level Builder Help exists (Step 18), every step that adds a map piece also adds it to the Help pages, and to Templates where it fits.
 
 ## Controls
 WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings). Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
@@ -169,14 +170,80 @@ Ask me to confirm the names first.
 - Beating a world unlocks the next one. Add a world select screen. Coins, guns and upgrades carry over.
 - Later worlds follow the same pattern, one world per step.
 
-### Step 11: Workshop
-Ask me before starting this one, since I might skip it.
-- A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
-- Sliders for things like damage, fire rate, spread, speed, health, size and color, plus a base type (guns: instant hit, pellets, projectile, stream; enemies: melee, ranged, flying, exploding).
-- Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
+### Step 11: Reloading
+- Every gun gets a magazine and a reserve, like Shell Shockers. You can fire what's in the magazine, then you have to reload, and reloading takes time.
+- Example: the Sprinkle Shotgun holds 24 ammo total and 2 shots per magazine. Firing those 2 is quick, then a reload.
+- Pick good magazine sizes, reserve sizes and reload times for every gun. The pistol keeps unlimited reserve ammo but still has to reload.
+- A Reload key (R by default) that can be rebound in Settings. Running out of the magazine reloads automatically. Switching guns cancels a reload.
+- The HUD shows magazine and reserve like "2 / 22", plus a reload bar or circle near the crosshair while reloading.
+- Ask me whether the shop should get a Reload Speed upgrade and what the Ammo upgrade should raise, with options.
+- All numbers in the config. Retune, since reloading lowers damage per second.
 
-## Later ideas (not scheduled yet)
-- Bombs with their own key.
-- Secret rooms with bonus coins.
-- Dash move: a quick burst of speed on a key, with a cooldown.
-- Real 3D models in the bakery theme, using free models from Kenney.nl or Quaternius.
+### Step 12: Enemies climb too
+- Enemies can use ladders and toaster pads, as well as ramps and stairs. Update pathfinding, the level checker and the decisions in PLAN.md.
+- Put which climbing each enemy type can do in the config. Ask me whether some types should skip some of it, like the Stale Loaf being too heavy for ladders, with options.
+
+### Step 13: Dash move
+- A Dash key that gives a quick burst of speed in the direction I'm moving, with a cooldown. Rebindable in Settings.
+- The HUD shows when Dash is ready again.
+- Ask me whether it works in the air and whether the shop gets a Dash upgrade, with options.
+- All numbers in the config. Retune if it makes levels too easy.
+
+### Step 14: Bombs
+- Bombs I can throw with their own key, rebindable in Settings. They fly in an arc and explode after landing.
+- The explosion hurts enemies, the boss and me, and sets off pressure cookers and Yeast Bombs.
+- I carry a limited number. Bombs can be bought in the shop and found as a new map pickup.
+- The HUD shows how many bombs I have.
+- Ask me for the bomb's name and look first, with options. Bakery themed.
+- All numbers in the config. Retune.
+
+### Step 15: Locked doors and keys
+- Locked doors that only open once I've picked up the matching key, like a cookie cutter key or a fridge magnet. Different colors or shapes for different keys.
+- New map symbols for each key and its locked door, in the legend, the checker and the builder palette.
+- The HUD shows which keys I'm holding.
+- The level checker understands keys, so it fails a level where a key is stuck behind its own locked door.
+- Ask me whether keys stay with me after I die and whether enemies can go through locked doors, with options.
+
+### Step 16: Secret rooms
+- Hidden areas with bonus coins.
+- Ask me how secrets open, with options, like a wall that looks normal but slides open when I walk into it or shoot it.
+- Each secret's coins can only be collected once, so secrets can't be farmed.
+- The Level Complete screen shows how many secrets I found, like "Secrets: 1 of 2".
+- Add at least one secret to every main level.
+- New map symbols in the legend, the checker and the builder palette.
+
+### Step 17: Coins from custom levels
+- Custom levels can give coins.
+- Since enemy limits are gone, someone could build a level full of enemies just to farm coins. Ask me which rule to use to stop that, with options like: only Zane's Levels give coins, each custom level can only pay out a set number of coins ever, or only the first clear of a level pays.
+
+### Step 18: Level Builder help and templates
+- A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
+- A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, and a boss arena.
+
+### Step 19: More enemies
+- Add new enemy types. Ask me for names and ideas first, with options.
+- Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
+
+### Step 20: More guns
+- Add new guns. Ask me for names and ideas first, with options.
+- Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
+
+### Step 21: World 3
+- Add World 3 with 3 levels and its own boss. Ask me for the theme first.
+- Same pattern as World 2: a theme, new hazards that fit it, and a bit harder than World 2.
+- Later worlds follow the same pattern, one world per step, whenever I ask.
+
+### Step 22: Real 3D models
+- Replace the simple shapes with real 3D models in the bakery theme, using free models from Kenney.nl or Quaternius: enemies, bosses, guns, pickups and kitchen and freezer props.
+- Only use models whose license lets me use them in a game I share, and list each one with its license in the README.
+- Add a Graphics setting with Simple and Models, so the game can switch back to simple shapes if it runs slow on my Chromebook.
+- Check frame time on every level with models on, and keep it smooth.
+
+### Step 23: Workshop
+- A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
+- Sliders for things like damage, fire rate, spread, magazine size, reload time, speed, health, size and color, plus a base type.
+- Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
+- Ask me for any details first, with options.
+
+## Later ideas
+Nothing yet. New ideas go here until they're scheduled as steps.
