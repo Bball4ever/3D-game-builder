@@ -99,6 +99,8 @@ export const CONFIG = {
     maxSwarms: 3, // Sprinkle Swarms ('z') per level
     maxPuffs: 4, // Cream Puffs per level
     maxLoaves: 3, // Stale Loaves per level
+    maxBosses: 1,
+    minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
   },
 
   enemies: {
@@ -296,6 +298,54 @@ export const CONFIG = {
     riseTime: 1.5, // floating back up after a dive takes at most this long
     damage: 25,
     coins: [3, 4],
+  },
+
+  // The level 3 boss. It stays on its platform (the connected cells around 'G'
+  // at the same height) and the fight starts when you step onto it.
+  boss: {
+    name: 'The Burnt Loaf',
+    health: 1500,
+    size: [4, 3, 4], // collision box
+    speed: 2.5,
+    keepDistance: 4, // stops walking when it's this close to you
+    contactDamage: 15, // per second while you touch it...
+    contactKnock: 7, // ...and it shoves you away (m/s)
+    attackInterval: 2, // seconds between attacks
+    coins: 40,
+    pin: {
+      windup: 0.5,
+      speed: 14,
+      damage: 20,
+      radius: 0.45, // hits you if it passes this close
+      lifetime: 3,
+      fanAngle: 15, // degrees between the pins of a phase-2 fan
+      pool: 12,
+    },
+    slam: {
+      windup: 0.8,
+      waveSpeed: 10, // m/s the ring grows
+      waveRange: 16,
+      waveHeight: 0.6, // jump higher than this as it passes
+      waveWidth: 0.7, // how thick the ring is
+      damage: 25,
+      bumpUp: 6, // m/s up when it catches you
+      secondWaveDelay: 0.7, // phase 2: a second ring this long after the first
+    },
+    summon: {
+      windup: 1,
+      count: 2,
+      maxAlive: 4,
+    },
+    // At half health.
+    phase2: {
+      at: 0.5,
+      speedScale: 1.4,
+      attackInterval: 1.2,
+      pins: 3,
+      waves: 2,
+      summonCount: 3,
+      summonMaxAlive: 6,
+    },
   },
 
   crumb: {

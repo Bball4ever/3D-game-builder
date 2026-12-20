@@ -7,6 +7,8 @@
 //   m  Moldy Dough        s  Crumb Spitter (keep these rare)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
+//   G  boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
+//      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
@@ -31,18 +33,18 @@
 // Check your map with: npm run check-levels
 
 name: The Top Shelves
-par: 180, bonus 20
+par: 240, bonus 20
 
 ########################################
-#.....u...m................m...........#
-#..m.R.......s......a.m.U......m....d..#
-#..............m.....................m.#
-#.....L..........................B.....#
+#.R..............m.........m...........#
+#...............s.u.a.m.U......m....d..#
+#..............m...m.................m.#
+#.......G........................B.....#
 #................y......y........B.....#
 #.................O..............B.....#
-#.......m...........U..........m.......#
-#.............y..........==............#
-#..................................m...#
+#...................U..........m.......#
+#.....L.......y..........==............#
+#.......C.m........................m...#
 #..z.............m....z.......u...C....#
 #..........mC.....s..u..ma.............#
 #..................m................s..#
@@ -66,13 +68,13 @@ par: 180, bonus 20
 
 heights:
 .
-.88888888888888888888888888888888888888
-.88888888888888888888888888888888888888
-.88888888888888888888888888888888888888
-.
-..............................666.6666
-..............................666.6666
-..............................66666666
+.99999999999999888888888888888888888888
+.99999999999999888888888888888888888888
+.99999999999999888888888888888888888888
+.99999999999999
+.99999999999999...............666.6666
+.99999999999999...............666.6666
+.99999999999999...............66666666
 ..............................66666666
 ..............................66666666
 ..........55555555555.........66666666
@@ -101,10 +103,10 @@ looks:
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-.
-..............................fff.ffff
-..............................fff.ffff
-..............................ffffffff
+.hhhhhhhhhhhhhh
+.hhhhhhhhhhhhhh...............fff.ffff
+.hhhhhhhhhhhhhh...............fff.ffff
+.hhhhhhhhhhhhhh...............ffffffff
 ..............................ffffffff
 ..............................ffffffff
 ..........hhhgghhhhhh.........ffffffff

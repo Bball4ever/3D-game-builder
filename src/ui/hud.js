@@ -29,6 +29,9 @@ export function createHud() {
   const armorText = $('armorText');
   const gunName = $('gunName');
   const ammoText = $('ammoText');
+  const bossBar = $('bossBar');
+  const bossName = $('bossName');
+  const bossFill = $('bossFill');
 
   // Damage-direction markers: created once, reused oldest-first.
   const markerLayer = $('damageMarkers');
@@ -57,7 +60,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -86,6 +89,18 @@ export function createHud() {
       set(parTimer, 'timer', `${formatTime(time)} / par ${formatTime(par)}`);
       parTimer.classList.toggle('over', time > par);
       goalText.classList.toggle('escaping', escaping);
+      // Boss bar: only while the fight is on.
+      bossBar.hidden = !boss;
+      if (boss) {
+        set(bossName, 'bossName', boss.name);
+        const k = Math.max(0, boss.health / boss.max);
+        const bossPct = `${k * 100}%`;
+        if (shown.bossPct !== bossPct) {
+          shown.bossPct = bossPct;
+          bossFill.style.width = bossPct;
+          bossFill.classList.toggle('angry', k <= CONFIG.boss.phase2.at);
+        }
+      }
 
       bannerTimer = Math.max(0, bannerTimer - tick);
       hurtTimer = Math.max(0, hurtTimer - tick);

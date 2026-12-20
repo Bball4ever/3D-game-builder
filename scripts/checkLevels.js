@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../src/config.js';
-import { ENEMY_TYPES, FLYING_TYPES, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
+import { ENEMY_TYPES, FLYING_TYPES, bossPlatform, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
 import { createNav } from '../src/levels/navigation.js';
 
 const dir = new URL('../src/levels/', import.meta.url).pathname;
@@ -67,6 +67,14 @@ for (const file of files) {
         `    hazards: ${burners} burners, ${ovens} ovens, ${lookCount('cold')} fridge floor cells, ${lookCount('grease')} grease, ` +
           `${count('mixer')} mixers, ${count('cooker')} pressure cookers; par ${level.par.seconds} s for ${level.par.bonus} coins`,
       );
+      const boss = level.things.find((t) => t.type === 'boss');
+      if (boss) {
+        const pf = bossPlatform(level, boss.col, boss.row);
+        console.log(
+          `    boss: ${CONFIG.boss.name} at column ${boss.col + 1}, row ${boss.row + 1}; its platform is ` +
+            `${pf.maxCol - pf.minCol + 1}×${pf.maxRow - pf.minRow + 1} cells (${pf.cells.size}) at ${pf.height} m, with the recipe on it`,
+        );
+      }
       console.log(`    raised cells: ${Object.entries(looks).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
     }
   } catch (err) {
