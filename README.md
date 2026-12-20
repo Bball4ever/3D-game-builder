@@ -49,13 +49,15 @@ Levels are text maps in `src/levels/` (`level1.txt`, `level2.txt`, `level3.txt`)
 
 All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease grip, cooker blast) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.
 
-Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, Sprinkle Swarms (3), Cream Puffs (4) or Stale Loaves (3), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
+Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file and add it to `src/levels/index.js`.
 
 ### Level Builder
 You can also make levels in the game: **Settings → Level Builder**.
 - **New Level** starts a playable 40×30 room. You can resize it from 10×10 up to 60×60.
 - **Painting:** paint pieces, floor heights and looks on a top-down grid. Left click or drag paints, right click erases, the wheel zooms, and Space or the middle button pans. Undo and Redo work too (Ctrl+Z / Ctrl+Y).
-- **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid.
+- **Delete tool:** the Delete button above the palette clears every cell you click or drag over back to plain floor (piece, height and look). It stays on, highlighted, until you pick something in the palette.
+- **3D view:** next to the grid, the level built the same way the game builds it (no ceiling). It updates half a second after you stop painting; drag to spin, wheel to zoom, and the cell under your mouse glows. Hide 3D gives the grid more room. It's freed from memory whenever you leave the editor or go to Test Play.
+- **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid. More than 100 enemies shows a yellow warning that never blocks anything.
 - **Test Play** plays the level right away with your shop gear.
 - **No coins:** custom levels never give coins or change your level progress.
 - **Saving:** levels are saved in your browser, each under its own hidden id, so two levels can share a name.
@@ -104,5 +106,5 @@ npm run dev
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/levels/custom/` | Zane's Levels: approved custom levels, shown in the Level Builder menu. |
-| `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`), saving custom levels in the browser (`customLevels.js`) and publishing to GitHub (`publisher.js`). |
+| `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`), saving custom levels in the browser (`customLevels.js`) publishing to GitHub (`publisher.js`) and the live 3D view (`preview3d.js`). |
 | `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |

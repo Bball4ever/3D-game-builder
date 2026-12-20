@@ -46,11 +46,11 @@ export const PIECES = [
   { sym: 'R', group: 'Goals', name: 'Secret recipe', tip: 'Grab it, then escape through the exit. Only one.' },
   { sym: 'C', group: 'Goals', name: 'Checkpoint', tip: 'You come back here after dying.' },
   { sym: 'm', group: 'Enemies', name: 'Moldy Dough', tip: 'The basic enemy: walks at you and bites.' },
-  { sym: 's', group: 'Enemies', name: 'Crumb Spitter', tip: 'Spits crumbs from far away. Keep these rare (at most 3).' },
+  { sym: 's', group: 'Enemies', name: 'Crumb Spitter', tip: 'Spits crumbs from far away.' },
   { sym: 'y', group: 'Enemies', name: 'Yeast Bomb', tip: 'Swells and pops. Shoot it to pop it early.' },
-  { sym: 'l', group: 'Enemies', name: 'Stale Loaf', tip: 'Slow tank that slams you back (at most 3).' },
-  { sym: 'z', group: 'Enemies', name: 'Sprinkle Swarm', tip: 'A group of 5 small, quick sprinkles (at most 3).' },
-  { sym: 'u', group: 'Enemies', name: 'Cream Puff', tip: 'Flies over counters and dives at you (at most 4).' },
+  { sym: 'l', group: 'Enemies', name: 'Stale Loaf', tip: 'Slow tank that slams you back.' },
+  { sym: 'z', group: 'Enemies', name: 'Sprinkle Swarm', tip: 'A group of 5 small, quick sprinkles.' },
+  { sym: 'u', group: 'Enemies', name: 'Cream Puff', tip: 'Flies over counters and dives at you.' },
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
   { sym: 'a', group: 'Pickups', name: 'Ammo', tip: 'Refills your second gun.' },
@@ -478,25 +478,6 @@ export function checkLevel(level, limits, moves = {}) {
     problems.push(`${level.where(r, c)}: trap! You can get here${more} but can't get back to ${missing}. Add a ladder, stairs or a toaster pad out.`);
   }
 
-  const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type));
-  const spitters = enemies.filter((t) => t.type === 'crumbSpitter').length;
-  if (spitters > limits.maxSpitters) {
-    problems.push(`${level.file}: ${spitters} Crumb Spitters; the limit is ${limits.maxSpitters} per level.`);
-  }
-  if (enemies.length && spitters / enemies.length > limits.maxSpitterShare) {
-    problems.push(
-      `${level.file}: ${spitters} of ${enemies.length} enemies are Crumb Spitters; ` +
-        `at most ${Math.round(limits.maxSpitterShare * 100)}% are allowed.`,
-    );
-  }
-  for (const [type, limit, name] of [
-    ['sprinkleSwarm', limits.maxSwarms, 'Sprinkle Swarms'],
-    ['creamPuff', limits.maxPuffs, 'Cream Puffs'],
-    ['staleLoaf', limits.maxLoaves, 'Stale Loaves'],
-  ]) {
-    const n = enemies.filter((t) => t.type === type).length;
-    if (limit !== undefined && n > limit) problems.push(`${level.file}: ${n} ${name}; the limit is ${limit} per level.`);
-  }
   const bosses = level.things.filter((t) => t.type === 'boss');
   if (bosses.length > (limits.maxBosses ?? 1)) {
     problems.push(`${level.file}: ${bosses.length} bosses ('G'); the limit is ${limits.maxBosses ?? 1} per level.`);

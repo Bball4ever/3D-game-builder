@@ -21,6 +21,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - The shop opens after you die and on the Level Complete screen.
 - Standing on obstacles to get away from Moldy Dough is allowed.
 - Enemies can use ramps and stairs, but not ladders or toaster pads.
+- No per-level limits on any enemy type. The only limits are 1 boss and 1 donut per level. The Level Builder shows a yellow warning (never a block) when a level has more than 100 enemies, since that many might run slow on a Chromebook.
 - Theme: bakery. All names can change.
 
 ## Rules for building
@@ -39,11 +40,11 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
-- Crumb Spitter (ranged): keeps its distance and spits slow crumbs you can dodge. At most a quarter of a level's enemies and no more than 3 per level.
+- Crumb Spitter (ranged): keeps its distance and spits slow crumbs you can dodge.
 - Yeast Bomb: chases you, swells up and pops, hurting you and nearby enemies. Shoot it and it pops early.
-- Stale Loaf: slow tank with lots of health. Rears back, then slams you away. At most 3 per level.
-- Sprinkle Swarm: groups of 5 small sprinkles, a little slower than you. One shot each. At most 3 swarms per level.
-- Cream Puff: flies over counters, hovers above you and dives. At most 4 per level.
+- Stale Loaf: slow tank with lots of health. Rears back, then slams you away.
+- Sprinkle Swarm: groups of 5 small sprinkles, a little slower than you. One shot each.
+- Cream Puff: flies over counters, hovers above you and dives.
 
 ## Done so far
 - Phase 1, Combat: pistol, Moldy Dough, Crumb Spitter, coins saved in the browser, donut drops, death screen.
@@ -59,6 +60,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 7, Boss: The Burnt Loaf guards the level 3 recipe on a new wide top-shelf arena. It throws rolling pins, slams out shockwaves you jump over, and calls in Moldy Dough, and gets faster with combos at half health. It has a big health bar, can't be hurt before the fight starts, keeps throwing pins if you snipe from off its platform, and goes back to full health if you die. Also a glass dome over the recipe, a checkpoint at the arena ladder, a G map symbol with checker rules, and par 240 s for level 3.
 - Step 8, Level builder: Settings → Level Builder. It has a top-down grid editor for pieces, heights and looks, with undo and live level checks outlined on the grid. Test Play uses your shop gear, and custom levels give no coins or progress. Levels are saved in the browser by hidden id, with copy/paste map text and download/load as safe-named .txt files. Zane's Levels come from src/levels/custom/ and are checked by check-levels.
 - Step 8b, Publish levels: Settings has a hidden Publisher Key field with Forget Key. With a key saved, the builder can publish a checked level to src/levels/custom/ on GitHub (replace or rename on a name clash) and unpublish Zane's Levels with an "Are you sure?". The deploy runs check-levels first, and broken custom files show as broken instead of crashing.
+- Step 8 follow-up: no per-level enemy limits (only 1 boss and 1 donut, with a yellow builder warning over 100 enemies), a Delete tool that clears cells to plain floor, and a live 3D view in the Level Builder (spin, zoom, hover highlight, Hide 3D) that's freed when you leave the editor.
 
 ## Steps
 

@@ -104,6 +104,15 @@ export const CONFIG = {
     cellPixels: 22, // starting zoom: pixels per cell
     minZoom: 6,
     maxZoom: 60,
+    enemyWarning: 100, // more enemies than this gets a yellow "might run slow" warning (never blocks anything)
+    // The live 3D view next to the grid.
+    preview: {
+      renderScale: 1, // 1 = full resolution; raise to draw fewer pixels (e.g. 1.5)
+      minRadius: 8, // closest zoom, meters from the center
+      maxRadius: 400, // farthest zoom (a 60×60 level fits)
+      markerHeight: 3, // meters: the colored pillars for start, enemies and pickups
+      frameDistance: 1.05, // starting zoom: 1 = the whole level just fits the view
+    },
   },
 
   // Publish levels (Level Builder → Publish): where published levels go on
@@ -116,12 +125,8 @@ export const CONFIG = {
   },
 
   levelLimits: {
-    maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
-    maxSpitters: 3, // and never more than this many per level
+    // No limits on how many of each enemy a level has; only these.
     maxDonuts: 1, // placed donuts per level
-    maxSwarms: 3, // Sprinkle Swarms ('z') per level
-    maxPuffs: 4, // Cream Puffs per level
-    maxLoaves: 3, // Stale Loaves per level
     maxBosses: 1,
     minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
   },

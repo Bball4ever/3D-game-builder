@@ -8,6 +8,7 @@ import { checkModel, levelFromText } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
 import { MapTextError, cloneModel, modelToText, resizeModel, safeFileName, starterModel, textToModel } from './mapText.js';
 import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
+import { createPreview } from './preview3d.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -70,6 +71,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   let redoStack = [];
   let tab = 'pieces';
   const picked = { pieces: '#', heights: 3, looks: 's' };
+  let deleting = false; // the Delete tool: clears cells back to plain floor
   const view = { zoom: B.cellPixels, ox: 0, oy: 0 };
   let result = { level: null, problems: [], enemies: 0 };
   let checkTimer = null;
@@ -81,6 +83,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   // --- Menu ----------------------------------------------------------------
   function openMenu() {
+    stopPreview();
     root.hidden = false;
     editorView.hidden = true;
     menuView.hidden = false;
@@ -89,6 +92,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
 
   function close() {
+    stopPreview();
     stopChecks();
     root.hidden = true;
     onClose();
@@ -250,6 +254,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     message('');
     syncFields();
     renderPalette();
+    startPreview();
     fit();
     runChecks();
   }
@@ -389,12 +394,13 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const b = document.createElement('button');
     b.className = 'b-item';
     b.dataset.sym = String(sym);
-    b.classList.toggle('active', picked[kind] === sym);
+    b.classList.toggle('active', !deleting && picked[kind] === sym);
     const label = document.createElement('span');
     label.textContent = name;
     b.append(swatch(sym, kind), label);
     b.addEventListener('click', () => {
       picked[kind] = sym;
+      deleting = false; // picking anything turns the Delete tool off
       renderPalette();
     });
     return b;
@@ -427,15 +433,26 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       }
     }
     $('bPaletteList').replaceChildren(...list);
-    $('bTip').textContent = tip;
+    $('bDeleteTool').classList.toggle('on', deleting);
+    $('bDeleteTool').setAttribute('aria-pressed', String(deleting));
+    $('bTip').textContent = deleting ? 'Delete: click or drag to clear cells back to plain floor (piece, height and look). Pick anything in the palette to stop.' : tip;
   }
+
+  $('bDeleteTool').addEventListener('click', () => {
+    deleting = true;
+    renderPalette();
+  });
 
   // --- Painting --------------------------------------------------------------
   /** Paint one cell with the current tool. Returns true if anything changed. */
   function paint(r, c, erase) {
     if (r < 0 || c < 0 || r >= model.height || c >= model.width) return false;
     const before = `${model.map[r][c]}${model.heights[r][c]}${model.looks[r][c]}`;
-    if (tab === 'pieces') {
+    if (deleting && !erase) {
+      model.map[r][c] = '.';
+      model.heights[r][c] = 0;
+      model.looks[r][c] = '.';
+    } else if (tab === 'pieces') {
       const sym = erase ? '.' : picked.pieces;
       // One start, exit, recipe and boss: placing another moves it.
       if ('PERG'.includes(sym)) {
@@ -577,6 +594,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   function showHover() {
     const el = $('bHover');
+    if (preview) preview.hover(hover && hover.row >= 0 && hover.col >= 0 ? hover.row : null, hover?.col ?? -1);
     if (!hover || hover.row < 0 || hover.col < 0 || hover.row >= model.height || hover.col >= model.width) {
       el.textContent = `${model.width}×${model.height} cells`;
       return;
@@ -803,11 +821,13 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
         if (p.row !== null) b.dataset.cell = `${p.row},${p.col}`;
         return b;
       }),
+      ...result.warnings.map((w) => Object.assign(document.createElement('p'), { className: 'b-warning', textContent: `⚠ ${w}` })),
     );
     const test = $('bTestBtn');
     test.disabled = n > 0;
     test.textContent = n > 0 ? 'Test Play (fix problems first)' : 'Test Play';
     updatePublishButton();
+    updatePreview();
     setPulse(result.problems.some((p) => p.row !== null) && !root.hidden);
     draw();
     return result;
@@ -834,6 +854,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       return;
     }
     stopChecks();
+    stopPreview(); // free its memory while you play
     onPlay(r.level, { source: 'mine', id });
   });
 
@@ -841,6 +862,68 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     save();
     stopChecks();
     openMenu();
+  });
+
+  // --- Live 3D view -----------------------------------------------------------
+  // Made when the editor opens and disposed when you leave it (Back, closing
+  // the builder, Test Play) or hide it, so it only uses memory while you see it.
+  const VIEW_KEY = 'doughm.builder3d.v1';
+  let preview = null;
+  let previewKey = null; // the map text it was last built from
+  const show3d = () => {
+    try {
+      return localStorage.getItem(VIEW_KEY) !== 'hidden';
+    } catch {
+      return true;
+    }
+  };
+  function startPreview() {
+    const on = show3d();
+    $('b3dWrap').hidden = !on;
+    $('b3dBtn').textContent = on ? 'Hide 3D' : 'Show 3D';
+    if (!on || preview) return;
+    try {
+      preview = createPreview($('b3dWrap'));
+    } catch (e) {
+      console.warn('3D view unavailable', e);
+      preview = null;
+    }
+    previewKey = null;
+  }
+  function stopPreview() {
+    preview?.dispose();
+    preview = null;
+    previewKey = null;
+  }
+  function updatePreview() {
+    if (!preview || !result) return;
+    const key = modelToText(model, { legend: false }).text;
+    if (key === previewKey) return;
+    let ok = false;
+    if (result.level) {
+      // Rows of all-outside at the top aren't in the level text.
+      let offset = 0;
+      while (offset < model.height - 1 && model.map[offset].every((ch) => ch === ' ')) offset++;
+      ok = preview.setLevel(result.level, offset);
+    }
+    $('b3dNote').hidden = ok;
+    if (ok) previewKey = key;
+  }
+  $('b3dBtn').addEventListener('click', () => {
+    try {
+      localStorage.setItem(VIEW_KEY, show3d() ? 'hidden' : 'shown');
+    } catch {
+      // not saved; still toggles below
+    }
+    if (show3d()) {
+      startPreview();
+      updatePreview();
+    } else {
+      stopPreview();
+      startPreview(); // just updates the button and hides the pane
+    }
+    draw();
+    showHover();
   });
 
   // --- Publish ---------------------------------------------------------------
@@ -1069,7 +1152,11 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     isOpen: () => !root.hidden,
     /** For tests: the editor's level and check results. */
     get state() {
-      return { id, model, result, view, tab, picked, undo: undoStack.length, redo: redoStack.length };
+      return { id, model, result, view, tab, picked, deleting, undo: undoStack.length, redo: redoStack.length };
+    },
+    /** For tests: the live 3D view (null while it's hidden or you're not in the editor). */
+    get preview() {
+      return preview;
     },
   };
 }

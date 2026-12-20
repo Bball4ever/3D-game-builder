@@ -55,6 +55,8 @@ for (const file of files) {
           `enemies can't walk to ${safe} of the ${you.size} cells you can reach; no traps`,
       );
       console.log(`    ramps and stairs: ${runs.join('; ') || 'none'}`);
+      // A note only (never a failure, so it can't stop a deploy).
+      if (enemies > CONFIG.builder.enemyWarning) console.log(`    note: ${enemies} enemies might run slow on a Chromebook (over ${CONFIG.builder.enemyWarning})`);
       // Hazards: burners on stove tops, ovens on stove sides over lower floor.
       const lookCount = (name) => level.looks.flat().filter((l) => l === name).length;
       let burners = 0;
