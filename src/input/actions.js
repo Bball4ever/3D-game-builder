@@ -18,7 +18,11 @@ export const ACTIONS = [
   { id: 'gun2', label: 'Second gun', default: 'Digit2' },
   { id: 'nextGun', label: 'Next gun', default: 'WheelDown' },
   { id: 'prevGun', label: 'Previous gun', default: 'WheelUp' },
+  { id: 'scope', label: 'Scope (zoom)', default: 'ShiftLeft' },
 ];
+
+// Scope: 'hold' zooms while the key is held, 'toggle' switches it on and off.
+export const SCOPE_MODES = ['hold', 'toggle'];
 
 export const DEFAULT_SENSITIVITY = 1;
 export const SENSITIVITY_MIN = 0.1;

@@ -9,7 +9,7 @@ const U = CONFIG.upgrades;
 const A = CONFIG.armor;
 
 /** Shop guns in display order (the pistol is always owned). */
-export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette'];
+export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter'];
 export const GUN_STATS = ['damage', 'fireRate', 'ammo'];
 export const MAX_UPGRADE = 3;
 const listeners = new Set();

@@ -9,6 +9,8 @@ import {
   actionForCode,
   getBinding,
   getSensitivity,
+  getScopeMode,
+  setScopeMode,
   onChange,
   rebind,
   resetDefaults,
@@ -187,7 +189,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · Mouse to look · Esc to pause`;
   }
 
   // --- Reset Progress -----------------------------------------------------
@@ -220,6 +222,9 @@ export function createMenu(
     shotgun: 'Wide spread of sprinkles. Strong up close, slow to fire.',
     whisk: 'Hold to fire. Very fast, low damage per shot.',
     baguette: 'Slow explosive baguette with splash damage. The splash can hurt you too.',
+    frosting: 'Hold to spray frosting. Short range and low damage, but it slows enemies down.',
+    sniper: 'Slow, powerful and long range. Scope in for a big zoom.',
+    cutter: 'Throws star cookie discs that bounce off walls, so you can hit around corners.',
   };
 
   function shopRow({ name, desc, item }) {
@@ -472,7 +477,9 @@ export function createMenu(
   function renderSensitivity() {
     slider.value = getSensitivity();
     sliderValue.textContent = `${Number(getSensitivity()).toFixed(1)}×`;
+    $('scopeMode').value = getScopeMode();
   }
+  $('scopeMode').addEventListener('change', (e) => setScopeMode(e.target.value));
 
   $('resetBtn').addEventListener('click', () => {
     resetDefaults();

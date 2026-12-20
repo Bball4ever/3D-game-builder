@@ -20,6 +20,7 @@ import { createBoss } from './boss.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadLevelIndex, saveLevelIndex } from './progress.js';
 import { getLoadout, playerStats, resetShop } from './shop.js';
+import { getScopeMode } from '../input/settings.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
@@ -134,13 +135,17 @@ export function createGame({ scene, input, hud, menu }) {
   // --- Shot effects: flying shots, splats and bursts -------------------------
   const FX = CONFIG.effects;
   const looks = createLooks(scene);
-  for (const [name, pool] of Object.entries(looks)) pool.warm(name === 'shot_whisk' ? 24 : 12);
+  for (const [name, pool] of Object.entries(looks)) pool.warm(name === 'shot_whisk' || name === 'shot_frosting' ? 24 : 12);
   const particles = createParticles(looks);
   const splats = createSplats(looks, enemies);
   const stepHits = { hit: false, killed: false }; // shots landing this step, for one hit marker
+  const FR = CONFIG.frost;
+  /** A Cookie Cutter disc breaking into crumbs. */
+  const cookieBreak = (point) => particles.burst('bit_cookie', point, 6, { speed: 4, up: 3 });
   const shots = createShots(looks, {
     onHitEnemy(shot, enemy, point) {
       const { stats } = shot;
+      if (stats.id === 'cutter') cookieBreak(point);
       if (enemy.isCooker) {
         hazards.damageCooker(enemy, stats.damage * falloff(stats, shot.traveled));
         guns.showImpact(point);
@@ -152,6 +157,7 @@ export function createGame({ scene, input, hud, menu }) {
           stepHits.hit = true;
           stepHits.killed ||= !boss.alive();
         }
+        if (stats.slows) boss.frost(FR.time);
         guns.showImpact(point);
         return;
       }
@@ -160,12 +166,33 @@ export function createGame({ scene, input, hud, menu }) {
       stepHits.killed ||= killed;
       guns.showImpact(point);
       if (stats.id === 'whisk' && !killed) splats.onEnemy('splat_dollop', enemy, point);
+      if (stats.slows && !killed) {
+        enemy.frostTime = FR.time;
+        // Frosting builds up on it while it's slowed (one dollop every half second at most).
+        if (lvl.time - (enemy.frostMarkAt ?? -1) >= 0.5) {
+          enemy.frostMarkAt = lvl.time;
+          splats.onEnemy('splat_frostDollop', enemy, point, FR.time);
+        }
+      }
     },
     onHitSurface(shot, point, normal) {
       const id = shot.stats.id;
       if (id === 'pistol') splats.onSurface('splat_dough', point, normal);
       else if (id === 'whisk') splats.onSurface('splat_cream', point, normal);
       else if (id === 'shotgun') splats.onSurface(shot.look.replace('shot_', 'splat_'), point, normal);
+      else if (id === 'sniper') splats.onSurface('splat_icing', point, normal);
+      else if (id === 'frosting') splats.onSurface('splat_frosting', point, normal);
+      else if (id === 'cutter') {
+        // Out of bounces: it breaks against the surface.
+        cookieBreak(point);
+        splats.onSurface('splat_cookie', point, normal);
+      }
+    },
+    onBounce(shot, point) {
+      particles.burst('bit_flour', point, 3, { speed: 2, up: 1.5, gravity: 2, size: 0.35 });
+    },
+    onExpire(shot) {
+      if (shot.stats.id === 'cutter') cookieBreak(shot.pos);
     },
   });
 
@@ -190,6 +217,19 @@ export function createGame({ scene, input, hud, menu }) {
         const a = Math.random() * Math.PI * 2;
         const r = 0.2 + Math.random() * 1.3;
         splats.onFloor(`splat_${randomSprinkle()}`, [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
+      }
+    } else if (gunId === 'sniper') {
+      splats.onFloor('splat_bigIcing', feet);
+      particles.burst('bit_icing', e.pos, 10, { speed: 5, up: 4 });
+    } else if (gunId === 'frosting') {
+      splats.onFloor('splat_bigFrosting', feet);
+      particles.burst('bit_frosting', e.pos, 8, { speed: 3, up: 3 });
+    } else if (gunId === 'cutter') {
+      particles.burst('bit_cookie', e.pos, 10, { speed: 5, up: 4 });
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.2 + Math.random() * 1;
+        splats.onFloor('splat_cookie', [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
       }
     } else if (gunId === 'baguette') {
       splats.onFloor('splat_flour', feet);
@@ -265,6 +305,7 @@ export function createGame({ scene, input, hud, menu }) {
     splats.clear();
     particles.clear();
     guns.equip(getLoadout());
+    unscope();
     guns.setVisible(true);
     placeThings();
     hazards.reset();
@@ -546,6 +587,43 @@ export function createGame({ scene, input, hud, menu }) {
   let accumulator = 0;
   const playing = () => input.enabled && !run.screen;
 
+  // --- Scope: every gun zooms by its scopeZoom ------------------------------
+  const SC = CONFIG.scope;
+  const scope = { on: false, k: 0, zoom: 1, slot: 0, waitRelease: false };
+  /** Drop out of the scope at once (death, menus, respawn). */
+  function unscope() {
+    scope.on = false;
+    scope.k = 0;
+    scope.waitRelease = true;
+  }
+  function updateScope(frameSeconds) {
+    const gun = guns.active;
+    const stats = guns.carried[gun.slot].stats;
+    if (!playing()) {
+      unscope();
+    } else {
+      if (gun.slot !== scope.slot) {
+        scope.on = false; // switching guns un-scopes you
+        scope.waitRelease = true;
+      }
+      if (getScopeMode() === 'toggle') {
+        if (input.pressed('scope')) scope.on = !scope.on;
+        scope.waitRelease = false;
+      } else {
+        // Hold: zoom while held; after a forced un-scope, let go first.
+        if (!input.isDown('scope')) scope.waitRelease = false;
+        scope.on = input.isDown('scope') && !scope.waitRelease;
+      }
+      const ease = frameSeconds / SC.easeTime;
+      scope.k = scope.on ? Math.min(1, scope.k + ease) : Math.max(0, scope.k - ease);
+    }
+    scope.slot = gun.slot;
+    scope.zoom = 1 + ((stats.scopeZoom ?? 1) - 1) * scope.k;
+    player.camera.fov = SC.baseFov / scope.zoom;
+    player.state.lookScale = 1 / scope.zoom;
+    guns.setScope(scope.k);
+  }
+
   function update(frameSeconds) {
     if (playing()) {
       player.look();
@@ -561,6 +639,7 @@ export function createGame({ scene, input, hud, menu }) {
     } else {
       accumulator = 0;
     }
+    updateScope(frameSeconds);
     input.endFrame();
     player.render(playing() ? accumulator / dt : 1);
     hud.update({
@@ -578,6 +657,7 @@ export function createGame({ scene, input, hud, menu }) {
       playerYaw: player.state.yaw,
       playing: playing(),
       boss: boss.bar(),
+      scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
     });
   }
 
@@ -612,6 +692,7 @@ export function createGame({ scene, input, hud, menu }) {
     splats,
     particles,
     explode,
+    scope,
     resetProgress,
     run,
     lvl,

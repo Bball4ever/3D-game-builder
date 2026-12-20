@@ -194,6 +194,7 @@ export function createBoss(scene, hooks) {
     boss.health = B.health;
     boss.state = 'idle';
     boss.phase = 1;
+    boss.frostTime = 0;
     boss.attack = null;
     boss.attackTimer = 1;
     boss.summoned = [];
@@ -355,7 +356,9 @@ export function createBoss(scene, hooks) {
       return;
     }
 
-    const speed = B.speed * (boss.phase === 2 ? B.phase2.speedScale : 1);
+    if (boss.frostTime > 0) boss.frostTime = Math.max(0, boss.frostTime - dt);
+    const frost = boss.frostTime > 0 ? CONFIG.frost.bossSlow : 1; // Frosting Thrower hits
+    const speed = B.speed * (boss.phase === 2 ? B.phase2.speedScale : 1) * frost;
     const dx = p[0] - boss.pos[0];
     const dz = p[2] - boss.pos[2];
     const dist = Math.hypot(dx, dz) || 1e-6;
@@ -512,6 +515,10 @@ export function createBoss(scene, hooks) {
       return { name: B.name, health: boss.health, max: B.health };
     },
     alive: () => Boolean(boss && boss.state !== 'dead'),
+    /** Frosting Thrower hit: slows its walk for a moment (only during the fight). */
+    frost(time) {
+      if (boss && boss.state === 'fight') boss.frostTime = time;
+    },
     pins,
     waves,
   };

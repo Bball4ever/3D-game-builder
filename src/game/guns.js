@@ -9,6 +9,7 @@ import { gunStats } from './shop.js';
 
 const G = CONFIG.guns;
 const REST = new Vector3(0.2, -0.19, 0.5); // view-model position relative to the camera
+const SCOPED = new Vector3(...CONFIG.scope.center); // where it moves while scoped
 const IMPACT_TIME = 0.08;
 
 function material(scene, name, color, emissive = false) {
@@ -36,6 +37,8 @@ function gunModels(scene) {
     wire: material(scene, 'gunWire', [0.78, 0.8, 0.84]),
     crust: material(scene, 'gunCrust', [0.78, 0.5, 0.2]),
     crumb: material(scene, 'gunCrumb', [0.96, 0.85, 0.6]),
+    frost: material(scene, 'gunFrost', [0.55, 0.8, 1]),
+    cookie: material(scene, 'gunCookie', [0.86, 0.6, 0.3]),
     sprinkles: [
       material(scene, 'sprinkleBlue', [0.3, 0.6, 1], true),
       material(scene, 'sprinkleYellow', [1, 0.85, 0.2], true),
@@ -44,6 +47,8 @@ function gunModels(scene) {
   };
   const box = (width, height, depth) => ['box', { width, height, depth }];
   const cyl = (diameter, height) => ['cyl', { diameter, height, tessellation: 12 }];
+  // A cone along the barrel: `front` is the diameter at the muzzle end.
+  const cone = (back, front, height) => ['cyl', { diameterBottom: back, diameterTop: front, height, tessellation: 12 }];
   const X = [Math.PI / 2, 0, 0]; // lay a cylinder along the barrel
 
   const sprinkleDots = [];
@@ -100,6 +105,37 @@ function gunModels(scene) {
         [cyl(0.075, 0.03), [0, 0.01, 0.39], m.crumb, X], // open end
         [box(0.05, 0.11, 0.06), [0, -0.08, -0.02], m.grip],
         [box(0.02, 0.02, 0.2), [0, 0.065, 0.1], m.metal], // sight rail
+      ],
+    },
+    frosting: {
+      muzzle: [0, 0.01, 0.29],
+      parts: [
+        [cyl(0.09, 0.24), [0, 0.01, 0.04], m.frost, X], // frosting tank
+        [cyl(0.095, 0.025), [0, 0.01, -0.02], m.cream, X],
+        [cyl(0.095, 0.025), [0, 0.01, 0.1], m.cream, X],
+        [cone(0.035, 0.08, 0.12), [0, 0.01, 0.22], m.metal, X], // wide nozzle
+        [box(0.05, 0.11, 0.06), [0, -0.09, -0.03], m.grip],
+      ],
+    },
+    sniper: {
+      muzzle: [0, 0, 0.47],
+      parts: [
+        [cone(0.085, 0.03, 0.5), [0, 0, 0.15], m.cream, X], // piping bag
+        [cyl(0.09, 0.03), [0, 0, -0.06], m.pink, X], // twist tie
+        [cone(0.035, 0.012, 0.08), [0, 0, 0.42], m.metal, X], // metal tip
+        [cyl(0.035, 0.18), [0, 0.07, 0.1], m.metal, X], // scope
+        [cyl(0.045, 0.02), [0, 0.07, 0.19], m.metal, X],
+        [box(0.05, 0.11, 0.06), [0, -0.09, -0.04], m.grip],
+      ],
+    },
+    cutter: {
+      muzzle: [0, 0.03, 0.3],
+      parts: [
+        [cyl(0.1, 0.34), [0, 0, 0.08], m.pink, X], // launcher tube
+        [cyl(0.105, 0.03), [0, 0, 0.22], m.cream, X],
+        [['cyl', { diameter: 0.17, height: 0.02, tessellation: 3 }], [0, 0.06, 0.25], m.cookie], // star cookie, loaded
+        [['cyl', { diameter: 0.17, height: 0.02, tessellation: 3 }], [0, 0.06, 0.25], m.cookie, [0, Math.PI / 3, 0]],
+        [box(0.06, 0.12, 0.07), [0, -0.09, -0.05], m.grip],
       ],
     },
   };
@@ -167,10 +203,14 @@ export function createGuns(scene, camera) {
   let flashTimer = 0;
   let impactTimer = 0;
   let recoil = 0;
+  let scopeK = 0; // 0 = hip, 1 = fully scoped
+
+  /** Scope guns with an overlay hide their model once mostly scoped in. */
+  const hiddenByScope = () => !!carried[activeIndex]?.stats.scopeOverlay && scopeK > 0.6;
 
   function showActive() {
     for (const [id, model] of Object.entries(models)) {
-      model.root.setEnabled(visible && id === carried[activeIndex]?.id);
+      model.root.setEnabled(visible && id === carried[activeIndex]?.id && !hiddenByScope());
     }
     const model = models[carried[activeIndex]?.id];
     if (model) {
@@ -187,6 +227,20 @@ export function createGuns(scene, camera) {
     shotBuffer = 0;
     emptyTimer = 0;
     showActive();
+  }
+
+  /** Place the gun in hand: recoil kick, dip while switching, slide while scoped. */
+  function pose() {
+    const gun = carried[activeIndex];
+    const root = models[gun?.id]?.root;
+    if (!root) return;
+    const dip = switchTimer > 0 ? (switchTimer / G.switchTime) * 0.25 : 0;
+    const kick = gun.stats.recoilKick ?? 0.06;
+    const bx = REST.x + (SCOPED.x - REST.x) * scopeK;
+    const by = REST.y + (SCOPED.y - REST.y) * scopeK;
+    const bz = REST.z + (SCOPED.z - REST.z) * scopeK;
+    root.position.set(bx, by + recoil * 0.02 - dip, bz - recoil * kick);
+    root.rotation.x = -recoil * 0.15 + dip;
   }
 
   function reset() {
@@ -248,16 +302,16 @@ export function createGuns(scene, camera) {
       impactTimer = Math.max(0, impactTimer - dt);
       impact.isVisible = impactTimer > 0;
 
-      // Recoil kick, and the gun dips down while switching.
-      const root = models[gun?.id]?.root;
-      if (root) {
-        recoil = Math.max(0, recoil - dt * 8);
-        const dip = switchTimer > 0 ? (switchTimer / G.switchTime) * 0.25 : 0;
-        const kick = gun.stats.recoilKick ?? 0.06;
-        root.position.set(REST.x, REST.y + recoil * 0.02 - dip, REST.z - recoil * kick);
-        root.rotation.x = -recoil * 0.15 + dip;
-      }
+      recoil = Math.max(0, recoil - dt * 8);
+      pose();
       return fired;
+    },
+    /** How far scoped in (0..1): the gun slides to the middle of the view. */
+    setScope(k) {
+      const wasHidden = hiddenByScope();
+      scopeK = k;
+      if (hiddenByScope() !== wasHidden) showActive();
+      pose();
     },
     /** The gun in hand: { id, name, ammo, maxAmmo } (ammo null = unlimited). */
     get active() {

@@ -2,6 +2,7 @@ import {
   ACTIONS,
   DEFAULT_SENSITIVITY,
   RESERVED_KEYS,
+  SCOPE_MODES,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
 } from './actions.js';
@@ -13,6 +14,7 @@ function defaults() {
   return {
     bindings: Object.fromEntries(ACTIONS.map((a) => [a.id, a.default])),
     sensitivity: DEFAULT_SENSITIVITY,
+    scopeMode: 'hold',
   };
 }
 
@@ -38,6 +40,7 @@ function load() {
         }
       }
       if (saved.sensitivity !== undefined) state.sensitivity = clampSensitivity(saved.sensitivity);
+      if (SCOPE_MODES.includes(saved.scopeMode)) state.scopeMode = saved.scopeMode;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to defaults.
@@ -86,6 +89,16 @@ export function rebind(actionId, code) {
 
 export function setSensitivity(value) {
   state.sensitivity = clampSensitivity(value);
+  save();
+}
+
+export function getScopeMode() {
+  return state.scopeMode;
+}
+
+export function setScopeMode(mode) {
+  if (!SCOPE_MODES.includes(mode)) return;
+  state.scopeMode = mode;
   save();
 }
 
