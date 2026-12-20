@@ -47,6 +47,22 @@ export const CONFIG = {
     wallMargin: 2, // walls are this much taller than the highest point you can reach
   },
 
+  // Doors ('D'): slide up when you get close, close again after you leave.
+  // Enemies can't open them. Main levels use these numbers; a custom level
+  // can set its own with a 'doors: open 4, close 3' line (Level Builder).
+  doors: {
+    openDistance: 4, // meters from you to the door's middle
+    closeDelay: 3, // seconds after you're out of range (never while someone is in the doorway)
+    height: 6, // meters: the doorway; a strip of wall always fills the space above it
+    thickness: 0.5, // meters: the door panel
+    slideTime: 0.4, // seconds to slide fully open or shut
+    // Custom levels can pick within these.
+    minOpenDistance: 2,
+    maxOpenDistance: 10,
+    minCloseDelay: 1,
+    maxCloseDelay: 10,
+  },
+
   // Kitchen hazards. They hurt (or slow) enemies too.
   hazards: {
     burner: {
@@ -409,4 +425,8 @@ export const PARSE_OPTIONS = {
   cellSize: CONFIG.level.cellSize,
   maxRampSlope: CONFIG.level.maxRampSlope,
   maxStairSlope: CONFIG.level.maxStairSlope,
+  doorLimits: {
+    open: [CONFIG.doors.minOpenDistance, CONFIG.doors.maxOpenDistance],
+    close: [CONFIG.doors.minCloseDelay, CONFIG.doors.maxCloseDelay],
+  },
 };

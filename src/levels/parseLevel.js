@@ -22,6 +22,7 @@ export const SYMBOLS = {
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
   L: { cell: 'ladder' },
+  D: { cell: 'door' },
   '/': { cell: 'ramp' },
   B: { cell: 'stairs' },
   T: { cell: 'toaster' },
@@ -40,6 +41,7 @@ export const SYMBOLS = {
 export const PIECES = [
   { sym: '#', group: 'Walls and floor', name: 'Wall', tip: 'Giant cabinets. Close the level in with walls.' },
   { sym: '.', group: 'Walls and floor', name: 'Floor', tip: 'Plain floor. Raise it with the Heights tab.' },
+  { sym: 'D', group: 'Walls and floor', name: 'Door', tip: "Slides open when you get close and shuts a few seconds after you leave. Enemies can't open it. Put it in a 1-cell gap between two walls, with floor at its height on both open sides." },
   { sym: ' ', group: 'Walls and floor', name: 'Outside', tip: 'Outside the level. Anything you can stand on must be walled off from it.' },
   { sym: 'P', group: 'Goals', name: 'Start', tip: 'Where you start. Only one; placing another moves it.' },
   { sym: 'E', group: 'Goals', name: 'Exit door', tip: 'Put it in a wall, next to a floor cell. Only one.' },
@@ -86,9 +88,10 @@ export const LOOK_PIECES = [
 /** Cells with something solid on them (you jump onto some; mixers and cookers are hazards). */
 export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'];
 /** Cells you can stand on (at the cell's height from the heights grid). */
-export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster'];
+export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door'];
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
+const RAMPS_AND_STAIRS = ['ramp', 'stairs'];
 export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff'];
 /** Enemies that fly: they don't need a walking path to you. */
 export const FLYING_TYPES = ['creamPuff'];
@@ -143,10 +146,11 @@ export function bossPlatform(level, col, row) {
  * steepest ramp and stairs allowed (degrees).
  * Throws LevelError with the file, line and column of the first problem.
  */
-export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40 } = {}) {
+export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40, doorLimits = null } = {}) {
   const lines = text.replace(/\r/g, '').split('\n');
   let name = file;
   let par = null; // { seconds, bonus }
+  let doorTiming = null; // { openDistance, closeDelay } from an optional 'doors:' line
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
   let lookLines = null; // lines after 'looks:', if any
@@ -163,6 +167,22 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       const m = /^par:\s*(\d+)\s*,\s*bonus\s+(\d+)\s*$/.exec(trimmed);
       if (!m) throw new LevelError(`${file}, line ${i + 1}: write the par line like 'par: 150, bonus 10' (seconds, then coins).`);
       par = { seconds: Number(m[1]), bonus: Number(m[2]) };
+      return;
+    }
+    if (/^doors:/.test(trimmed) && gridLines.length === 0) {
+      const m = /^doors:\s*open\s+(\d+(?:\.\d+)?)\s*,\s*close\s+(\d+(?:\.\d+)?)\s*$/.exec(trimmed);
+      if (!m) throw new LevelError(`${file}, line ${i + 1}: write the doors line like 'doors: open 4, close 3' (meters, then seconds).`);
+      doorTiming = { openDistance: Number(m[1]), closeDelay: Number(m[2]) };
+      if (doorLimits) {
+        const [o0, o1] = doorLimits.open;
+        const [c0, c1] = doorLimits.close;
+        if (doorTiming.openDistance < o0 || doorTiming.openDistance > o1) {
+          throw new LevelError(`${file}, line ${i + 1}: doors open at ${doorTiming.openDistance} m; pick ${o0} to ${o1} m.`);
+        }
+        if (doorTiming.closeDelay < c0 || doorTiming.closeDelay > c1) {
+          throw new LevelError(`${file}, line ${i + 1}: doors close after ${doorTiming.closeDelay} s; pick ${c0} to ${c1} s.`);
+        }
+      }
       return;
     }
     if (/^heights:\s*$/.test(trimmed)) {
@@ -289,7 +309,8 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
           );
         }
         const cell = cells[row]?.[col];
-        if ((ch === 'w' || ch === 'g') && !['floor', 'mixer', 'cooker'].includes(cell)) {
+        // (A door can be a walk-in fridge's door, so 'w' may go on one too.)
+        if ((ch === 'w' || ch === 'g') && !['floor', 'mixer', 'cooker', ...(ch === 'w' ? ['door'] : [])].includes(cell)) {
           const what = ch === 'w' ? "walk-in fridge floor 'w'" : "grease 'g'";
           throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: ${what} only goes on floor cells; this one is ${cell}.`);
         }
@@ -416,7 +437,33 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
   }
 
-  return { name, file, par, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where };
+  // Doors sit in a 1-cell gap between two walls, with floor at the door's
+  // height on both open sides.
+  const doors = [];
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      if (cells[row][col] !== 'door') continue;
+      const wallsLR = cellAt(row, col - 1) === 'wall' && cellAt(row, col + 1) === 'wall';
+      const wallsUD = cellAt(row - 1, col) === 'wall' && cellAt(row + 1, col) === 'wall';
+      if (wallsLR === wallsUD) {
+        throw new LevelError(
+          `${where(row, col)}: a door 'D' goes in a 1-cell gap between two walls: put '#' on both sides of it (left and right, or above and below) and nowhere else.`,
+        );
+      }
+      // The two open sides: above and below for a door between left and right walls.
+      const sides = wallsLR ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
+      for (const [dr, dc] of sides) {
+        const n = cellAt(row + dr, col + dc);
+        const level = SURFACES.includes(n) && n !== 'door' && !RAMPS_AND_STAIRS.includes(n) && Math.abs(heights[row + dr][col + dc] - heights[row][col]) < 0.01;
+        if (!level) {
+          throw new LevelError(`${where(row, col)}: a door 'D' needs plain floor at its own height on both open sides (no wall, door, ramp or stairs).`);
+        }
+      }
+      doors.push({ col, row, axis: wallsLR ? 'x' : 'z' }); // the panel runs along x (walls left and right) or z
+    }
+  }
+
+  return { name, file, par, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where, doors, doorTiming };
 }
 
 /** Cells you can stand on. */
