@@ -12,13 +12,13 @@ const LIFT = 0.015; // gap off the surface so splats don't flicker into it
 export function createSplats(looks, enemies) {
   const live = [];
 
-  function add(look, pos, { rotation = [0, Math.random() * Math.PI * 2, 0], scale = [1, 1, 1], enemy = null, offset = null } = {}) {
+  function add(look, pos, { rotation = [0, Math.random() * Math.PI * 2, 0], scale = [1, 1, 1], enemy = null, offset = null, life = FX.splatLife } = {}) {
     if (live.length >= FX.maxSplats) free(0);
     const mesh = looks[look].take();
     mesh.position.set(...pos);
     mesh.rotation.set(...rotation);
     mesh.scaling.set(...scale);
-    live.push({ look, mesh, scale, age: 0, enemy, offset, yaw0: enemy?.yaw ?? 0 });
+    live.push({ look, mesh, scale, age: 0, life, enemy, offset, yaw0: enemy?.yaw ?? 0 });
   }
 
   /** A splat on a surface at `point` facing `normal`. */
@@ -33,10 +33,10 @@ export function createSplats(looks, enemies) {
     onSurface(look, [x, y, z], [0, 1, 0], size);
   }
 
-  /** A dollop stuck to an enemy where it was hit; follows the enemy. */
-  function onEnemy(look, enemy, point) {
+  /** A dollop stuck to an enemy where it was hit; follows the enemy. `life`: seconds before it fades. */
+  function onEnemy(look, enemy, point, life = FX.splatLife) {
     const offset = point.map((v, i) => v - enemy.pos[i]);
-    add(look, point, { enemy, offset });
+    add(look, point, { enemy, offset, life });
   }
 
   function free(i) {
@@ -45,9 +45,9 @@ export function createSplats(looks, enemies) {
   }
 
   function tick(dt) {
-    const fadeStart = FX.splatLife;
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
+      const fadeStart = s.life;
       s.age += dt;
       if (s.enemy) {
         if (!enemies.list.includes(s.enemy)) {

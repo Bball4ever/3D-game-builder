@@ -13,6 +13,7 @@
       <div id="hurtFlash"></div>
       <div id="damageMarkers"></div>
       <div id="crosshair"></div>
+      <div id="scopeOverlay" hidden><div class="scope-ring"></div></div>
       <div id="hitMarker"><span></span><span></span><span></span><span></span></div>
       <div id="waveBanner"></div>
       <div id="goalText" class="hud-box top-left"></div>
@@ -135,6 +136,13 @@
           <span>Mouse sensitivity</span>
           <input id="sensitivity" type="range" step="0.1" />
           <output id="sensitivityValue"></output>
+        </label>
+        <label class="slider">
+          <span>Scope</span>
+          <select id="scopeMode">
+            <option value="hold">Hold to zoom</option>
+            <option value="toggle">Press to switch on and off</option>
+          </select>
         </label>
         <p class="hint">Esc is used by the browser to release the mouse, so it can't be rebound.</p>
         <div class="row">

@@ -24,6 +24,8 @@ export function createHud() {
   const banner = $('waveBanner');
   const hurtFlash = $('hurtFlash');
   const hitMarker = $('hitMarker');
+  const scopeEl = $('scopeOverlay');
+  const crosshairEl = $('crosshair');
   const armorBox = $('armorBox');
   const armorFill = $('armorFill');
   const armorText = $('armorText');
@@ -60,13 +62,15 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
       const tick = playing ? frame : 0; // timers pause with the game
 
       hud.classList.toggle('playing', playing);
+      scopeEl.hidden = !scopeOverlay;
+      crosshairEl.style.visibility = scopeOverlay ? 'hidden' : '';
       set(healthText, 'health', String(Math.ceil(health)));
       const pct = `${(health / maxHealth) * 100}%`;
       if (shown.pct !== pct) {

@@ -178,6 +178,7 @@ export const CONFIG = {
       projectileSpeed: 90, // m/s: shots fly, so lead far moving targets a little
       range: 100,
       recoilKick: 0.06,
+      scopeZoom: 1.5,
     },
     shotgun: {
       name: 'Sprinkle Shotgun',
@@ -194,6 +195,7 @@ export const CONFIG = {
       projectileSpeed: 60,
       range: 40,
       recoilKick: 0.14,
+      scopeZoom: 1.25,
     },
     whisk: {
       name: 'Whisk Blaster',
@@ -206,6 +208,7 @@ export const CONFIG = {
       projectileSpeed: 70,
       range: 100,
       recoilKick: 0.03,
+      scopeZoom: 1.5,
     },
     baguette: {
       name: 'Baguette Launcher',
@@ -220,7 +223,64 @@ export const CONFIG = {
       splashMin: 0.25, // share of the damage at the edge of the blast
       selfDamageScale: 0.5, // your own blasts hurt you this much
       recoilKick: 0.12,
+      scopeZoom: 1.5,
     },
+    frosting: {
+      name: 'Frosting Thrower',
+      price: 45,
+      damage: 5, // per blob
+      spread: (3 * Math.PI) / 180,
+      fireInterval: 0.05, // 20 blobs a second
+      auto: true,
+      ammo: 200,
+      projectileSpeed: 25,
+      range: 10, // short: the blobs drop away after this
+      slows: true, // every hit slows the enemy (see `frost`)
+      recoilKick: 0.01,
+      scopeZoom: 1.25,
+    },
+    sniper: {
+      name: 'Piping Bag Sniper',
+      price: 50,
+      damage: 100,
+      fireInterval: 1.5,
+      auto: false,
+      ammo: 10,
+      projectileSpeed: 250,
+      range: 150,
+      recoilKick: 0.18,
+      scopeZoom: 4,
+      scopeOverlay: true, // scoping hides the gun and shows a round scope
+    },
+    cutter: {
+      name: 'Cookie Cutter Launcher',
+      price: 70,
+      damage: 50, // 2 hits for a Moldy Dough
+      fireInterval: 0.6,
+      auto: false,
+      ammo: 15,
+      projectileSpeed: 30,
+      range: 90, // meters a disc can fly in total, bounces included
+      lifetime: 3, // seconds before a disc breaks on its own
+      bounces: 3, // off walls, floors and counters; it breaks on the first enemy
+      spinSpeed: 18, // radians per second, just for looks
+      recoilKick: 0.1,
+      scopeZoom: 1.5,
+    },
+  },
+
+  // Frosting Thrower slow: each hit sets the timer back to `time`.
+  frost: {
+    slow: 0.5, // enemies move at this share of their speed while frosted
+    bossSlow: 0.8, // the boss shrugs most of it off
+    time: 2, // seconds after the last hit
+  },
+
+  // Scope (every gun; the zoom is each gun's `scopeZoom`).
+  scope: {
+    baseFov: 1.2, // radians: the normal view
+    easeTime: 0.15, // seconds to zoom in or out
+    center: [0, -0.12, 0.45], // where the gun model moves while scoped
   },
 
   // Shot, splat and burst effects. Everything is pooled and capped so it stays

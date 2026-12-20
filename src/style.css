@@ -40,6 +40,7 @@ button.primary:hover { background: #3d8cf0; }
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; text-align: left; margin-top: 6px; }
 .slider input { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 .slider output { font-variant-numeric: tabular-nums; }
+.slider select { grid-column: 1 / -1; grid-row: 2; width: 100%; padding: 4px; font: inherit; }
 
 .row { display: flex; gap: 10px; justify-content: space-between; margin-top: 4px; }
 .row button { flex: 1; }
@@ -88,6 +89,13 @@ button.primary:hover { background: #3d8cf0; }
 #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
 #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
 #hud.playing #crosshair { display: block; }
+/* Piping Bag Sniper scope: a round view with dark edges and a fine crosshair */
+#scopeOverlay { position: absolute; inset: 0; pointer-events: none; }
+#scopeOverlay .scope-ring { position: absolute; left: 50%; top: 50%; width: min(80vh, 80vw); height: min(80vh, 80vw); transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid #2b2b30; box-shadow: 0 0 0 200vmax rgba(15, 12, 14, 0.92); }
+#scopeOverlay .scope-ring::before, #scopeOverlay .scope-ring::after { content: ''; position: absolute; background: rgba(30, 30, 34, 0.85); }
+#scopeOverlay .scope-ring::before { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
+#scopeOverlay .scope-ring::after { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
+#hud:not(.playing) #scopeOverlay { display: none; }
 #waveBanner {
   position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 800;
   color: #fff1dc; opacity: 0;

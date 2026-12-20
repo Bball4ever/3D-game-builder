@@ -36,7 +36,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - Nothing from the real Doom: no art, sounds, names, maps or logos.
 
 ## Controls
-WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns. Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
+WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings). Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
 
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
@@ -62,6 +62,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 8b, Publish levels: Settings has a hidden Publisher Key field with Forget Key. With a key saved, the builder can publish a checked level to src/levels/custom/ on GitHub (replace or rename on a name clash) and unpublish Zane's Levels with an "Are you sure?". The deploy runs check-levels first, and broken custom files show as broken instead of crashing.
 - Step 8 follow-up: no per-level enemy limits (only 1 boss and 1 donut, with a yellow builder warning over 100 enemies), a Delete tool that clears cells to plain floor, and a live 3D view in the Level Builder (spin, zoom, hover highlight, Hide 3D) that's freed when you leave the editor.
 - Step 8c, Doors: a D map symbol for doors that slide up like cabinet doors when you come close and close 3 s after you leave (never on someone in the doorway), block shots, sight and movement while shut, can't be opened by enemies, are understood by pathfinding and the checker, sit on the walk-in fridges in all 3 levels, and can have their own timing in custom levels.
+- Step 9, More guns: the Frosting Thrower (45, short-range spray that halves enemy speed for 2 s), the Piping Bag Sniper (50, slow and strong at long range) and the Cookie Cutter Launcher (70, star discs that bounce up to 3 times and never hurt you), each with its own model, shots, splats and kill splats, shop upgrades, a scope on every gun (Left Shift, rebindable, hold or toggle; the sniper zooms 4× with a round scope), and a retune checked with time-to-kill tests and the fight bot.
 
 ## Steps
 
@@ -155,7 +156,7 @@ Things that hurt or slow you but aren't enemies:
 - Pathfinding, the reachability check and the trap check all understand doors.
 - Ask me whether enemies can open doors too, and give me options.
 
-### Step 9: More guns
+### Step 9: More guns (done)
 Ask me to confirm the names first.
 - Piping Bag Sniper: slow, powerful and long range, with a zoom.
 - Cookie Cutter Launcher: throws discs that bounce off walls.

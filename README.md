@@ -8,9 +8,11 @@ Each level hides a secret recipe. Grab it (every enemy wakes up), then escape ou
 
 ## Controls
 - Click to play (locks the mouse), Esc to pause
-- WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster)
+- WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster and Frosting Thrower)
+- Left Shift to scope: every gun zooms in (the Piping Bag Sniper the most, with a round scope view). Settings lets you rebind it and pick **Hold to zoom** or **Press to switch on and off**. Switching guns, dying or pausing drops you out of the scope.
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
+- **Guns** in the shop: Sprinkle Shotgun (30), Whisk Blaster (40), Frosting Thrower (45: short-range spray that slows enemies to half speed for 2 s; the boss only to 80%), Piping Bag Sniper (50: slow, strong, long range), Baguette Launcher (60) and Cookie Cutter Launcher (70: star discs that bounce off walls up to 3 times, so you can hit around corners; your own discs never hurt you).
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress are saved in the browser. **Reset Progress** in Settings wipes everything except your controls.
 
 ## Making levels
@@ -88,7 +90,7 @@ npm run dev
 | --- | --- |
 | `src/config.js` | **All game numbers**: movement, health, guns, shop prices, upgrades, armor, enemy stats, level sizes, HUD timings, drops. |
 | `src/input/actions.js` | **All player controls.** Add an entry and it appears in the Settings menu. |
-| `src/input/settings.js` | Key bindings and sensitivity, saved to `localStorage`. Rebinding to a used key swaps the two. |
+| `src/input/settings.js` | Key bindings, sensitivity and scope mode (hold or toggle), saved to `localStorage`. Rebinding to a used key swaps the two. |
 | `src/input/input.js` | Keyboard/mouse state. Gameplay asks `input.isDown('jump')` / `input.pressed('shoot')`, never raw keys. |
 | `src/game/game.js` | The game: level loading, fixed-step loop, shooting and splash damage, armor, recipe, checkpoints, exit, death and respawn. |
 | `src/game/pathfinding.js` | Flow field so enemies follow you around walls, through doorways and up ramps and stairs. |
@@ -96,9 +98,9 @@ npm run dev
 | `src/game/hazards.js` | Kitchen hazards: stove burners, ovens, walk-in fridges, mixers, grease and pressure cookers. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/progress.js` | Saves which level you're on. |
-| `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash. |
+| `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash, sliding to the middle while scoped. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
-| `src/game/shots.js` | Flying shots for the pistol, shotgun and Whisk Blaster. |
+| `src/game/shots.js` | Flying shots for every gun but the Baguette Launcher, including bouncing Cookie Cutter discs. |
 | `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
 | `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
 | `src/game/shop.js` | Shop prices and purchases (guns, upgrades, armor, loadout), saved to `localStorage`. |

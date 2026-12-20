@@ -8,6 +8,9 @@ import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from 
 import { applyKnock } from './hazards.js';
 
 const HIT_FLASH_TIME = 0.1;
+
+/** An enemy's walking speed now: fridges and Frosting Thrower hits slow it down. */
+const speedOf = (e) => e.cfg.speed * (e.speedScale ?? 1) * (e.frostTime > 0 ? CONFIG.frost.slow : 1);
 const YEAST_PALE = [0.97, 0.93, 0.82];
 const YEAST_PINK = [1, 0.55, 0.55];
 const LOAF_REAR = 0.55; // radians the Stale Loaf tilts back before a slam
@@ -557,7 +560,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       moveAxis(e.pos, e.half, 1, e.homeY + Math.sin(e.bob * 2) * 0.15 - e.pos[1], colliders);
       return;
     }
-    const spd = cfg.speed * (e.speedScale ?? 1);
+    const spd = speedOf(e);
     e.diveCool -= dt;
     e.modeTime += dt;
     const toMode = (m) => {
@@ -631,7 +634,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         if (dist <= E.wakeDistance || e.canSee) wake(e);
       }
 
-      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: e.cfg.speed * (e.speedScale ?? 1) }; // fridges slow enemies down
+      if (e.frostTime > 0) e.frostTime = Math.max(0, e.frostTime - dt);
+      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: speedOf(e) };
       if (e.cfg.hoverHeight) {
         if (e.awake) e.yaw = Math.atan2(dx, dz);
         creamPuff(e, c);

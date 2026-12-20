@@ -18,7 +18,7 @@ export function createPlayer(scene, input, colliders = []) {
   const camera = new FreeCamera('playerCamera', Vector3.Zero(), scene);
   camera.inputs.clear(); // driven by this controller, not Babylon's inputs
   camera.minZ = 0.05;
-  camera.fov = 1.2;
+  camera.fov = CONFIG.scope.baseFov;
 
   const state = {
     position: [0, 0, 0], // center of the collision box
@@ -33,6 +33,7 @@ export function createPlayer(scene, input, colliders = []) {
     sliding: false, // standing on a slope too steep to walk
     speedScale: 1, // walk-in fridges slow you down (set by the hazards)
     onGrease: false, // standing on a grease spill: you barely grip the floor
+    lookScale: 1, // mouse turns slower while scoped, so aiming feels the same
   };
   let ladders = [];
   const prevPos = [0, 0, 0];
@@ -41,7 +42,7 @@ export function createPlayer(scene, input, colliders = []) {
   /** Apply mouse movement. Call once per frame while playing. */
   function look() {
     const { x, y } = input.takeMouseDelta();
-    const k = MOVE.mouseRadiansPerPixel * getSensitivity();
+    const k = MOVE.mouseRadiansPerPixel * getSensitivity() * state.lookScale;
     state.yaw += x * k;
     state.pitch = Math.max(-MOVE.maxPitch, Math.min(MOVE.maxPitch, state.pitch + y * k));
   }
