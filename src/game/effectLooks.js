@@ -17,6 +17,7 @@ const COLORS = {
   sprinklePink: [1, 0.45, 0.7],
   icing: [1, 0.72, 0.84],
   frosting: [0.62, 0.86, 1],
+  ice: [0.86, 0.96, 1],
   cookie: [0.86, 0.6, 0.3],
 };
 
@@ -108,6 +109,7 @@ export function createLooks(scene) {
   add('bit_crumb', MeshBuilder.CreateBox('s', { size: 0.14 }, scene), 'crumb');
   add('bit_icing', MeshBuilder.CreateSphere('s', { diameter: 0.16, segments: 5 }, scene), 'icing');
   add('bit_frosting', MeshBuilder.CreateSphere('s', { diameter: 0.18, segments: 5 }, scene), 'frosting');
+  add('bit_ice', MeshBuilder.CreateBox('s', { width: 0.08, height: 0.2, depth: 0.08 }, scene), 'ice'); // icicle shards
   add('bit_cookie', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'cookie');
   for (const c of SPRINKLE_COLORS) add(`bit_${c}`, MeshBuilder.CreateBox('s', { width: 0.05, height: 0.05, depth: 0.2 }, scene), c);
 

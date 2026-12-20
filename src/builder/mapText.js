@@ -1,7 +1,7 @@
 // Level Builder: turns the editor's grids into level file text and back.
 // The text is the same format as the real level files in src/levels.
 import level1 from '../levels/level1.txt?raw';
-import { LOOKS, SYMBOLS } from '../levels/parseLevel.js';
+import { LOOKS, SYMBOLS, THEMES } from '../levels/parseLevel.js';
 import { CONFIG } from '../config.js';
 
 /** The legend comments at the top of every level file (taken from level 1, so they stay in step). */
@@ -12,19 +12,19 @@ export const LEGEND = level1
   .join('\n');
 
 /**
- * The editor's level: { name, par, bonus, width, height,
+ * The editor's level: { name, par, bonus, theme, width, height,
  *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
  *   looks[row][col] (a looks letter or '.'),
  *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing }.
  */
-export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null } = {}) {
+export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen' } = {}) {
   const map = [];
   for (let r = 0; r < height; r++) {
     const row = [];
     for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
     map.push(row);
   }
-  return { name, par, bonus, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors };
+  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors };
 }
 
 /** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
@@ -67,6 +67,7 @@ export function modelToText(m, { legend = true } = {}) {
   const lines = legend ? [...LEGEND.split('\n'), ''] : [];
   lines.push(`name: ${m.name.replace(/\s+/g, ' ').trim() || 'My Level'}`);
   lines.push(`par: ${m.par}, bonus ${m.bonus}`);
+  if (m.theme && m.theme !== 'kitchen') lines.push(`theme: ${m.theme}`);
   if (m.doors) lines.push(`doors: open ${m.doors.open}, close ${m.doors.close}`);
   lines.push('');
   // Rows that are all outside at the top or bottom would be read as blank
@@ -111,6 +112,7 @@ export function textToModel(text) {
   let par = CONFIG.builder.newPar;
   let bonus = 0;
   let doors = null;
+  let theme = 'kitchen';
   const parts = { map: [], heights: null, looks: null };
   let target = parts.map;
   lines.forEach((line, i) => {
@@ -134,6 +136,12 @@ export function textToModel(text) {
       doors = { open: Number(dm[1]), close: Number(dm[2]) };
       return;
     }
+    if (/^theme:/.test(t) && parts.map.length === 0) {
+      const tm = /^theme:\s*(\w+)\s*$/.exec(t);
+      if (!tm || !THEMES.includes(tm[1])) throw new MapTextError(`Line ${i + 1}: write the theme line like 'theme: freezer' (pick ${THEMES.join(' or ')}).`);
+      theme = tm[1];
+      return;
+    }
     if (/^heights:\s*$/.test(t)) {
       target = parts.heights = [];
       return;
@@ -152,7 +160,7 @@ export function textToModel(text) {
   const height = parts.map.length;
   const width = Math.max(...parts.map.map((l) => l.text.length));
   if (width > maxSize || height > maxSize) throw new MapTextError(`This map is ${width}×${height} cells; the most is ${maxSize}×${maxSize}.`);
-  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors });
+  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors, theme });
   m.map = parts.map.map(({ text: t, lineNo }) => {
     const row = t.padEnd(width, ' ').split('');
     row.forEach((ch, c) => {

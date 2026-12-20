@@ -48,7 +48,7 @@ for (const file of files) {
       const runs = level.runs.map((r) => `${r.kind} ${r.cells.length} cells ${r.h1 - r.h0} m up (${Math.round(r.angle)}°)`);
       const looks = {};
       level.looks.forEach((r, row) => r.forEach((l, col) => {
-        if (level.heights[row][col] > 0 && !['ramp', 'stairs'].includes(level.cells[row][col]) && !['cold', 'grease'].includes(l)) looks[l ?? 'counter'] = (looks[l ?? 'counter'] ?? 0) + 1;
+        if (level.heights[row][col] > 0 && !['ramp', 'stairs'].includes(level.cells[row][col]) && !['cold', 'grease', 'ice'].includes(l)) looks[l ?? 'counter'] = (looks[l ?? 'counter'] ?? 0) + 1;
       }));
       console.log(
         `    tallest floor ${tallest} m, ${climbers.join(', ')}; ` +
@@ -71,7 +71,8 @@ for (const file of files) {
       }));
       console.log(
         `    hazards: ${burners} burners, ${ovens} ovens, ${lookCount('cold')} fridge floor cells, ${lookCount('grease')} grease, ` +
-          `${count('mixer')} mixers, ${count('cooker')} pressure cookers; par ${level.par.seconds} s for ${level.par.bonus} coins`,
+          `${count('mixer')} mixers, ${count('cooker')} pressure cookers, ${lookCount('ice')} ice, ${n('vent', 'frost vent')}, ${n('icicle', 'icicle')}; ` +
+          `${level.theme} theme; par ${level.par.seconds} s for ${level.par.bonus} coins`,
       );
       const boss = level.things.find((t) => t.type === 'boss');
       if (boss) {

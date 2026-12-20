@@ -31,8 +31,10 @@ export function createPlayer(scene, input, colliders = []) {
     climbing: null, // the ladder you're on, or null
     regrabTimer: 0, // after letting go of a ladder, a moment before you can grab one again
     sliding: false, // standing on a slope too steep to walk
-    speedScale: 1, // walk-in fridges slow you down (set by the hazards)
+    speedScale: 1, // share of your speed left: the strongest of `slows` (they never stack)
+    slows: {}, // each slow's own share of your speed, e.g. { fridge: 0.7, vent: 0.3 } (set by hazards and bosses)
     onGrease: false, // standing on a grease spill: you barely grip the floor
+    onIce: false, // standing on ice: even less grip
     lookScale: 1, // mouse turns slower while scoped, so aiming feels the same
   };
   let ladders = [];
@@ -61,6 +63,7 @@ export function createPlayer(scene, input, colliders = []) {
     const len = Math.hypot(fx, fz);
     let wishX = 0;
     let wishZ = 0;
+    state.speedScale = Math.min(1, ...Object.values(state.slows));
     const speed = walkSpeed * state.speedScale;
     if (len > 0) {
       const sin = Math.sin(state.yaw);
@@ -108,7 +111,13 @@ export function createPlayer(scene, input, colliders = []) {
     // (no input in the air keeps your momentum).
     const footing = state.grounded && !state.sliding;
     if (footing || state.climbing || (len > 0 && !state.sliding)) {
-      const grip = state.onGrease && footing ? CONFIG.hazards.grease.grip : MOVE.groundAccel;
+      const grip = !footing
+        ? MOVE.groundAccel
+        : state.onIce
+          ? CONFIG.hazards.ice.grip
+          : state.onGrease
+            ? CONFIG.hazards.grease.grip
+            : MOVE.groundAccel;
       const accel = footing || state.climbing ? grip : MOVE.airAccel;
       const dx = wishX - v[0];
       const dz = wishZ - v[2];
@@ -201,7 +210,9 @@ export function createPlayer(scene, input, colliders = []) {
     state.regrabTimer = 0;
     state.sliding = false;
     state.speedScale = 1;
+    state.slows = {};
     state.onGrease = false;
+    state.onIce = false;
   }
 
   /** Eye position and look direction, for shooting. */

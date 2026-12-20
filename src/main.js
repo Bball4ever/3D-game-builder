@@ -38,7 +38,9 @@ const menu = createMenu(canvas, {
   onTryAgain: () => game.respawn(),
   onNextLevel: () => game.nextLevel(),
   onPlayAgain: () => game.startLevel(0),
-  onRestart: () => game.startLevel(0),
+  onRestart: () => game.restartWorld(),
+  getWorlds: () => game.worldsInfo(),
+  onStartWorld: (w) => game.startWorld(w),
   onResetProgress: () => game.resetProgress(),
   onOpenBuilder: () => {
     game.leaveCustom();

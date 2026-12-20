@@ -22,8 +22,11 @@
 //   U  pressure cooker (shoot it and it blows up, hurting everyone nearby)
 //   D  door: slides up when you get close, shuts a few seconds after you leave; enemies can't
 //      open it. Put it in a 1-cell gap between two walls, with floor at its height on both open sides.
+//   V  frost vent (puffs freezing air on a timer; anyone in the puff slows right down)
+//   I  icicle (hangs from the ceiling; shakes when you come near, then drops and hurts; grows back)
 // par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
 // doors: optional, custom levels only, e.g. 'doors: open 4, close 3' (meters, seconds).
+// theme: optional, 'theme: freezer' for the freezer look (kitchen is the default).
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
 //   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
@@ -32,6 +35,7 @@
 //   s  stove: burners flare up in a wave and hurt, and ovens below its open sides are hot
 //   w  walk-in fridge floor (cold: you slow down the longer you stay)
 //   g  grease spill (you slide)
+//   e  ice (even slicker than grease, and enemies slide too)
 //   f  on a '#' wall next to 'w' floor: a fridge wall
 // Check your map with: npm run check-levels
 

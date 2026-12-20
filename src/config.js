@@ -97,6 +97,31 @@ export const CONFIG = {
     grease: {
       grip: 5, // m/s² of grip on a spill (60 on a normal floor): you keep sliding
     },
+    // Freezer hazards (World 2).
+    ice: {
+      grip: 2, // m/s² of grip on ice (grease is 5, a normal floor 60): you slide a long way
+      enemyGrip: 6, // m/s² for enemies: they speed up and turn slowly on ice
+    },
+    vent: {
+      cycle: 4, // seconds between puffs of one vent
+      warning: 0.6, // hiss and a little mist this long before the puff
+      puff: 1, // the freezing puff lasts this long
+      waveSteps: 4, // neighboring vents puff this many steps apart (a wave, like the burners)
+      radius: 1.3, // how far from the vent's middle the puff reaches
+      height: 2.5, // the puff reaches this high above the vent
+      slow: 0.3, // share of speed left while slowed (you and enemies)
+      slowTime: 1.5, // seconds the slow lasts after the puff touches you
+    },
+    icicle: {
+      trigger: 3, // m: it starts shaking when you're this close (flat distance)
+      shake: 0.8, // seconds of shaking before it drops
+      gravity: 40, // m/s² while falling
+      damage: 25, // to anyone under it when it lands
+      hitRadius: 0.9, // m from the landing spot
+      regrow: 10, // seconds before a new icicle hangs there again
+      length: 2.6, // m
+      width: 0.9, // m across at the top
+    },
     cooker: {
       height: 1.6,
       health: 15, // one pistol shot blows it up
@@ -104,6 +129,49 @@ export const CONFIG = {
       splashRadius: 5,
       splashMin: 0.25, // share of the damage at the edge
       chainDelay: 0.15, // seconds before a cooker caught in a blast goes off
+    },
+  },
+
+  // Worlds: groups of levels, unlocked in order. The levels themselves are
+  // listed in src/levels/index.js.
+  worlds: [
+    { name: 'The Kitchen', levels: ['level1.txt', 'level2.txt', 'level3.txt'] },
+    { name: 'The Walk-in Freezer', levels: ['level4.txt'] },
+  ],
+
+  // Level themes (a map's `theme:` line). Colors are 0–1 RGB.
+  themes: {
+    kitchen: {
+      sky: [0.98, 0.92, 0.8], // warm cream
+      hemiGround: [0.5, 0.45, 0.42],
+      sun: [1, 0.93, 0.8],
+    },
+    freezer: {
+      sky: [0.82, 0.9, 0.97],
+      hemiGround: [0.42, 0.48, 0.56],
+      sun: [0.85, 0.93, 1],
+      tiles: ['#e4eef6', '#7f9cb4'],
+      // Material colors that differ from the kitchen (same names as in buildLevel).
+      colors: {
+        cabinet: [0.7, 0.75, 0.8], // steel wire shelving
+        cabinetDoor: [0.82, 0.86, 0.9],
+        handle: [0.92, 0.95, 0.98],
+        stone: [0.88, 0.93, 0.97], // frosty counter tops
+        backsplash: [0.8, 0.88, 0.95],
+        island: [0.62, 0.68, 0.74], // freezer chests
+        butcherBlock: [0.78, 0.84, 0.9],
+        shelfWood: [0.66, 0.72, 0.78],
+        box: [0.86, 0.9, 0.95], // frozen boxes
+        wall: [0.84, 0.9, 0.95],
+        wallTrim: [0.55, 0.62, 0.7],
+        counter: [0.6, 0.66, 0.72],
+        counterTop: [0.9, 0.94, 0.98],
+        shelf: [0.6, 0.66, 0.72],
+      },
+      emissive: {
+        ceiling: [0.55, 0.62, 0.7],
+        ceilingLight: [0.85, 0.95, 1],
+      },
     },
   },
 
@@ -145,6 +213,8 @@ export const CONFIG = {
     maxDonuts: 1, // placed donuts per level
     maxBosses: 1,
     minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
+    maxVents: 40, // frost vents ('V') per level
+    maxIcicles: 40, // icicles ('I') per level
   },
 
   enemies: {

@@ -32,6 +32,8 @@ export const SYMBOLS = {
   H: { cell: 'shelf' },
   X: { cell: 'mixer' },
   U: { cell: 'cooker' },
+  V: { cell: 'floor', thing: 'vent' },
+  I: { cell: 'floor', thing: 'icicle' },
 };
 
 /**
@@ -66,6 +68,8 @@ export const PIECES = [
   { sym: 'T', group: 'Climbing', name: 'Toaster pad', tip: 'Launches you about 9 m up.' },
   { sym: 'X', group: 'Hazards', name: 'Mixer', tip: 'Spinning blades hurt and knock you back. Jump over them.' },
   { sym: 'U', group: 'Hazards', name: 'Pressure cooker', tip: 'Shoot it and it blows up, hurting everyone nearby.' },
+  { sym: 'V', group: 'Hazards', name: 'Frost vent', tip: 'Puffs freezing air on a timer (hiss and mist first). Anyone in the puff slows right down for a moment.' },
+  { sym: 'I', group: 'Hazards', name: 'Icicle', tip: 'Hangs from the ceiling over this cell. Shakes when you come near (watch the shadow), then drops and hurts. Grows back.' },
 ];
 
 /** Builder names for height digits (2 m each). */
@@ -83,7 +87,11 @@ export const LOOK_PIECES = [
   { sym: 'b', name: 'Box', tip: 'Looks like a box.' },
   { sym: 'w', name: 'Cold floor', tip: 'Walk-in fridge floor: you slow down the longer you stay. Floor cells only.' },
   { sym: 'g', name: 'Grease', tip: 'Grease spill: you slide. Floor cells only.' },
+  { sym: 'e', name: 'Ice', tip: 'Ice patch: even slicker than grease, and enemies slide too. Floor cells only.' },
 ];
+
+/** Level themes: how a level looks ('theme:' line; kitchen is the default). */
+export const THEMES = ['kitchen', 'freezer'];
 
 /** Cells with something solid on them (you jump onto some; mixers and cookers are hazards). */
 export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'];
@@ -98,9 +106,9 @@ export const FLYING_TYPES = ['creamPuff'];
 /**
  * Letters in the optional looks grid: what a cell looks like. Most only change
  * the look; s (stove) gets burners and ovens, w is a cold walk-in fridge floor,
- * g is a grease spill, and f on a wall cell makes it a fridge wall.
+ * g is a grease spill, e is an ice patch, and f on a wall cell makes it a fridge wall.
  */
-export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box', w: 'cold', g: 'grease' };
+export const LOOKS = { c: 'counter', i: 'island', s: 'stove', k: 'sink', f: 'fridge', h: 'shelf', b: 'box', w: 'cold', g: 'grease', e: 'ice' };
 
 export class LevelError extends Error {}
 
@@ -151,6 +159,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   let name = file;
   let par = null; // { seconds, bonus }
   let doorTiming = null; // { openDistance, closeDelay } from an optional 'doors:' line
+  let theme = 'kitchen'; // from an optional 'theme:' line
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
   let lookLines = null; // lines after 'looks:', if any
@@ -167,6 +176,14 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       const m = /^par:\s*(\d+)\s*,\s*bonus\s+(\d+)\s*$/.exec(trimmed);
       if (!m) throw new LevelError(`${file}, line ${i + 1}: write the par line like 'par: 150, bonus 10' (seconds, then coins).`);
       par = { seconds: Number(m[1]), bonus: Number(m[2]) };
+      return;
+    }
+    if (/^theme:/.test(trimmed) && gridLines.length === 0) {
+      const m = /^theme:\s*(\w+)\s*$/.exec(trimmed);
+      if (!m || !THEMES.includes(m[1])) {
+        throw new LevelError(`${file}, line ${i + 1}: write the theme line like 'theme: freezer' (pick ${THEMES.join(' or ')}).`);
+      }
+      theme = m[1];
       return;
     }
     if (/^doors:/.test(trimmed) && gridLines.length === 0) {
@@ -310,8 +327,8 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         }
         const cell = cells[row]?.[col];
         // (A door can be a walk-in fridge's door, so 'w' may go on one too.)
-        if ((ch === 'w' || ch === 'g') && !['floor', 'mixer', 'cooker', ...(ch === 'w' ? ['door'] : [])].includes(cell)) {
-          const what = ch === 'w' ? "walk-in fridge floor 'w'" : "grease 'g'";
+        if ((ch === 'w' || ch === 'g' || ch === 'e') && !['floor', 'mixer', 'cooker', ...(ch === 'w' ? ['door'] : [])].includes(cell)) {
+          const what = { w: "walk-in fridge floor 'w'", g: "grease 'g'", e: "ice 'e'" }[ch];
           throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: ${what} only goes on floor cells; this one is ${cell}.`);
         }
         looks[row][col] = LOOKS[ch];
@@ -463,7 +480,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
   }
 
-  return { name, file, par, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where, doors, doorTiming };
+  return { name, file, par, theme, width, height, cells, heights, looks, links, runs, things, start, exit, recipe, where, doors, doorTiming };
 }
 
 /** Cells you can stand on. */
@@ -488,7 +505,7 @@ export function checkLevel(level, limits, moves = {}) {
   const nav = createNav(level, moves);
   const reach = nav.reachable(level.start.col, level.start.row, 'player');
   for (const t of level.things) {
-    if (t.type === 'start') continue;
+    if (t.type === 'start' || t.type === 'vent' || t.type === 'icicle') continue; // hazards don't need reaching
     if (!reach.has(t.row * level.width + t.col)) {
       problems.push(`${level.where(t.row, t.col)}: the ${thingName(t.type)} can't be reached from the start (walking, jumping, ladders or toaster pads).`);
     }
@@ -547,6 +564,10 @@ export function checkLevel(level, limits, moves = {}) {
   const donuts = level.things.filter((t) => t.type === 'donut').length;
   if (donuts > limits.maxDonuts) {
     problems.push(`${level.file}: ${donuts} placed donuts; the limit is ${limits.maxDonuts} per level.`);
+  }
+  for (const [type, sym, max] of [['vent', 'V', limits.maxVents], ['icicle', 'I', limits.maxIcicles]]) {
+    const n = level.things.filter((t) => t.type === type).length;
+    if (max !== undefined && n > max) problems.push(`${level.file}: ${n} ${thingName(type)}s ('${sym}'); the limit is ${max} per level.`);
   }
   return problems;
 }

@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
 import { createPlayer } from '../player/playerController.js';
 import { raycast } from '../physics/collision.js';
-import { LEVELS } from '../levels/index.js';
+import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES } from '../levels/parseLevel.js';
 import { createFlowField } from './pathfinding.js';
@@ -18,7 +18,7 @@ import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
-import { loadLevelIndex, saveLevelIndex } from './progress.js';
+import { loadProgress, newProgress, saveProgress } from './progress.js';
 import { getLoadout, playerStats, resetShop } from './shop.js';
 import { getScopeMode } from '../input/settings.js';
 
@@ -92,6 +92,14 @@ export function createGame({ scene, input, hud, menu }) {
   });
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
+  let progress = loadProgress(WORLDS);
+  /** The LEVELS index of the level you're on in world w. */
+  const placeIn = (w) => WORLDS[w].levels[progress.at[w]];
+  /** "World 2 · Level 1" for the level you're playing. */
+  const where = () => {
+    const { world, place } = worldOf(lvl.index);
+    return `World ${world + 1} · Level ${place + 1}`;
+  };
 
   const doors = createDoors();
   const hazards = createHazards({
@@ -102,6 +110,7 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_flour', point, FX.blastFlour, { speed: 6, up: 5, gravity: 2, size: 1.4 });
       particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 8, up: 6 });
     },
+    shatter: (point) => particles.burst('bit_ice', point, 14, { speed: 5, up: 4 }),
   });
   const boss = createBoss(scene, {
     hurtPlayer: (amount, from) => damagePlayer(amount, from),
@@ -325,10 +334,32 @@ export function createGame({ scene, input, hud, menu }) {
   function startLevel(index) {
     lvl.custom = null;
     lvl.index = index;
-    saveLevelIndex(index);
+    const { world, place } = worldOf(index);
+    progress.last = world;
+    progress.at[world] = place;
+    saveProgress(progress);
     setupLevel();
-    hud.showBanner(`Level ${index + 1}: ${level().name}`);
-    menu.setLevelInfo({ number: index + 1, name: level().name });
+    hud.showBanner(`${where()}: ${level().name}`);
+    menu.setLevelInfo({ world: world + 1, number: place + 1, name: level().name });
+  }
+
+  /** Play world w (from 0) from the level you're on there. Locked worlds can't be played. */
+  function startWorld(w) {
+    if (w < 0 || w >= progress.unlocked) return false;
+    startLevel(placeIn(w));
+    return true;
+  }
+
+  /** For the world select screen: one entry per world. */
+  function worldsInfo() {
+    return WORLDS.map((w, i) => ({
+      number: w.number,
+      name: w.name,
+      levels: w.levels.length,
+      at: progress.at[i],
+      unlocked: i < progress.unlocked,
+      cleared: progress.cleared[i],
+    }));
   }
 
   /**
@@ -345,7 +376,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Back from a custom level to your place in the main game. */
   function leaveCustom() {
     if (!lvl.custom) return;
-    startLevel(loadLevelIndex(LEVELS.length));
+    startLevel(placeIn(progress.last));
   }
 
   function setupLevel() {
@@ -523,8 +554,10 @@ export function createGame({ scene, input, hud, menu }) {
       if (document.pointerLockElement) document.exitPointerLock();
       return;
     }
-    const last = lvl.index === LEVELS.length - 1;
-    run.screen = last ? 'win' : 'complete';
+    const { world, place } = worldOf(lvl.index);
+    const worldDone = place === WORLDS[world].levels.length - 1;
+    const last = worldDone && world === WORLDS.length - 1;
+    run.screen = last ? 'win' : worldDone ? 'worldDone' : 'complete';
     // Beat the par time for bonus coins.
     const { par } = level();
     const bonus = lvl.time <= par.seconds ? par.bonus : 0;
@@ -533,11 +566,24 @@ export function createGame({ scene, input, hud, menu }) {
       addCoins(bonus);
     }
     const timing = { time: lvl.time, par: par.seconds, bonus };
-    if (last) {
-      saveLevelIndex(0);
-      menu.showWin({ totalCoins: getCoins(), ...timing });
+    if (worldDone) {
+      // Beaten worlds start over from their first level if you play them again.
+      progress.cleared[world] = true;
+      progress.at[world] = 0;
     } else {
-      saveLevelIndex(lvl.index + 1);
+      progress.at[world] = place + 1;
+    }
+    if (last) {
+      saveProgress(progress);
+      menu.showWin({ totalCoins: getCoins(), ...timing });
+    } else if (worldDone) {
+      progress.unlocked = Math.max(progress.unlocked, world + 2);
+      progress.last = world + 1;
+      saveProgress(progress);
+      const next = WORLDS[world + 1];
+      menu.showWorldDone({ worldName: WORLDS[world].name, nextWorld: `World ${next.number}: ${next.name}`, levelCoins: lvl.coins, totalCoins: getCoins(), ...timing });
+    } else {
+      saveProgress(progress);
       menu.showLevelComplete({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), ...timing });
     }
     if (document.pointerLockElement) document.exitPointerLock();
@@ -649,7 +695,7 @@ export function createGame({ scene, input, hud, menu }) {
       maxArmor: run.maxArmor,
       gun: guns.active,
       coins: lvl.custom ? 'Custom level' : getCoins(),
-      goal: `${lvl.custom ? 'Custom' : `Level ${lvl.index + 1}`} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
+      goal: `${lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
       par: level().par.seconds,
       escaping: lvl.hasRecipe,
@@ -661,14 +707,15 @@ export function createGame({ scene, input, hud, menu }) {
     });
   }
 
-  /** Reset Progress: wipe coins, shop purchases and level progress, back to level 1. */
+  /** Reset Progress: wipe coins, shop purchases and level progress (worlds lock again), back to level 1. */
   function resetProgress() {
     resetCoins();
     resetShop();
+    progress = newProgress(WORLDS);
     startLevel(0);
   }
 
-  startLevel(loadLevelIndex(LEVELS.length));
+  startLevel(placeIn(progress.last));
 
   return {
     update,
@@ -676,7 +723,15 @@ export function createGame({ scene, input, hud, menu }) {
     startLevel,
     startCustom,
     leaveCustom,
-    nextLevel: () => startLevel(Math.min(lvl.index + 1, LEVELS.length - 1)),
+    /** After Level Complete or World Cleared: where your progress says you are now. */
+    nextLevel: () => startLevel(placeIn(progress.last)),
+    /** Restart the world you're in from its first level. */
+    restartWorld: () => startLevel(WORLDS[worldOf(lvl.index).world].levels[0]),
+    startWorld,
+    worldsInfo,
+    get progress() {
+      return progress;
+    },
     damagePlayer,
     hazards,
     doors,
@@ -697,5 +752,6 @@ export function createGame({ scene, input, hud, menu }) {
     run,
     lvl,
     levels: LEVELS,
+    worlds: WORLDS,
   };
 }
