@@ -9,6 +9,8 @@ import { createInput } from './input/input.js';
 import { createMenu } from './ui/menu.js';
 import { createHud } from './ui/hud.js';
 import { createGame } from './game/game.js';
+import { createBuilder } from './builder/builder.js';
+import { getLevel } from './builder/customLevels.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new Engine(canvas, true);
@@ -28,6 +30,9 @@ const input = createInput(canvas);
 const hud = createHud();
 
 let game;
+let builder;
+/** Play a custom level (from Test Play, My Levels or Zane's Levels). */
+const playCustom = (level, info) => menu.startCustom(() => game.startCustom(level, info));
 const menu = createMenu(canvas, {
   getScreen: () => game.run.screen,
   onTryAgain: () => game.respawn(),
@@ -35,12 +40,40 @@ const menu = createMenu(canvas, {
   onPlayAgain: () => game.startLevel(0),
   onRestart: () => game.startLevel(0),
   onResetProgress: () => game.resetProgress(),
+  onOpenBuilder: () => {
+    game.leaveCustom();
+    builder.openMenu();
+  },
+  // From a custom level back to the editor (your own levels) or the builder menu.
+  onBackToBuilder: () => {
+    const c = game.lvl.custom;
+    game.leaveCustom();
+    if (c?.source === 'mine' && getLevel(c.id)) builder.openEditor(c.id);
+    else builder.openMenu();
+  },
+  onCustomAgain: () => {
+    const c = game.lvl.custom;
+    if (c) playCustom(c.level, { source: c.source, id: c.id });
+  },
+  onCustomCancel: () => builder.openMenu(),
 });
 game = createGame({ scene, input, hud, menu });
+builder = createBuilder({
+  onPlay: (level, info) => {
+    builder.close();
+    playCustom(level, info);
+  },
+  onClose: () => {
+    if (!game.lvl.custom) menu.showSettings();
+  },
+});
 
 scene.onBeforeRenderObservable.add(() => game.update(engine.getDeltaTime() / 1000));
-engine.runRenderLoop(() => scene.render());
+// The 3D scene sleeps while the Level Builder is open.
+engine.runRenderLoop(() => {
+  if (!builder.isOpen()) scene.render();
+});
 window.addEventListener('resize', () => engine.resize());
 
 // Handy for debugging and tests in the console.
-window.game = { engine, scene, input, hud, ...game };
+window.game = { engine, scene, input, hud, builder, ...game };

@@ -51,6 +51,20 @@ All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer,
 
 Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w` or `g` off the floor and fridge walls with no fridge floor), a missing or bad par line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), too many Crumb Spitters, Sprinkle Swarms (3), Cream Puffs (4) or Stale Loaves (3), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, and more than one placed donut. To add a level, copy a map file and add it to `src/levels/index.js`.
 
+### Level Builder
+You can also make levels in the game: **Settings → Level Builder**.
+- **New Level** starts a playable 40×30 room. You can resize it from 10×10 up to 60×60.
+- **Painting:** paint pieces, floor heights and looks on a top-down grid. Left click or drag paints, right click erases, the wheel zooms, and Space or the middle button pans. Undo and Redo work too (Ctrl+Z / Ctrl+Y).
+- **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid.
+- **Test Play** plays the level right away with your shop gear.
+- **No coins:** custom levels never give coins or change your level progress.
+- **Saving:** levels are saved in your browser, each under its own hidden id, so two levels can share a name.
+- **Sharing:**
+  - Copy Map Text and Paste Map Text share a level as text.
+  - Download saves a `.txt` file in the same format as the real level files, with a safe file name.
+  - Load opens one back up.
+- **Zane's Levels:** approved levels go in `src/levels/custom/` and show up for everyone in the Level Builder menu. `npm run check-levels` checks them too.
+
 ## Develop
 ```bash
 npm install
@@ -85,4 +99,6 @@ npm run dev
 | `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
+| `src/levels/custom/` | Zane's Levels: approved custom levels, shown in the Level Builder menu. |
+| `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`) and saving custom levels in the browser (`customLevels.js`). |
 | `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |

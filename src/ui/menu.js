@@ -57,6 +57,10 @@ export function createMenu(
     onPlayAgain = () => {},
     onRestart = () => {},
     onResetProgress = () => {},
+    onOpenBuilder = () => {},
+    onBackToBuilder = () => {},
+    onCustomAgain = () => {},
+    onCustomCancel = () => {},
   } = {},
 ) {
   const menu = $('menu');
@@ -68,7 +72,8 @@ export function createMenu(
   const winPanel = $('winPanel');
   const shopPanel = $('shopPanel');
   const loadoutPanel = $('loadoutPanel');
-  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel };
+  const customDonePanel = $('customDonePanel');
+  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
   const restartBtn = $('restartBtn');
@@ -152,7 +157,7 @@ export function createMenu(
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel];
+    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel];
     for (const p of all) p.hidden = p !== panel;
   }
   function showStart() {
@@ -168,6 +173,12 @@ export function createMenu(
     $('resetMessage').textContent = '';
   }
   $('settingsBtn').addEventListener('click', showSettings);
+  // Level Builder (custom levels).
+  $('builderBtn').addEventListener('click', () => onOpenBuilder());
+  for (const b of ['quitCustomBtn', 'deathBuilderBtn', 'customBackBtn']) $(b).addEventListener('click', () => onBackToBuilder());
+  $('customAgainBtn').addEventListener('click', () => {
+    if (getScreen() === 'customDone') onCustomAgain();
+  });
   $('backBtn').addEventListener('click', showStart);
 
   function renderControlsHint() {
@@ -313,7 +324,9 @@ export function createMenu(
   // --- Loadout --------------------------------------------------------------
   // Shown before a new life: on Try Again (death) and on Next Level.
   const loadoutActions = { dead: () => onTryAgain(), complete: () => onNextLevel() };
-  function showLoadout() {
+  let pendingStart = null; // starting a custom level: runs after the gun pick
+  function showLoadout(start = null) {
+    pendingStart = start;
     const list = $('loadoutList');
     const picked = getLoadout();
     const buttons = ownedGuns()
@@ -325,7 +338,8 @@ export function createMenu(
         b.classList.toggle('picked', id === picked);
         b.classList.toggle('primary', id === picked);
         b.addEventListener('click', () => {
-          const start = loadoutActions[getScreen()];
+          const start = pendingStart ?? loadoutActions[getScreen()];
+          pendingStart = null;
           if (start) {
             setLoadout(id);
             start();
@@ -337,7 +351,14 @@ export function createMenu(
     list.replaceChildren(...buttons);
     showPanel(loadoutPanel);
   }
-  $('loadoutBackBtn').addEventListener('click', () => showPanel(screenPanels[getScreen()] ?? startPanel));
+  $('loadoutBackBtn').addEventListener('click', () => {
+    if (pendingStart) {
+      pendingStart = null;
+      onCustomCancel();
+      return;
+    }
+    showPanel(screenPanels[getScreen()] ?? startPanel);
+  });
 
   // --- Key bindings -------------------------------------------------------
   for (const action of ACTIONS) {
@@ -468,11 +489,38 @@ export function createMenu(
 
   return {
     /** Current level, shown on the start screen. */
-    setLevelInfo({ number, name }) {
-      $('levelInfo').textContent = `Level ${number}: ${name}`;
-      restartBtn.hidden = number === 1;
+    setLevelInfo({ number, name, custom = false }) {
+      $('levelInfo').textContent = custom ? `Custom level: ${name}` : `Level ${number}: ${name}`;
+      restartBtn.hidden = custom || number === 1;
+      $('quitCustomBtn').hidden = !custom;
     },
-    showDeath({ levelName, levelCoins, totalCoins }) {
+    /** Start a custom level: pick a gun first if you own more than the pistol, then play. */
+    startCustom(start) {
+      menu.classList.remove('hidden');
+      if (ownedGuns().length > 1) {
+        showLoadout(start);
+        return;
+      }
+      start();
+      showStart();
+      play();
+    },
+    showSettings,
+    showCustomDone({ levelName, time = 0, par = 0, source = 'mine' }) {
+      $('customDoneLevel').textContent = levelName;
+      const t = $('customDoneTime');
+      t.textContent = formatTime(time);
+      t.className = time <= par ? 'made' : 'missed';
+      $('customDonePar').textContent = formatTime(par);
+      $('customBackBtn').textContent = source === 'zane' ? 'Back to Level Builder' : 'Back to Builder';
+      showPanel(customDonePanel);
+      menu.classList.remove('hidden');
+    },
+    showDeath({ levelName, levelCoins, totalCoins, custom = false }) {
+      // Custom levels: no coins and no shop, and a way back to the builder.
+      for (const el of deathPanel.querySelectorAll('.main-only')) el.hidden = custom;
+      $('shopBtn').hidden = custom;
+      $('deathBuilderBtn').hidden = !custom;
       $('deathLevel').textContent = levelName;
       $('deathLevelCoins').textContent = String(levelCoins);
       $('deathTotalCoins').textContent = String(totalCoins);

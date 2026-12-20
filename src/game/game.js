@@ -53,6 +53,7 @@ export function createGame({ scene, input, hud, menu }) {
   // Per-level state
   const lvl = {
     index: 0,
+    custom: null, // { level, source: 'mine' | 'zane', id } while playing a custom level
     built: null,
     flow: null,
     hasRecipe: false,
@@ -81,13 +82,14 @@ export function createGame({ scene, input, hud, menu }) {
       if (e.id) lvl.deadIds.add(e.id);
       if (!drops || e.noDrops) return; // a Yeast Bomb that popped on its own, or dough the boss called in
       const [min, max] = e.cfg.coins;
-      const n = min + Math.floor(Math.random() * (max - min + 1));
+      // Custom levels never give coins.
+      const n = lvl.custom ? 0 : min + Math.floor(Math.random() * (max - min + 1));
       for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
       if (e.cfg.donutChance && Math.random() < e.cfg.donutChance) pickups.spawn('donut', e.pos);
     },
   });
 
-  const level = () => LEVELS[lvl.index];
+  const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
 
   const hazards = createHazards({
     hurtPlayer: (amount, from) => damagePlayer(amount, from),
@@ -110,7 +112,7 @@ export function createGame({ scene, input, hud, menu }) {
     },
     onStart: () => hud.showBanner(`${CONFIG.boss.name}!`),
     onDefeated: (pos) => {
-      for (let i = 0; i < CONFIG.boss.coins; i++) pickups.spawn('coin', pos);
+      if (!lvl.custom) for (let i = 0; i < CONFIG.boss.coins; i++) pickups.spawn('coin', pos);
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
       particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
       lvl.built.recipe.setLocked(false);
@@ -207,7 +209,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.health === 0) {
       run.screen = 'dead';
       guns.setVisible(false);
-      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins() });
+      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), custom: Boolean(lvl.custom) });
       if (document.pointerLockElement) document.exitPointerLock();
     }
   }
@@ -277,9 +279,33 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** Load level `index` fresh: no recipe, no checkpoints, everyone alive. */
   function startLevel(index) {
-    lvl.built?.dispose();
+    lvl.custom = null;
     lvl.index = index;
     saveLevelIndex(index);
+    setupLevel();
+    hud.showBanner(`Level ${index + 1}: ${level().name}`);
+    menu.setLevelInfo({ number: index + 1, name: level().name });
+  }
+
+  /**
+   * Play a custom level (parsed and checked). It never gives coins or
+   * changes your level progress. `info` is { source: 'mine' | 'zane', id }.
+   */
+  function startCustom(customLevel, info = {}) {
+    lvl.custom = { level: customLevel, ...info };
+    setupLevel();
+    hud.showBanner(`Custom level: ${customLevel.name}`);
+    menu.setLevelInfo({ custom: true, name: customLevel.name });
+  }
+
+  /** Back from a custom level to your place in the main game. */
+  function leaveCustom() {
+    if (!lvl.custom) return;
+    startLevel(loadLevelIndex(LEVELS.length));
+  }
+
+  function setupLevel() {
+    lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
     lvl.flow = createFlowField(built.nav);
@@ -305,8 +331,6 @@ export function createGame({ scene, input, hud, menu }) {
     built.recipe.setTaken(false);
     for (const c of built.checkpoints) c.setActive(false);
     respawn();
-    hud.showBanner(`Level ${index + 1}: ${level().name}`);
-    menu.setLevelInfo({ number: index + 1, name: level().name });
   }
 
   /** A random direction inside a cone of half-angle `spread` around `dir`. */
@@ -447,6 +471,13 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   function completeLevel() {
+    if (lvl.custom) {
+      // No coins, no par bonus and no progress for custom levels.
+      run.screen = 'customDone';
+      menu.showCustomDone({ levelName: level().name, time: lvl.time, par: level().par.seconds, source: lvl.custom.source });
+      if (document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     const last = lvl.index === LEVELS.length - 1;
     run.screen = last ? 'win' : 'complete';
     // Beat the par time for bonus coins.
@@ -494,7 +525,7 @@ export function createGame({ scene, input, hud, menu }) {
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : true,
     );
-    if (got.coin) {
+    if (got.coin && !lvl.custom) {
       lvl.coins += got.coin;
       addCoins(got.coin);
     }
@@ -533,8 +564,8 @@ export function createGame({ scene, input, hud, menu }) {
       armor: run.armor,
       maxArmor: run.maxArmor,
       gun: guns.active,
-      coins: getCoins(),
-      goal: `Level ${lvl.index + 1} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
+      coins: lvl.custom ? 'Custom level' : getCoins(),
+      goal: `${lvl.custom ? 'Custom' : `Level ${lvl.index + 1}`} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
       par: level().par.seconds,
       escaping: lvl.hasRecipe,
@@ -558,6 +589,8 @@ export function createGame({ scene, input, hud, menu }) {
     update,
     respawn,
     startLevel,
+    startCustom,
+    leaveCustom,
     nextLevel: () => startLevel(Math.min(lvl.index + 1, LEVELS.length - 1)),
     damagePlayer,
     hazards,

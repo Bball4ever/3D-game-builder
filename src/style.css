@@ -153,3 +153,59 @@ button.link:hover { background: none; color: #fff; }
 .danger-zone { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a4150; display: flex; flex-direction: column; gap: 8px; }
 button.danger { background: #8e2b25; border-color: #b23a32; }
 button.danger:hover { background: #a8332c; }
+
+/* --- Level Builder ------------------------------------------------------ */
+#builder {
+  position: fixed; inset: 0; z-index: 20; background: #161a22; color: #fff;
+  font: 14px system-ui, sans-serif;
+}
+.builder-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.builder-menu .panel { width: 640px; max-width: 640px; text-align: left; }
+.builder-menu h3 { margin: 8px 0 0; font-size: 16px; }
+.b-list { display: flex; flex-direction: column; gap: 6px; }
+.b-list .empty { color: #8a93a3; font-size: 13px; margin: 0; }
+.b-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #222835; }
+.b-row .b-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-row .b-info { color: #8a93a3; font-size: 12px; }
+.b-row button { padding: 6px 10px; font-size: 13px; }
+.b-row .b-bad { color: #ff9a8a; font-size: 12px; }
+
+.builder-editor { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.b-top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
+  background: #1f2430; border-bottom: 1px solid #2f3646;
+}
+.b-top label { display: flex; align-items: center; gap: 4px; color: #b8c0cc; }
+.b-top input { font: inherit; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 5px 6px; }
+.b-top input[type=number] { width: 56px; }
+.b-top input[type=text] { width: 170px; }
+.b-top button { padding: 6px 10px; font-size: 13px; }
+.b-top button:disabled { opacity: 0.45; cursor: not-allowed; }
+.b-spacer { flex: 1; }
+.b-warn { color: #ffd479; font-size: 12px; }
+.b-main { flex: 1; display: flex; min-height: 0; }
+.b-palette { width: 220px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #1b2029; overflow-y: auto; }
+.b-palette .tab { padding: 6px; font-size: 13px; }
+.b-palette-list { display: flex; flex-direction: column; gap: 2px; }
+.b-group { margin: 6px 0 2px; color: #8a93a3; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+.b-item {
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px; text-align: left;
+  background: transparent; border: 1px solid transparent; border-radius: 6px; font-size: 13px;
+}
+.b-item:hover { background: #2a303c; }
+.b-item.active { background: #2f7de1; border-color: #3d8cf0; }
+.b-swatch { width: 18px; height: 18px; border-radius: 4px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #111; }
+.b-tip { margin: 0; font-size: 12px; color: #d6dbe3; min-height: 3em; }
+.b-canvas-wrap { flex: 1; position: relative; min-width: 0; background: #0e1117; }
+#bCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.b-hover { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,0.6); font-size: 12px; pointer-events: none; }
+.b-side { width: 260px; padding: 8px 10px; background: #1b2029; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.b-side h3 { margin: 0; font-size: 15px; }
+.b-status { margin: 0; font-weight: 600; }
+.b-status.ok { color: #8fe39a; }
+.b-status.bad { color: #ff9a8a; }
+.b-problems { display: flex; flex-direction: column; gap: 4px; }
+.b-problem { text-align: left; font-size: 12px; padding: 6px 8px; background: #3a2226; border-color: #6b3036; }
+.b-problem:hover { background: #4a2a2f; }
+.b-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+.b-modal textarea { font: 12px ui-monospace, monospace; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 6px; resize: vertical; }

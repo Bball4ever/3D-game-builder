@@ -13,3 +13,22 @@ const SOURCES = [
 ];
 
 export const LEVELS = SOURCES.map(([file, text]) => parseLevel(text, file, PARSE_OPTIONS));
+
+/**
+ * Zane's Levels: approved custom levels in src/levels/custom/. Drop a .txt
+ * there and it shows up in the Level Builder menu (they never give coins).
+ * `npm run check-levels` checks them too, so a broken one is skipped here.
+ */
+const CUSTOM_SOURCES = import.meta.glob('./custom/*.txt', { query: '?raw', import: 'default', eager: true });
+
+export const CUSTOM_LEVELS = Object.entries(CUSTOM_SOURCES)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .flatMap(([path, text]) => {
+    const file = path.replace('./', '');
+    try {
+      return [{ file, text, level: parseLevel(text, file, PARSE_OPTIONS) }];
+    } catch (e) {
+      console.warn(`Skipping ${file}: ${e.message}`);
+      return [];
+    }
+  });

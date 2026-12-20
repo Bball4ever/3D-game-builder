@@ -1,0 +1,203 @@
+// Level Builder: turns the editor's grids into level file text and back.
+// The text is the same format as the real level files in src/levels.
+import level1 from '../levels/level1.txt?raw';
+import { LOOKS, SYMBOLS } from '../levels/parseLevel.js';
+import { CONFIG } from '../config.js';
+
+/** The legend comments at the top of every level file (taken from level 1, so they stay in step). */
+export const LEGEND = level1
+  .replace(/\r/g, '')
+  .split('\n')
+  .filter((l, i, all) => l.startsWith('//') && all.slice(0, i).every((x) => x.startsWith('//')))
+  .join('\n');
+
+/**
+ * The editor's level: { name, par, bonus, width, height,
+ *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
+ *   looks[row][col] (a looks letter or '.') }.
+ */
+export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0 } = {}) {
+  const map = [];
+  for (let r = 0; r < height; r++) {
+    const row = [];
+    for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
+    map.push(row);
+  }
+  return { name, par, bonus, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.') };
+}
+
+/** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
+export function starterModel(width = CONFIG.builder.newWidth, height = CONFIG.builder.newHeight) {
+  const m = blankModel(width, height);
+  const mid = Math.floor(width / 2);
+  m.map[height - 1][mid] = 'E';
+  m.map[height - 2][mid] = 'P';
+  m.map[1][mid] = 'R';
+  return m;
+}
+
+function grid(width, height, value) {
+  return Array.from({ length: height }, () => Array.from({ length: width }, () => value));
+}
+
+export function cloneModel(m) {
+  return { ...m, map: m.map.map((r) => [...r]), heights: m.heights.map((r) => [...r]), looks: m.looks.map((r) => [...r]) };
+}
+
+/** A safe download name: 'Boss Rush #2!' -> 'boss-rush-2.txt'. */
+export function safeFileName(name) {
+  const base = String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  return `${base || 'level'}.txt`;
+}
+
+/**
+ * Write a level file. Returns { text, rowOfLine(lineNo) }: rowOfLine turns a
+ * line number from a parser message back into a grid row (or null).
+ * Heights and looks grids are only written if something is set.
+ */
+export function modelToText(m, { legend = true } = {}) {
+  const lines = legend ? [...LEGEND.split('\n'), ''] : [];
+  lines.push(`name: ${m.name.replace(/\s+/g, ' ').trim() || 'My Level'}`);
+  lines.push(`par: ${m.par}, bonus ${m.bonus}`);
+  lines.push('');
+  // Rows that are all outside at the top or bottom would be read as blank
+  // lines, so leave them out of the file.
+  const blank = (r) => m.map[r].every((ch) => ch === ' ');
+  let first = 0;
+  let last = m.height - 1;
+  while (first < last && blank(first)) first++;
+  while (last > first && blank(last)) last--;
+  const rowLines = new Map(); // line number -> row
+  const section = (rows) => {
+    for (let r = first; r <= last; r++) {
+      lines.push(rows(r));
+      rowLines.set(lines.length, r);
+    }
+  };
+  section((r) => m.map[r].join('').replace(/\s+$/, ''));
+  // Trailing '.' trimmed (the map can be narrower than the grid), but keep
+  // one so a row is never blank.
+  const trim = (s) => s.replace(/\.+$/, '') || '.';
+  if (m.heights.some((row, r) => r >= first && r <= last && row.some((h) => h > 0))) {
+    lines.push('', 'heights:');
+    section((r) => trim(m.heights[r].map((h) => (h > 0 ? String(h) : '.')).join('')));
+  }
+  if (m.looks.some((row, r) => r >= first && r <= last && row.some((l) => l !== '.'))) {
+    lines.push('', 'looks:');
+    section((r) => trim(m.looks[r].join('')));
+  }
+  return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n) ?? null };
+}
+
+export class MapTextError extends Error {}
+
+/**
+ * Read level file text into an editor level. Only checks what the editor
+ * needs (a grid, known symbols, sizes); the level checks report the rest.
+ */
+export function textToModel(text) {
+  const { minSize, maxSize } = CONFIG.builder;
+  const lines = String(text).replace(/\r/g, '').split('\n');
+  let name = 'My Level';
+  let par = CONFIG.builder.newPar;
+  let bonus = 0;
+  const parts = { map: [], heights: null, looks: null };
+  let target = parts.map;
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    if (t.startsWith('//')) return;
+    const nm = /^name:\s*(.+)$/.exec(t);
+    if (nm && parts.map.length === 0) {
+      name = nm[1].trim();
+      return;
+    }
+    if (/^par:/.test(t) && parts.map.length === 0) {
+      const pm = /^par:\s*(\d+)\s*,\s*bonus\s+(\d+)\s*$/.exec(t);
+      if (!pm) throw new MapTextError(`Line ${i + 1}: write the par line like 'par: 150, bonus 10' (seconds, then coins).`);
+      par = Number(pm[1]);
+      bonus = Number(pm[2]);
+      return;
+    }
+    if (/^heights:\s*$/.test(t)) {
+      target = parts.heights = [];
+      return;
+    }
+    if (/^looks:\s*$/.test(t)) {
+      target = parts.looks = [];
+      return;
+    }
+    if (target.length === 0 && t === '') return;
+    target.push({ text: line.replace(/\s+$/, ''), lineNo: i + 1 });
+  });
+  for (const list of [parts.map, parts.heights ?? [], parts.looks ?? []]) {
+    while (list.length && list[list.length - 1].text === '') list.pop();
+  }
+  if (parts.map.length === 0) throw new MapTextError('No map grid found. Paste a whole level file, from its name line to the end of its map.');
+  const height = parts.map.length;
+  const width = Math.max(...parts.map.map((l) => l.text.length));
+  if (width > maxSize || height > maxSize) throw new MapTextError(`This map is ${width}×${height} cells; the most is ${maxSize}×${maxSize}.`);
+  const m = blankModel(Math.max(width, 1), height, { name, par, bonus });
+  m.map = parts.map.map(({ text: t, lineNo }) => {
+    const row = t.padEnd(width, ' ').split('');
+    row.forEach((ch, c) => {
+      if (!SYMBOLS[ch]) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: unknown symbol '${ch}'.`);
+    });
+    return row;
+  });
+  const extra = (list, what, read) => {
+    if (!list) return null;
+    if (list.length !== height) {
+      throw new MapTextError(`The ${what} grid has ${list.length} rows; it needs ${height}, the same as the map.`);
+    }
+    return list.map(({ text: t, lineNo }) => {
+      if (t.length > width) throw new MapTextError(`Line ${lineNo}: the ${what} grid is wider than the map (${width} columns).`);
+      return t.padEnd(width, '.').split('').map((ch, c) => read(ch, lineNo, c));
+    });
+  };
+  m.heights =
+    extra(parts.heights, 'heights', (ch, lineNo, c) => {
+      if (ch === ' ' || ch === '.') return 0;
+      if (!/[0-9]/.test(ch)) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: heights must be digits 0-9 (or '.'), not '${ch}'.`);
+      return Number(ch);
+    }) ?? m.heights;
+  m.looks =
+    extra(parts.looks, 'looks', (ch, lineNo, c) => {
+      if (ch === ' ' || ch === '.') return '.';
+      if (!LOOKS[ch]) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: unknown look '${ch}'.`);
+      return ch;
+    }) ?? m.looks;
+  // Small maps grow to the smallest size the builder allows, with outside around them.
+  if (width < minSize || height < minSize) return resizeModel(m, Math.max(width, minSize), Math.max(height, minSize), { wallEdges: false });
+  return m;
+}
+
+/**
+ * Resize, keeping the top-left. New cells are floor; with wallEdges, the
+ * cells on the new outer edge become walls (the exit stays) so the level
+ * stays closed in.
+ */
+export function resizeModel(m, width, height, { wallEdges = true } = {}) {
+  const out = blankModel(width, height, m);
+  for (let r = 0; r < height; r++) {
+    for (let c = 0; c < width; c++) {
+      const inside = r < m.height && c < m.width;
+      out.map[r][c] = inside ? m.map[r][c] : wallEdges ? '.' : ' ';
+      out.heights[r][c] = inside ? m.heights[r][c] : 0;
+      out.looks[r][c] = inside ? m.looks[r][c] : '.';
+      const edge = r === 0 || c === 0 || r === height - 1 || c === width - 1;
+      if (wallEdges && edge && !['#', ' ', 'E'].includes(out.map[r][c])) {
+        out.map[r][c] = '#';
+        out.heights[r][c] = 0;
+        if (!['f'].includes(out.looks[r][c])) out.looks[r][c] = '.';
+      }
+    }
+  }
+  return out;
+}
