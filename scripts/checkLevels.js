@@ -78,7 +78,7 @@ for (const file of files) {
       if (boss) {
         const pf = bossPlatform(level, boss.col, boss.row);
         console.log(
-          `    boss: ${CONFIG.boss.name} at column ${boss.col + 1}, row ${boss.row + 1}; its platform is ` +
+          `    boss: ${(boss.boss === 'fruitcake' ? CONFIG.fruitcake : CONFIG.boss).name} at column ${boss.col + 1}, row ${boss.row + 1}; its platform is ` +
             `${pf.maxCol - pf.minCol + 1}×${pf.maxRow - pf.minRow + 1} cells (${pf.cells.size}) at ${pf.height} m, with the recipe on it`,
         );
       }
