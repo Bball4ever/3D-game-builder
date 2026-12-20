@@ -1,12 +1,16 @@
 // Checks every level map in src/levels: run with `npm run check-levels`.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../src/config.js';
 import { ENEMY_TYPES, FLYING_TYPES, bossPlatform, checkLevel, parseLevel } from '../src/levels/parseLevel.js';
 import { createNav } from '../src/levels/navigation.js';
 
 const dir = new URL('../src/levels/', import.meta.url).pathname;
-const files = readdirSync(dir).filter((f) => f.endsWith('.txt')).sort();
+// The main levels, then Zane's Levels in custom/.
+const files = [
+  ...readdirSync(dir).filter((f) => f.endsWith('.txt')).sort(),
+  ...(existsSync(join(dir, 'custom')) ? readdirSync(join(dir, 'custom')).filter((f) => f.endsWith('.txt')).sort().map((f) => `custom/${f}`) : []),
+];
 let failed = false;
 
 for (const file of files) {

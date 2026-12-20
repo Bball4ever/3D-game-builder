@@ -92,6 +92,20 @@ export const CONFIG = {
   },
 
   // Checked by `npm run check-levels`.
+  // Level Builder (Settings → Level Builder).
+  builder: {
+    newWidth: 40, // a new level starts this many cells wide...
+    newHeight: 30, // ...and this many deep, like the real levels
+    newPar: 120, // seconds
+    minSize: 10, // custom levels can be resized from 10×10...
+    maxSize: 60, // ...up to 60×60
+    checkDelay: 0.5, // seconds after you stop painting before the checks run
+    undoDepth: 100, // how many changes Undo remembers
+    cellPixels: 22, // starting zoom: pixels per cell
+    minZoom: 6,
+    maxZoom: 60,
+  },
+
   levelLimits: {
     maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
     maxSpitters: 3, // and never more than this many per level

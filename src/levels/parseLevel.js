@@ -33,6 +33,56 @@ export const SYMBOLS = {
   U: { cell: 'cooker' },
 };
 
+/**
+ * The Level Builder palette: every map symbol with a name and a one-line tip
+ * from the legend, in groups. Kept next to SYMBOLS so they can't drift apart.
+ */
+export const PIECES = [
+  { sym: '#', group: 'Walls and floor', name: 'Wall', tip: 'Giant cabinets. Close the level in with walls.' },
+  { sym: '.', group: 'Walls and floor', name: 'Floor', tip: 'Plain floor. Raise it with the Heights tab.' },
+  { sym: ' ', group: 'Walls and floor', name: 'Outside', tip: 'Outside the level. Anything you can stand on must be walled off from it.' },
+  { sym: 'P', group: 'Goals', name: 'Start', tip: 'Where you start. Only one; placing another moves it.' },
+  { sym: 'E', group: 'Goals', name: 'Exit door', tip: 'Put it in a wall, next to a floor cell. Only one.' },
+  { sym: 'R', group: 'Goals', name: 'Secret recipe', tip: 'Grab it, then escape through the exit. Only one.' },
+  { sym: 'C', group: 'Goals', name: 'Checkpoint', tip: 'You come back here after dying.' },
+  { sym: 'm', group: 'Enemies', name: 'Moldy Dough', tip: 'The basic enemy: walks at you and bites.' },
+  { sym: 's', group: 'Enemies', name: 'Crumb Spitter', tip: 'Spits crumbs from far away. Keep these rare (at most 3).' },
+  { sym: 'y', group: 'Enemies', name: 'Yeast Bomb', tip: 'Swells and pops. Shoot it to pop it early.' },
+  { sym: 'l', group: 'Enemies', name: 'Stale Loaf', tip: 'Slow tank that slams you back (at most 3).' },
+  { sym: 'z', group: 'Enemies', name: 'Sprinkle Swarm', tip: 'A group of 5 small, quick sprinkles (at most 3).' },
+  { sym: 'u', group: 'Enemies', name: 'Cream Puff', tip: 'Flies over counters and dives at you (at most 4).' },
+  { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
+  { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
+  { sym: 'a', group: 'Pickups', name: 'Ammo', tip: 'Refills your second gun.' },
+  { sym: '=', group: 'Obstacles', name: 'Butter block', tip: '1 m tall: jump onto it.' },
+  { sym: 'f', group: 'Obstacles', name: 'Flour bag', tip: '0.7 m tall: jump onto it.' },
+  { sym: 'O', group: 'Obstacles', name: 'Tin can', tip: '2 m tall: just jumpable.' },
+  { sym: 'H', group: 'Obstacles', name: 'Cereal box', tip: '2.8 m tall: too tall to jump.' },
+  { sym: 'L', group: 'Climbing', name: 'Ladder', tip: 'Put it on the low cell, against one higher cell. Enemies can\'t climb it.' },
+  { sym: '/', group: 'Climbing', name: 'Ramp', tip: 'A straight line of cells from a lower floor to a higher one. At most 30°: 2 m up takes 2 cells.' },
+  { sym: 'B', group: 'Climbing', name: 'Stairs', tip: 'A straight line of cells from a lower floor to a higher one. At most 40°: 6 m up takes 4 cells.' },
+  { sym: 'T', group: 'Climbing', name: 'Toaster pad', tip: 'Launches you about 9 m up.' },
+  { sym: 'X', group: 'Hazards', name: 'Mixer', tip: 'Spinning blades hurt and knock you back. Jump over them.' },
+  { sym: 'U', group: 'Hazards', name: 'Pressure cooker', tip: 'Shoot it and it blows up, hurting everyone nearby.' },
+];
+
+/** Builder names for height digits (2 m each). */
+export const HEIGHT_NAMES = { 0: 'floor', 1: 'box', 3: 'counter', 5: 'shelf', 6: 'fridge', 8: 'top shelf' };
+
+/** Builder palette for the looks grid ('.' = default). */
+export const LOOK_PIECES = [
+  { sym: '.', name: 'Default', tip: 'The normal look (raised floor looks like a counter).' },
+  { sym: 'c', name: 'Counter', tip: 'Looks like a counter top.' },
+  { sym: 'i', name: 'Island', tip: 'Looks like a kitchen island.' },
+  { sym: 's', name: 'Stove', tip: 'Burners flare up and hurt; ovens below its open sides are hot.' },
+  { sym: 'k', name: 'Sink', tip: 'Looks like a sink.' },
+  { sym: 'f', name: 'Fridge', tip: 'Looks like a fridge. On a wall next to cold floor, it\'s a fridge wall.' },
+  { sym: 'h', name: 'Shelf', tip: 'Looks like a shelf.' },
+  { sym: 'b', name: 'Box', tip: 'Looks like a box.' },
+  { sym: 'w', name: 'Cold floor', tip: 'Walk-in fridge floor: you slow down the longer you stay. Floor cells only.' },
+  { sym: 'g', name: 'Grease', tip: 'Grease spill: you slide. Floor cells only.' },
+];
+
 /** Cells with something solid on them (you jump onto some; mixers and cookers are hazards). */
 export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'];
 /** Cells you can stand on (at the cell's height from the heights grid). */
@@ -370,6 +420,12 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
 }
 
 /** Cells you can stand on. */
+/** A thing's name for messages, e.g. 'moldyDough' -> 'Moldy Dough'. */
+function thingName(type) {
+  const sym = Object.keys(SYMBOLS).find((k) => SYMBOLS[k].thing === type);
+  return PIECES.find((p) => p.sym === sym)?.name ?? type;
+}
+
 export function isWalkable(cell) {
   return SURFACES.includes(cell);
 }
@@ -387,7 +443,7 @@ export function checkLevel(level, limits, moves = {}) {
   for (const t of level.things) {
     if (t.type === 'start') continue;
     if (!reach.has(t.row * level.width + t.col)) {
-      problems.push(`${level.where(t.row, t.col)}: the ${t.type} can't be reached from the start (walking, jumping, ladders or toaster pads).`);
+      problems.push(`${level.where(t.row, t.col)}: the ${thingName(t.type)} can't be reached from the start (walking, jumping, ladders or toaster pads).`);
     }
   }
   // Traps: places you can get to but can't get back out of to the recipe and exit.

@@ -57,6 +57,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 5, Kitchen hazards: stove burners that flare in a wave, hot ovens under the stoves, walk-in fridges that slow you (and enemies), mixer blades with knockback, grease spills, pressure cookers that blow up and chain, hazards that hurt enemies too, and a par time per map with bonus coins (10/15/20) on the Level Complete screen and a HUD timer that only runs while playing.
 - Step 6, New enemies: Yeast Bombs that swell and pop (and pop early when shot), Stale Loaves that slam you back, Sprinkle Swarms of 5, flying Cream Puffs that dive from above, new map letters (y, l, z, u) with level limits, all 3 levels restocked, and a retune checked with a bot that misses about half its shots.
 - Step 7, Boss: The Burnt Loaf guards the level 3 recipe on a new wide top-shelf arena. It throws rolling pins, slams out shockwaves you jump over, and calls in Moldy Dough, and gets faster with combos at half health. It has a big health bar, can't be hurt before the fight starts, keeps throwing pins if you snipe from off its platform, and goes back to full health if you die. Also a glass dome over the recipe, a checkpoint at the arena ladder, a G map symbol with checker rules, and par 240 s for level 3.
+- Step 8, Level builder: Settings → Level Builder. It has a top-down grid editor for pieces, heights and looks, with undo and live level checks outlined on the grid. Test Play uses your shop gear, and custom levels give no coins or progress. Levels are saved in the browser by hidden id, with copy/paste map text and download/load as safe-named .txt files. Zane's Levels come from src/levels/custom/ and are checked by check-levels.
 
 ## Steps
 
@@ -121,7 +122,7 @@ Things that hurt or slow you but aren't enemies:
 - It gets faster and meaner at half health.
 - Beating it is required for the You Win screen.
 
-### Step 8: Level builder
+### Step 8: Level builder (done)
 - The Settings menu gets a Level Builder button.
 - A top down grid editor. Pick any map piece from a palette and click or drag to paint cells, including floor heights, ladders, ramps and stairs. Set the level name and par time.
 - A Test Play button that plays the level right away.
