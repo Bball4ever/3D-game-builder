@@ -58,6 +58,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 6, New enemies: Yeast Bombs that swell and pop (and pop early when shot), Stale Loaves that slam you back, Sprinkle Swarms of 5, flying Cream Puffs that dive from above, new map letters (y, l, z, u) with level limits, all 3 levels restocked, and a retune checked with a bot that misses about half its shots.
 - Step 7, Boss: The Burnt Loaf guards the level 3 recipe on a new wide top-shelf arena. It throws rolling pins, slams out shockwaves you jump over, and calls in Moldy Dough, and gets faster with combos at half health. It has a big health bar, can't be hurt before the fight starts, keeps throwing pins if you snipe from off its platform, and goes back to full health if you die. Also a glass dome over the recipe, a checkpoint at the arena ladder, a G map symbol with checker rules, and par 240 s for level 3.
 - Step 8, Level builder: Settings → Level Builder. It has a top-down grid editor for pieces, heights and looks, with undo and live level checks outlined on the grid. Test Play uses your shop gear, and custom levels give no coins or progress. Levels are saved in the browser by hidden id, with copy/paste map text and download/load as safe-named .txt files. Zane's Levels come from src/levels/custom/ and are checked by check-levels.
+- Step 8b, Publish levels: Settings has a hidden Publisher Key field with Forget Key. With a key saved, the builder can publish a checked level to src/levels/custom/ on GitHub (replace or rename on a name clash) and unpublish Zane's Levels with an "Are you sure?". The deploy runs check-levels first, and broken custom files show as broken instead of crashing.
 
 ## Steps
 
@@ -133,7 +134,7 @@ Things that hurt or slow you but aren't enemies:
 - Download and Load buttons that save a custom level as a .txt file and load one back in, so levels can be backed up and shared. A downloaded level uses the same format as the real level files, so it can be added to the main game later.
 - Approved custom levels go in src/levels/custom/ in the repo and show up for everyone in a "Zane's Levels" list in the Level Builder menu, separate from the main levels. They don't give coins, like other custom levels.
 
-### Step 8b: Publish levels
+### Step 8b: Publish levels (done)
 - A Publish button in the Level Builder that saves the level straight into src/levels/custom/ in the GitHub repo, so it shows up in Zane's Levels for everyone after the site redeploys.
 - Publishing needs a GitHub access key. Settings gets a Publisher Key field where I paste it once. The field hides what's typed, and there's a Forget Key button.
 - The key is only saved in my browser. It never goes in the game's code or the repo, and it's only ever sent to GitHub.
@@ -142,6 +143,14 @@ Things that hurt or slow you but aren't enemies:
 - If a level with the same name already exists, ask whether to replace it or rename it.
 - An Unpublish button that removes a level from Zane's Levels, with an "Are you sure?" check.
 - The Publish and Unpublish buttons only show up when a key is saved.
+
+### Step 8c: Doors
+- Doors that open automatically when I get within a set distance, and close again a few seconds after I leave. The distance and timing go in the config.
+- A new map symbol for doors, placed in a gap between two walls. Add it to the legend, the checker and the Level Builder palette.
+- Bakery look, like a swinging kitchen door or a cabinet door that slides up.
+- A closed door blocks shots, enemy sight and movement. A door never closes on me or an enemy standing in the doorway.
+- Pathfinding, the reachability check and the trap check all understand doors.
+- Ask me whether enemies can open doors too, and give me options.
 
 ### Step 9: More guns
 Ask me to confirm the names first.

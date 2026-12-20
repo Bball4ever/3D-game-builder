@@ -168,7 +168,9 @@ button.danger:hover { background: #a8332c; }
 .b-row .b-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-row .b-info { color: #8a93a3; font-size: 12px; }
 .b-row button { padding: 6px 10px; font-size: 13px; }
+.b-row button:disabled, .b-modal button:disabled { opacity: 0.45; cursor: not-allowed; background: #3a4150; }
 .b-row .b-bad { color: #ff9a8a; font-size: 12px; }
+.b-row.broken .b-info { color: #ff9a8a; white-space: normal; max-width: 50%; }
 
 .builder-editor { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .b-top {
@@ -209,3 +211,11 @@ button.danger:hover { background: #a8332c; }
 .b-problem:hover { background: #4a2a2f; }
 .b-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
 .b-modal textarea { font: 12px ui-monospace, monospace; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 6px; resize: vertical; }
+
+/* Publisher Key (Settings) and Publish */
+.publish-key { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a4150; display: flex; flex-direction: column; gap: 6px; }
+.publish-key h3 { margin: 0; }
+.publish-key input { flex: 1; min-width: 0; font: 13px ui-monospace, monospace; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 6px 8px; }
+.publish-key .good { flex: 1; color: #7fe08a; }
+.b-rename { display: flex; align-items: center; gap: 8px; }
+.b-rename input { flex: 1; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 6px 8px; }

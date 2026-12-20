@@ -24,6 +24,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # A broken level (say a published one) stops the deploy here, so the
+      # site keeps the last good version.
+      - run: npm run check-levels
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
