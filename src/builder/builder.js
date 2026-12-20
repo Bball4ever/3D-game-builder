@@ -7,6 +7,7 @@ import { HEIGHT_NAMES, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from 
 import { checkModel, levelFromText } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
 import { MapTextError, cloneModel, modelToText, resizeModel, safeFileName, starterModel, textToModel } from './mapText.js';
+import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -83,6 +84,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     root.hidden = false;
     editorView.hidden = true;
     menuView.hidden = false;
+    $('bMenuMessage').textContent = '';
     renderMenu();
   }
 
@@ -164,19 +166,54 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     });
     $('bMyList').replaceChildren(...(mine.length ? mine : [empty('No levels yet. Click New Level to make one.')]));
     const zane = CUSTOM_LEVELS.map((z) => {
-      const level = levelFromText(z.text, z.file);
+      const level = z.level;
       const play = button('Play', () => level && onPlay(level, { source: 'zane', id: z.file }), 'primary');
       play.disabled = !level;
+      const size = sizeOf(z.text);
       const copy = button('Copy to My Levels', () => {
         const newOne = newId();
         saveLevel(newOne, z.text);
         openEditor(newOne);
       });
-      const r = row(z.level.name, sizeOf(z.text), play, copy);
+      copy.disabled = !size; // can't be read into the editor at all
+      const extra = [];
+      if (hasKey()) {
+        const un = button('Unpublish', () => {
+          // "Are you sure?" in place of the buttons.
+          r.replaceChildren(
+            ...[`Unpublish "${z.name}"? It's removed from Zane's Levels for everyone.`].map((t) => Object.assign(document.createElement('span'), { className: 'b-name', textContent: t })),
+            button('Cancel', renderMenu),
+            button('Yes, unpublish', () => doUnpublish(z, r), 'danger'),
+          );
+        });
+        extra.push(un);
+      }
+      const info = z.error ? `Broken, can't be played: ${z.error}` : gone.has(z.file) ? 'Unpublished. Gone after the site updates.' : size;
+      const r = row(z.name, info, play, copy, ...extra);
       r.dataset.file = z.file;
+      if (z.error) r.classList.add('broken');
       return r;
     });
-    $('bZaneList').replaceChildren(...(zane.length ? zane : [empty('None yet. Approved levels show up here for everyone.')]));
+    $('bZaneList').replaceChildren(...(zane.length ? zane : [empty('None yet. Published levels show up here for everyone.')]));
+  }
+
+  // --- Unpublish (Zane's Levels) ---------------------------------------------
+  const gone = new Set(); // unpublished this visit, still in the list until the site updates
+  function menuMessage(text) {
+    $('bMenuMessage').textContent = text;
+  }
+  async function doUnpublish(z, r) {
+    r.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    menuMessage(`Unpublishing "${z.name}"...`);
+    try {
+      const removed = await unpublish(z.file, z.name);
+      gone.add(z.file);
+      menuMessage(removed ? `Removed "${z.name}". It disappears for everyone after the site updates (a few minutes).` : `"${z.name}" was already removed. It disappears after the site updates.`);
+    } catch (e) {
+      if (!(e instanceof PublishError)) throw e;
+      menuMessage(`Couldn't unpublish: ${e.message}`);
+    }
+    renderMenu();
   }
 
   $('bNewBtn').addEventListener('click', () => {
@@ -513,7 +550,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
   window.addEventListener('keydown', (e) => {
-    if (root.hidden || editorView.hidden || !$('bPasteBox').hidden) return;
+    if (root.hidden || editorView.hidden || !$('bPasteBox').hidden || !$('bPublishBox').hidden) return;
     if (e.code === 'Space' && !typing()) {
       spaceDown = true;
       e.preventDefault();
@@ -770,6 +807,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const test = $('bTestBtn');
     test.disabled = n > 0;
     test.textContent = n > 0 ? 'Test Play (fix problems first)' : 'Test Play';
+    updatePublishButton();
     setPulse(result.problems.some((p) => p.row !== null) && !root.hidden);
     draw();
     return result;
@@ -804,6 +842,147 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     stopChecks();
     openMenu();
   });
+
+  // --- Publish ---------------------------------------------------------------
+  // Only shown with a Publisher Key saved, and only once the level passes
+  // the checks (same rule as Test Play).
+  function updatePublishButton() {
+    const pub = $('bPublishBtn');
+    pub.hidden = !hasKey();
+    const bad = !result || !result.level || result.problems.length > 0;
+    pub.disabled = bad;
+    pub.textContent = bad ? 'Publish (fix problems first)' : 'Publish';
+  }
+
+  const pubBox = {
+    show(text, buttons = [], rename = false) {
+      $('bPublishBox').hidden = false;
+      $('bPublishText').textContent = text;
+      for (const b of ['bPublishRename', 'bPublishReplace', 'bPublishGo']) $(b).hidden = !buttons.includes(b);
+      $('bPublishCancel').textContent = buttons.length || rename ? 'Cancel' : 'Close';
+      $('bPublishCancel').disabled = false;
+      $('bRenameRow').hidden = !rename;
+      if (rename) {
+        $('bRenameInput').value = model.name;
+        $('bRenameInput').focus();
+        $('bRenameInput').select();
+      }
+    },
+    busy(text) {
+      this.show(text);
+      $('bPublishCancel').disabled = true;
+    },
+    hide() {
+      $('bPublishBox').hidden = true;
+    },
+  };
+  let clash = null; // { file, sha } of the level file this one would replace
+
+  /** Look on GitHub for a level with this file name, then publish or ask. */
+  async function startPublish() {
+    save();
+    const r = runChecks();
+    if (r.problems.length || !r.level) {
+      message('Fix the problems in the list first.');
+      return;
+    }
+    const name = model.name.trim();
+    const file = safeFileName(name);
+    pubBox.busy(`Checking Zane's Levels on GitHub for ${file}...`);
+    let files;
+    try {
+      files = await listPublished();
+    } catch (e) {
+      return failed(e);
+    }
+    clash = files.find((f) => f.file === file) ?? null;
+    if (clash) {
+      pubBox.show(`There's already a level saved as ${file} in Zane's Levels. Replace it with "${name}", or rename yours?`, ['bPublishRename', 'bPublishReplace']);
+      return;
+    }
+    await sendIt(null);
+  }
+
+  async function sendIt(sha) {
+    const name = model.name.trim();
+    const file = safeFileName(name);
+    pubBox.busy(`Publishing "${name}" as ${file}...`);
+    try {
+      await publish(file, modelToText(model).text, name, sha);
+    } catch (e) {
+      return failed(e);
+    }
+    pubBox.show(`Published "${name}"! It shows up in Zane's Levels for everyone in a few minutes, after the site updates.`);
+    message(`Published as ${file}.`);
+  }
+
+  function failed(e) {
+    if (!(e instanceof PublishError)) {
+      pubBox.hide();
+      throw e;
+    }
+    pubBox.show(`Couldn't publish: ${e.message} Nothing was changed.`);
+  }
+
+  $('bPublishBtn').addEventListener('click', () => startPublish());
+  $('bPublishCancel').addEventListener('click', () => pubBox.hide());
+  $('bPublishReplace').addEventListener('click', () => sendIt(clash?.sha ?? null));
+  $('bPublishRename').addEventListener('click', () => {
+    pubBox.show('Pick a new name for your level. It\'s renamed in My Levels too.', ['bPublishGo'], true);
+  });
+  $('bPublishGo').addEventListener('click', () => {
+    const name = $('bRenameInput').value.trim();
+    if (!name) {
+      $('bPublishText').textContent = 'Type a name first.';
+      return;
+    }
+    if (name !== model.name) {
+      remember();
+      model.name = name;
+      syncFields();
+      changed();
+    }
+    startPublish();
+  });
+  $('bRenameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('bPublishGo').click();
+  });
+
+  // --- Publisher Key (in Settings) ------------------------------------------
+  function showKeyState() {
+    $('keyEntry').hidden = hasKey();
+    $('keySaved').hidden = !hasKey();
+    $('publisherKey').value = '';
+  }
+  $('saveKeyBtn').addEventListener('click', async () => {
+    const btn = $('saveKeyBtn');
+    btn.disabled = true;
+    $('keyMessage').textContent = 'Checking the key with GitHub...';
+    try {
+      await saveKey($('publisherKey').value);
+      $('keyMessage').textContent = 'The Level Builder now has Publish and Unpublish buttons.';
+      showKeyState();
+    } catch (e) {
+      if (!(e instanceof PublishError)) throw e;
+      $('keyMessage').textContent = `Not saved: ${e.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('publisherKey').addEventListener('keydown', (e) => {
+    e.stopPropagation(); // typing here never controls the game
+    if (e.key === 'Enter') $('saveKeyBtn').click();
+  });
+  $('forgetKeyBtn').addEventListener('click', () => {
+    forgetKey();
+    showKeyState();
+    $('keyMessage').textContent = 'Key forgotten. It\'s no longer saved in this browser.';
+  });
+  $('settingsBtn').addEventListener('click', () => {
+    $('keyMessage').textContent = '';
+    showKeyState();
+  });
+  showKeyState();
 
   // --- Sharing ---------------------------------------------------------------
   /** Replace the level with one read from text (paste or file). Returns an error message or null. */

@@ -106,6 +106,15 @@ export const CONFIG = {
     maxZoom: 60,
   },
 
+  // Publish levels (Level Builder → Publish): where published levels go on
+  // GitHub. Not secret. The Publisher Key is saved in the browser only.
+  publish: {
+    owner: 'Bball4ever',
+    repo: '3D-game-builder',
+    branch: 'main', // publishing here redeploys the site
+    folder: 'src/levels/custom', // the only folder the game ever writes to
+  },
+
   levelLimits: {
     maxSpitterShare: 0.25, // at most this share of a level's enemies are Crumb Spitters
     maxSpitters: 3, // and never more than this many per level

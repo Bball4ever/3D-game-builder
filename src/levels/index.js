@@ -3,8 +3,8 @@
 import level1 from './level1.txt?raw';
 import level2 from './level2.txt?raw';
 import level3 from './level3.txt?raw';
-import { parseLevel } from './parseLevel.js';
-import { PARSE_OPTIONS } from '../config.js';
+import { checkLevel, parseLevel } from './parseLevel.js';
+import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../config.js';
 
 const SOURCES = [
   ['level1.txt', level1],
@@ -17,18 +17,27 @@ export const LEVELS = SOURCES.map(([file, text]) => parseLevel(text, file, PARSE
 /**
  * Zane's Levels: approved custom levels in src/levels/custom/. Drop a .txt
  * there and it shows up in the Level Builder menu (they never give coins).
- * `npm run check-levels` checks them too, so a broken one is skipped here.
+ * `npm run check-levels` checks them too. A file that can't be read or fails
+ * the checks for any reason is kept with `level: null` and an `error`, so the
+ * menu can show it as broken instead of the game crashing.
+ * Each entry: { file, name, text, level, error }.
  */
 const CUSTOM_SOURCES = import.meta.glob('./custom/*.txt', { query: '?raw', import: 'default', eager: true });
 
 export const CUSTOM_LEVELS = Object.entries(CUSTOM_SOURCES)
   .sort(([a], [b]) => a.localeCompare(b))
-  .flatMap(([path, text]) => {
-    const file = path.replace('./', '');
+  .map(([path, raw]) => {
+    const file = path.replace('./custom/', '').replace('./', '');
+    const text = typeof raw === 'string' ? raw : '';
+    const name = /^\s*name:\s*(.+)$/m.exec(text)?.[1].trim() || file;
     try {
-      return [{ file, text, level: parseLevel(text, file, PARSE_OPTIONS) }];
+      const level = parseLevel(text, file, PARSE_OPTIONS);
+      const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
+      if (problems.length) throw new Error(problems[0]);
+      return { file, name: level.name, text, level, error: null };
     } catch (e) {
-      console.warn(`Skipping ${file}: ${e.message}`);
-      return [];
+      const error = String(e?.message ?? e).replace(/^[^:]*\.txt(, line \d+(, column \d+)?)?: /, (m, at) => (at ? `${at.slice(2)}: ` : ''));
+      console.warn(`Zane's Levels: skipping ${file}: ${error}`);
+      return { file, name, text, level: null, error };
     }
   });

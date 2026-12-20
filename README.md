@@ -63,7 +63,11 @@ You can also make levels in the game: **Settings → Level Builder**.
   - Copy Map Text and Paste Map Text share a level as text.
   - Download saves a `.txt` file in the same format as the real level files, with a safe file name.
   - Load opens one back up.
-- **Zane's Levels:** approved levels go in `src/levels/custom/` and show up for everyone in the Level Builder menu. `npm run check-levels` checks them too.
+- **Zane's Levels:** approved levels go in `src/levels/custom/` and show up for everyone in the Level Builder menu. `npm run check-levels` checks them too. A file there that can't be read is shown as broken instead of crashing the game.
+- **Publishing:** with a Publisher Key saved (Settings → Publisher Key), the editor has a Publish button and Zane's Levels rows have Unpublish. Publish saves the level straight into `src/levels/custom/` on `main`, and it shows up for everyone after the site redeploys (a few minutes).
+  - The key is a fine grained GitHub token for this repo only, with **Contents: Read and write** (GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens).
+  - It's saved only in your browser and only sent to `api.github.com`. Forget Key removes it.
+  - The deploy runs `npm run check-levels` first, so a broken level never goes live: the site keeps the last good version until it's fixed.
 
 ## Develop
 ```bash
@@ -100,5 +104,5 @@ npm run dev
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/levels/custom/` | Zane's Levels: approved custom levels, shown in the Level Builder menu. |
-| `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`) and saving custom levels in the browser (`customLevels.js`). |
+| `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`), saving custom levels in the browser (`customLevels.js`) and publishing to GitHub (`publisher.js`). |
 | `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |

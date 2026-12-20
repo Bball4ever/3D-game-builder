@@ -142,6 +142,19 @@
           <button id="backBtn" class="primary">Back</button>
         </div>
         <button id="builderBtn">Level Builder</button>
+        <div class="publish-key">
+          <h3>Publisher Key</h3>
+          <p class="hint">Lets the Level Builder publish levels to Zane's Levels. It's saved only in this browser and only ever sent to GitHub.</p>
+          <div id="keyEntry" class="row">
+            <input id="publisherKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..." aria-label="Publisher Key" />
+            <button id="saveKeyBtn">Save Key</button>
+          </div>
+          <div id="keySaved" class="row" hidden>
+            <span class="good">Key saved.</span>
+            <button id="forgetKeyBtn">Forget Key</button>
+          </div>
+          <p id="keyMessage" class="hint" aria-live="polite"></p>
+        </div>
         <div class="danger-zone">
           <button id="resetProgressBtn" class="danger">Reset Progress</button>
           <div id="resetConfirm" hidden>
@@ -169,6 +182,7 @@
           <div id="bMyList" class="b-list"></div>
           <h3>Zane's Levels</h3>
           <div id="bZaneList" class="b-list"></div>
+          <p id="bMenuMessage" class="hint" aria-live="polite"></p>
         </div>
       </div>
 
@@ -188,6 +202,7 @@
           <button id="bDownloadBtn">Download</button>
           <button id="bLoadBtn">Load</button>
           <input id="bFile" type="file" accept=".txt,text/plain" hidden />
+          <button id="bPublishBtn" hidden>Publish</button>
           <button id="bTestBtn" class="primary">Test Play</button>
           <button id="bBackBtn">Back</button>
         </div>
@@ -208,6 +223,19 @@
             <p id="bStatus" class="b-status"></p>
             <div id="bProblems" class="b-problems"></div>
             <p id="bMessage" class="hint" aria-live="polite"></p>
+          </div>
+        </div>
+        <div id="bPublishBox" class="b-modal" hidden>
+          <div class="panel wide">
+            <h2>Publish</h2>
+            <p id="bPublishText" class="hint" aria-live="polite"></p>
+            <label id="bRenameRow" class="b-rename" hidden>New name <input id="bRenameInput" type="text" maxlength="40" /></label>
+            <div class="row">
+              <button id="bPublishCancel">Cancel</button>
+              <button id="bPublishRename" hidden>Rename mine</button>
+              <button id="bPublishReplace" class="danger" hidden>Replace it</button>
+              <button id="bPublishGo" class="primary" hidden>Publish</button>
+            </div>
           </div>
         </div>
         <div id="bPasteBox" class="b-modal" hidden>
