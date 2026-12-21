@@ -599,7 +599,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (input.pressed('gun2')) guns.select(1);
     if (input.pressed('nextGun')) guns.cycle(1);
     if (input.pressed('prevGun')) guns.cycle(-1);
-    const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'));
+    const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'), input.pressed('reload'));
     if (fired) shoot(fired);
     rockets.tick(dt, enemyHitT);
     lvl.time += dt;

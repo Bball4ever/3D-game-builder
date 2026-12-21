@@ -10,7 +10,7 @@ const A = CONFIG.armor;
 
 /** Shop guns in display order (the pistol is always owned). */
 export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter'];
-export const GUN_STATS = ['damage', 'fireRate', 'ammo'];
+export const GUN_STATS = ['damage', 'fireRate', 'ammo', 'reload'];
 export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
@@ -65,7 +65,7 @@ const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
 /**
  * Shop items are strings:
  *   'gun:<id>'               buy a gun
- *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo)
+ *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo, reload)
  *   'health' | 'speed'       player upgrades
  *   'armor'                  next armor level
  */
@@ -82,7 +82,7 @@ export function itemLevel(item) {
 export function itemMaxLevel(item) {
   const [kind, a, b] = item.split(':');
   if (kind === 'gun') return 1;
-  if (kind === 'up') return a === 'pistol' && b === 'ammo' ? 0 : MAX_UPGRADE;
+  if (kind === 'up') return MAX_UPGRADE;
   if (kind === 'armor') return A.levels.length;
   return MAX_UPGRADE;
 }
@@ -109,7 +109,7 @@ export function buy(item) {
     state.guns = GUN_IDS.filter((id) => id === a || state.guns.includes(id));
     if (!state.loadout) state.loadout = a; // your first gun is picked for you
   } else if (kind === 'up') {
-    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, ...state.gunUpgrades[a] };
+    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, ...state.gunUpgrades[a] };
     state.gunUpgrades[a][b]++;
   } else if (kind === 'health' || kind === 'speed' || kind === 'armor') {
     state[kind]++;
@@ -129,15 +129,26 @@ export function setLoadout(gunId) {
   save();
 }
 
-/** A gun's numbers after upgrades. `ammo` is the capacity (null = unlimited). */
+/** Magazine size at an ammo upgrade level: small ones grow 1 round a level, bigger ones by `ammoStep`. */
+export function magSize(mag, level) {
+  return mag <= U.smallMag ? mag + level : Math.round(mag * (1 + U.ammoStep * level));
+}
+
+/**
+ * A gun's numbers after upgrades: `mag` (shots per magazine), `reserve` (spare
+ * ammo, null = unlimited) and `reloadTime`.
+ */
 export function gunStats(gunId) {
   const base = G[gunId];
+  const ammoLevel = gunLevel(gunId, 'ammo');
   return {
     ...base,
     id: gunId,
     damage: base.damage * (1 + U.damageStep * gunLevel(gunId, 'damage')),
     fireInterval: base.fireInterval / (1 + U.fireRateStep * gunLevel(gunId, 'fireRate')),
-    ammo: base.ammo === null ? null : Math.round(base.ammo * (1 + U.ammoStep * gunLevel(gunId, 'ammo'))),
+    mag: magSize(base.mag, ammoLevel),
+    reserve: base.reserve === null ? null : Math.round(base.reserve * (1 + U.ammoStep * ammoLevel)),
+    reloadTime: base.reloadTime * (1 - U.reloadStep * gunLevel(gunId, 'reload')),
   };
 }
 

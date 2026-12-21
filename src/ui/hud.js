@@ -31,6 +31,9 @@ export function createHud() {
   const armorText = $('armorText');
   const gunName = $('gunName');
   const ammoText = $('ammoText');
+  const magText = $('magText');
+  const reserveText = $('reserveText');
+  const reloadRing = $('reloadRing');
   const bossBar = $('bossBar');
   const bossName = $('bossName');
   const bossFill = $('bossFill');
@@ -86,8 +89,18 @@ export function createHud() {
         armorFill.style.width = armorPct;
       }
       set(gunName, 'gun', gun.name);
-      set(ammoText, 'ammo', gun.ammo === null ? '∞' : `${gun.ammo} / ${gun.maxAmmo}`);
-      ammoText.classList.toggle('empty', gun.ammo === 0);
+      // Magazine / reserve, like "2 / 22" (the pistol's reserve is unlimited).
+      set(magText, 'mag', String(gun.mag));
+      set(reserveText, 'reserve', gun.reserve === null ? '∞' : String(gun.reserve));
+      magText.classList.toggle('empty', gun.mag === 0);
+      ammoText.classList.toggle('empty', gun.mag === 0 && gun.reserve === 0);
+      // Reload circle around the crosshair.
+      reloadRing.hidden = gun.reload === null;
+      const reloadK = gun.reload === null ? '' : gun.reload.toFixed(2);
+      if (shown.reloadK !== reloadK) {
+        shown.reloadK = reloadK;
+        if (gun.reload !== null) reloadRing.style.setProperty('--k', reloadK);
+      }
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);
       set(parTimer, 'timer', `${formatTime(time)} / par ${formatTime(par)}`);

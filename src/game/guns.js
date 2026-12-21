@@ -150,7 +150,7 @@ function makeShape(scene, [shape, opts]) {
 
 /**
  * The guns you carry: the pistol (slot 1) plus your loadout pick (slot 2).
- * Handles view models, fire timing, ammo, switching, the muzzle flash and the
+ * Handles view models, fire timing, magazines and reloading, switching, the muzzle flash and the
  * impact spark. What a shot hits is worked out by the game (see game.js).
  * Every mesh and the one flash light are created once and reused.
  */
@@ -193,7 +193,7 @@ export function createGuns(scene, camera) {
   impact.isPickable = false;
   impact.isVisible = false;
 
-  let carried = []; // [{ id, stats, ammo }]
+  let carried = []; // [{ id, stats, mag, reserve, reloadLeft }] (reserve null = unlimited)
   let activeIndex = 0;
   let visible = true;
   let cooldown = 0;
@@ -219,9 +219,26 @@ export function createGuns(scene, camera) {
     }
   }
 
-  /** Switch to slot `index` (0 = pistol). */
+  /** Can this gun reload: a magazine that isn't full and some reserve left? */
+  const canReload = (gun) => gun.mag < gun.stats.mag && (gun.reserve === null || gun.reserve > 0);
+
+  function startReload(gun) {
+    gun.reloadLeft = gun.stats.reloadTime;
+  }
+
+  /** Reload done: fill the magazine from the reserve. */
+  function finishReload(gun) {
+    gun.reloadLeft = 0;
+    const want = gun.stats.mag - gun.mag;
+    const take = gun.reserve === null ? want : Math.min(want, gun.reserve);
+    gun.mag += take;
+    if (gun.reserve !== null) gun.reserve -= take;
+  }
+
+  /** Switch to slot `index` (0 = pistol). Switching cancels a reload. */
   function select(index) {
     if (index === activeIndex || !carried[index]) return;
+    if (carried[activeIndex]) carried[activeIndex].reloadLeft = 0;
     activeIndex = index;
     switchTimer = G.switchTime;
     shotBuffer = 0;
@@ -229,12 +246,15 @@ export function createGuns(scene, camera) {
     showActive();
   }
 
-  /** Place the gun in hand: recoil kick, dip while switching, slide while scoped. */
+  /** Place the gun in hand: recoil kick, dip while switching or reloading, slide while scoped. */
   function pose() {
     const gun = carried[activeIndex];
     const root = models[gun?.id]?.root;
     if (!root) return;
-    const dip = switchTimer > 0 ? (switchTimer / G.switchTime) * 0.25 : 0;
+    // Reloading: the gun dips down and tilts, then comes back up.
+    const r = gun.reloadLeft > 0 ? Math.sin(Math.PI * (1 - gun.reloadLeft / gun.stats.reloadTime)) : 0;
+    const dip = (switchTimer > 0 ? (switchTimer / G.switchTime) * 0.25 : 0) + r * G.reloadDip;
+    root.rotation.z = r * 0.5;
     const kick = gun.stats.recoilKick ?? 0.06;
     const bx = REST.x + (SCOPED.x - REST.x) * scopeK;
     const by = REST.y + (SCOPED.y - REST.y) * scopeK;
@@ -256,7 +276,7 @@ export function createGuns(scene, camera) {
         .filter(Boolean)
         .map((id) => {
           const stats = gunStats(id);
-          return { id, stats, ammo: stats.ammo };
+          return { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0 };
         });
       activeIndex = 0;
       reset();
@@ -268,10 +288,11 @@ export function createGuns(scene, camera) {
       if (carried.length > 1) select((activeIndex + step + carried.length) % carried.length);
     },
     /**
-     * Advance timers. `pressed`: Shoot went down this step; `held`: it's held.
+     * Advance timers. `pressed`: Shoot went down this step; `held`: it's held;
+     * `reloadPressed`: Reload went down this step.
      * Returns the stats of the gun that fired this step, or null.
      */
-    tick(dt, pressed, held) {
+    tick(dt, pressed, held, reloadPressed = false) {
       cooldown = Math.max(0, cooldown - dt);
       if (pressed) shotBuffer = G.shotBuffer;
       const gun = carried[activeIndex];
@@ -280,16 +301,27 @@ export function createGuns(scene, camera) {
         switchTimer = Math.max(0, switchTimer - dt);
       } else if (gun) {
         const wants = shotBuffer > 0 || (gun.stats.auto && held);
-        if (wants && cooldown === 0 && gun.ammo !== 0) {
+        if (gun.reloadLeft > 0) {
+          gun.reloadLeft -= dt;
+          if (gun.reloadLeft <= 0) finishReload(gun);
+        } else if (reloadPressed && canReload(gun)) {
+          startReload(gun);
+        } else if (wants && cooldown === 0 && gun.mag > 0) {
           fired = gun.stats;
-          if (gun.ammo !== null) gun.ammo--;
+          gun.mag--;
           shotBuffer = 0;
           cooldown = gun.stats.fireInterval;
           flashTimer = G.flashTime;
           recoil = 1;
+          // The last shot in the magazine starts a reload on its own.
+          if (gun.mag === 0 && canReload(gun)) startReload(gun);
+        } else if (pressed && gun.mag === 0 && canReload(gun)) {
+          // Shoot on an empty magazine (after a cancelled reload, say) reloads.
+          shotBuffer = 0;
+          startReload(gun);
         }
-        // Out of ammo: switch back to the pistol after a moment.
-        if (gun.ammo === 0 && activeIndex !== 0) {
+        // Magazine and reserve both empty: switch back to the pistol after a moment.
+        if (gun.mag === 0 && gun.reserve === 0 && activeIndex !== 0) {
           emptyTimer += dt;
           if (emptyTimer >= G.emptySwitchDelay) select(0);
         }
@@ -313,26 +345,38 @@ export function createGuns(scene, camera) {
       if (hiddenByScope() !== wasHidden) showActive();
       pose();
     },
-    /** The gun in hand: { id, name, ammo, maxAmmo } (ammo null = unlimited). */
+    /**
+     * The gun in hand: { id, name, mag, magSize, reserve (null = unlimited),
+     * maxReserve, reload (0..1 while reloading, else null), slot }.
+     */
     get active() {
       const gun = carried[activeIndex];
-      return { id: gun.id, name: gun.stats.name, ammo: gun.ammo, maxAmmo: gun.stats.ammo, slot: activeIndex };
+      return {
+        id: gun.id,
+        name: gun.stats.name,
+        mag: gun.mag,
+        magSize: gun.stats.mag,
+        reserve: gun.reserve,
+        maxReserve: gun.stats.reserve,
+        reload: gun.reloadLeft > 0 ? 1 - gun.reloadLeft / gun.stats.reloadTime : null,
+        slot: activeIndex,
+      };
     },
     get carried() {
       return carried;
     },
-    /** Can an ammo pickup be used (carrying a second gun that isn't full)? */
+    /** Can an ammo pickup be used (carrying a second gun whose reserve isn't full)? */
     canTakeAmmo() {
       const gun = carried[1];
-      return !!gun && gun.ammo < gun.stats.ammo;
+      return !!gun && gun.reserve < gun.stats.reserve;
     },
-    /** Refill the second gun by a share of its capacity. Returns { name, added }. */
+    /** Add a share of the second gun's full reserve to its reserve. Returns { name, added }. */
     addAmmo(share) {
       const gun = carried[1];
       if (!gun) return { name: '', added: 0 };
-      const before = gun.ammo;
-      gun.ammo = Math.min(gun.stats.ammo, gun.ammo + Math.ceil(gun.stats.ammo * share));
-      return { name: gun.stats.name, added: gun.ammo - before };
+      const before = gun.reserve;
+      gun.reserve = Math.min(gun.stats.reserve, gun.reserve + Math.ceil(gun.stats.reserve * share));
+      return { name: gun.stats.name, added: gun.reserve - before };
     },
     /** World position of the gun-in-hand's muzzle (where shots are drawn from). */
     muzzleWorld() {

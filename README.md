@@ -18,6 +18,8 @@ Both get faster and angrier at half health.
 - Left Shift to scope: every gun zooms in (the Piping Bag Sniper the most, with a round scope view). Settings lets you rebind it and pick **Hold to zoom** or **Press to switch on and off**. Switching guns, dying or pausing drops you out of the scope.
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
+- **Reloading:** every gun fires from a magazine, then reloads from its spare ammo (the pistol's spare ammo never runs out). R reloads (rebindable in Settings). Emptying the magazine, or pressing Shoot on an empty one, reloads on its own. You can't fire while reloading, and switching guns cancels it. The HUD shows magazine / spare ammo, like `2 / 22`, and a circle fills around the crosshair while you reload. Ammo pickups add spare ammo.
+- **Upgrades** for each gun: damage, fire rate, ammo capacity (a bigger magazine, plus more spare ammo) and reload speed.
 - **Guns** in the shop: Sprinkle Shotgun (30), Whisk Blaster (40), Frosting Thrower (45: short-range spray that slows enemies to half speed for 2 s; the boss only to 80%), Piping Bag Sniper (50: slow, strong, long range), Baguette Launcher (60) and Cookie Cutter Launcher (70: star discs that bounce off walls up to 3 times, so you can hit around corners; your own discs never hurt you).
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
@@ -34,7 +36,7 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `z` | Sprinkle Swarm (a group of 5 small, quick sprinkles) | `u` | Cream Puff (flies over counters and dives at you) |
 | `G` | The Burnt Loaf, boss: it stays on its platform, the floor cells joined to it at the same height (at least 6×6). The fight starts when you step on it, and the recipe must be on it. | `K` | The Frozen Fruitcake, World 2's boss: the same platform rules as `G`. At most 1 boss of either kind per level. |
 | `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
-| `a` | ammo for your second gun | | |
+| `a` | spare ammo for your second gun | | |
 | `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
 | `H` | cereal box (2.8 m, too tall) | space | outside the level |
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
@@ -111,7 +113,7 @@ npm run dev
 | `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |
-| `src/game/guns.js` | The guns you carry: view models, fire timing, ammo, switching, muzzle flash, sliding to the middle while scoped. |
+| `src/game/guns.js` | The guns you carry: view models, fire timing, magazines, spare ammo and reloading, switching, muzzle flash, sliding to the middle while scoped. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
 | `src/game/shots.js` | Flying shots for every gun but the Baguette Launcher, including bouncing Cookie Cutter discs. |
 | `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
