@@ -39,9 +39,10 @@ for (const file of files) {
       const nav = createNav(level, NAV_OPTIONS);
       const you = nav.reachable(level.start.col, level.start.row, 'player');
       const theirs = new Set();
-      // Flying enemies don't walk, so they don't count here.
+      // Flying enemies don't walk, so they don't count here. The rest climb
+      // ladders and ride toaster pads if their type's `climbs` says so.
       for (const t of level.things.filter((x) => ENEMY_TYPES.includes(x.type) && !FLYING_TYPES.includes(x.type))) {
-        for (const k of nav.reachable(t.col, t.row, 'enemy')) theirs.add(k);
+        for (const k of nav.reachable(t.col, t.row, 'enemy', CONFIG[t.type]?.climbs ?? {})) theirs.add(k);
       }
       const safe = [...you].filter((k) => !theirs.has(k)).length;
       const climbers = ['ladder', 'toaster'].map((c) => `${level.cells.flat().filter((x) => x === c).length} ${c}`);
@@ -52,7 +53,7 @@ for (const file of files) {
       }));
       console.log(
         `    tallest floor ${tallest} m, ${climbers.join(', ')}; ` +
-          `enemies can't walk to ${safe} of the ${you.size} cells you can reach; no traps`,
+          `enemies can't get to ${safe} of the ${you.size} cells you can reach; no traps`,
       );
       console.log(`    ramps and stairs: ${runs.join('; ') || 'none'}`);
       // A note only (never a failure, so it can't stop a deploy).

@@ -13,12 +13,12 @@
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
-//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies can't)
+//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies climb it too, slower)
 //   /  cutting board ramp   B  cookbook stairs: a straight line of cells, with a lower floor cell at
 //      one end and a higher one at the other. Leave their heights blank. Ramps can be at most 30
 //      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,
 //      6 m takes 6 cells of ramp or 4 of stairs.
-//   T  toaster pad (launches you about 9 m up)
+//   T  toaster pad (launches you about 9 m up; enemies ride it too, one at a time)
 //   X  mixer (spinning blades hurt and knock you back; jump over them)
 //   U  pressure cooker (shoot it and it blows up, hurting everyone nearby)
 //   D  door: slides up when you get close, shuts a few seconds after you leave; enemies can't

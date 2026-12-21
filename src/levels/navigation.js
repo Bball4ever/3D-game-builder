@@ -2,8 +2,10 @@
 // JavaScript (no Babylon), shared by enemy pathfinding and `npm run check-levels`.
 //
 // Everyone can walk between cells at the same height, go up and down ramps
-// and stairs (long runs of cells that rise a bit per cell), and drop off ledges. Only the player can also jump up, jump a
-// one-cell gap, climb ladders and ride toaster pads.
+// and stairs (long runs of cells that rise a bit per cell), and drop off ledges.
+// Enemies can also climb ladders and ride toaster pads, if their type's
+// `climbs` in the config says so. Only the player can jump up or jump a
+// one-cell gap.
 
 const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door'];
 const RAMPISH = ['ramp', 'stairs'];
@@ -57,11 +59,57 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   /** Where you stand to jump from (c, r): the low edge on a ramp or stairs, to be safe. */
   const standHeight = (c, r) => (RAMPISH.includes(cell(c, r)) ? link(c, r).base : h(c, r));
 
-  /** Cells an enemy can move to in one step from (c, r). */
-  function enemyMoves(c, r, who = 'enemy') {
+  /** The cell a ladder at (c, r) leans on (where climbing it gets you), or null. */
+  function ladderTop(c, r) {
+    const l = link(c, r);
+    return cell(c, r) === 'ladder' && l ? [c + l.dc, r + l.dr] : null;
+  }
+
+  /**
+   * Cells a toaster pad at (c, r) can land you on: anything within
+   * `toasterCells` that isn't too high and has a clear line through the air.
+   */
+  function toasterLandings(c, r) {
+    if (cell(c, r) !== 'toaster') return [];
     const out = [];
-    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr, who)) out.push([c + dc, r + dr]);
+    const hA = standHeight(c, r);
+    const R = Math.floor(toasterCells);
+    for (let dr = -R; dr <= R; dr++) {
+      for (let dc = -R; dc <= R; dc++) {
+        const nc = c + dc;
+        const nr = r + dr;
+        if ((dc === 0 && dr === 0) || Math.hypot(dc, dr) > toasterCells || !isSurface(nc, nr)) continue;
+        if (h(nc, nr) <= hA + toasterHeight - 0.5 && clearFlight(c, r, nc, nr)) out.push([nc, nr]);
+      }
+    }
     return out;
+  }
+
+  /**
+   * Moves an enemy can make from (c, r), as [col, row, kind] with kind
+   * 'walk' (walking, ramps, stairs and drops), 'ladder' or 'toaster'. Ladders
+   * and toaster pads only when `climbs` allows them.
+   */
+  function enemyMoveList(c, r, who = 'enemy', climbs = {}) {
+    const out = [];
+    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr, who)) out.push([c + dc, r + dr, 'walk']);
+    if (!isSurface(c, r)) return out;
+    // A closed door: enemies can't go through those.
+    const shut = (nc, nr) => who !== 'player' && cell(nc, nr) === 'door' && !doorOpen(nc, nr);
+    const add = (nc, nr, kind) => {
+      if (!shut(nc, nr) && !out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr, kind]);
+    };
+    if (climbs.ladders) {
+      const top = ladderTop(c, r);
+      if (top) add(top[0], top[1], 'ladder');
+    }
+    if (climbs.toasters) for (const [nc, nr] of toasterLandings(c, r)) add(nc, nr, 'toaster');
+    return out;
+  }
+
+  /** Cells an enemy can move to in one move from (c, r) (see enemyMoveList). */
+  function enemyMoves(c, r, who = 'enemy', climbs = {}) {
+    return enemyMoveList(c, r, who, climbs).map(([nc, nr]) => [nc, nr]);
   }
 
   /** Does a straight line between two cell centers stay clear of walls? */
@@ -77,12 +125,14 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
 
   /** Cells the player can reach in one move from (c, r). */
   function playerMoves(c, r) {
-    const out = enemyMoves(c, r, 'player');
+    // Walking, ladders and toaster pads, like a climbing enemy...
+    const out = enemyMoves(c, r, 'player', { ladders: true, toasters: true });
     if (!isSurface(c, r)) return out;
     const hA = standHeight(c, r);
     const add = (nc, nr) => {
       if (!out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
     };
+    // ...plus jumps.
     for (const [dc, dr] of ORTHO) {
       const nc = c + dc;
       const nr = r + dr;
@@ -96,27 +146,15 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
       const midLow = inside(nc, nr) && h(nc, nr) <= hA + step;
       if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
     }
-    // Ladder: climb to the cell it leans on.
-    const l = link(c, r);
-    if (cell(c, r) === 'ladder' && l) add(c + l.dc, r + l.dr);
-    // Toaster pad: launch, then steer to anything in range that isn't too high.
-    if (cell(c, r) === 'toaster') {
-      const R = Math.floor(toasterCells);
-      for (let dr = -R; dr <= R; dr++) {
-        for (let dc = -R; dc <= R; dc++) {
-          const nc = c + dc;
-          const nr = r + dr;
-          if (Math.hypot(dc, dr) > toasterCells || !isSurface(nc, nr)) continue;
-          if (h(nc, nr) <= hA + toasterHeight - 0.5 && clearFlight(c, r, nc, nr)) add(nc, nr);
-        }
-      }
-    }
     return out;
   }
 
-  /** Every cell reachable from (c, r) as a Set of keys (row * width + col). */
-  function reachable(c, r, who = 'player') {
-    const moves = who === 'player' ? playerMoves : enemyMoves;
+  /**
+   * Every cell reachable from (c, r) as a Set of keys (row * width + col).
+   * For an enemy, `climbs` says whether it can use ladders and toaster pads.
+   */
+  function reachable(c, r, who = 'player', climbs = {}) {
+    const moves = who === 'player' ? playerMoves : (mc, mr) => enemyMoves(mc, mr, who, climbs);
     const seen = new Set([r * width + c]);
     const queue = [[c, r]];
     while (queue.length) {
@@ -166,5 +204,5 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return isSurface(c, r) && !RAMPISH.includes(cell(c, r)) && Math.abs(h(c, r) - hRef) <= step;
   }
 
-  return { width, height, inside, isSurface, h, link, edge, canWalk, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
+  return { width, height, inside, isSurface, h, link, edge, canWalk, ladderTop, toasterLandings, enemyMoveList, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
 }
