@@ -1,5 +1,5 @@
 // The single place where player controls are defined.
-// To add a new action (e.g. reload), append an entry here. The settings
+// To add a new action, append an entry here. The settings
 // menu lists it automatically, and gameplay code reads it with
 // input.isDown('<id>') or input.pressed('<id>').
 //
@@ -19,6 +19,7 @@ export const ACTIONS = [
   { id: 'nextGun', label: 'Next gun', default: 'WheelDown' },
   { id: 'prevGun', label: 'Previous gun', default: 'WheelUp' },
   { id: 'scope', label: 'Scope (zoom)', default: 'ShiftLeft' },
+  { id: 'reload', label: 'Reload', default: 'KeyR' },
 ];
 
 // Scope: 'hold' zooms while the key is held, 'toggle' switches it on and off.

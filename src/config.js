@@ -230,21 +230,25 @@ export const CONFIG = {
     bannerTime: 2,
   },
 
-  // Every gun. `ammo: null` means unlimited. Damage, fire rate and ammo can be
-  // upgraded in the shop (see `upgrades`).
+  // Every gun. You fire what's in the magazine (`mag`), then reload from the
+  // reserve, which takes `reloadTime` seconds. `reserve: null` means unlimited.
+  // Damage, fire rate, ammo and reload speed can be upgraded (see `upgrades`).
   guns: {
     shotBuffer: 0.1, // a click this long before the gun is ready still fires
     switchTime: 0.25, // time to swap guns
-    emptySwitchDelay: 0.5, // after running dry, switch to the pistol after this long
+    emptySwitchDelay: 0.5, // with the magazine and reserve both empty, switch to the pistol after this long
+    reloadDip: 0.3, // how far the gun dips while reloading
     flashTime: 0.06,
     flashIntensity: 2.5, // brightness of the one shared muzzle flash light
     pistol: {
       name: 'Pistol',
       price: 0,
-      damage: 20,
+      damage: 22,
       fireInterval: 0.25, // minimum time between shots
       auto: false, // true: keeps firing while Shoot is held
-      ammo: null,
+      mag: 15, // shots per magazine
+      reserve: null, // spare ammo (unlimited)
+      reloadTime: 0.8, // seconds
       projectileSpeed: 90, // m/s: shots fly, so lead far moving targets a little
       range: 100,
       recoilKick: 0.06,
@@ -259,9 +263,11 @@ export const CONFIG = {
       falloffStart: 6, // full damage up to here...
       falloffEnd: 20, // ...down to falloffMin of it by here
       falloffMin: 0.3,
-      fireInterval: 0.9,
+      fireInterval: 0.35,
       auto: false,
-      ammo: 20,
+      mag: 2, // shots per magazine
+      reserve: 22, // spare ammo
+      reloadTime: 1.4, // seconds
       projectileSpeed: 60,
       range: 40,
       recoilKick: 0.14,
@@ -270,11 +276,13 @@ export const CONFIG = {
     whisk: {
       name: 'Whisk Blaster',
       price: 40,
-      damage: 12,
+      damage: 15,
       spread: (1.5 * Math.PI) / 180,
       fireInterval: 0.08,
       auto: true,
-      ammo: 150,
+      mag: 40, // shots per magazine
+      reserve: 110, // spare ammo
+      reloadTime: 1.2, // seconds
       projectileSpeed: 70,
       range: 100,
       recoilKick: 0.03,
@@ -286,7 +294,9 @@ export const CONFIG = {
       damage: 90, // at the center of the blast
       fireInterval: 1.2,
       auto: false,
-      ammo: 8,
+      mag: 3, // shots per magazine
+      reserve: 5, // spare ammo
+      reloadTime: 1.6, // seconds
       projectileSpeed: 22,
       lifetime: 4,
       splashRadius: 4,
@@ -298,11 +308,13 @@ export const CONFIG = {
     frosting: {
       name: 'Frosting Thrower',
       price: 45,
-      damage: 5, // per blob
+      damage: 6, // per blob
       spread: (3 * Math.PI) / 180,
       fireInterval: 0.05, // 20 blobs a second
       auto: true,
-      ammo: 200,
+      mag: 80, // shots per magazine
+      reserve: 120, // spare ammo
+      reloadTime: 1.2, // seconds
       projectileSpeed: 25,
       range: 10, // short: the blobs drop away after this
       slows: true, // every hit slows the enemy (see `frost`)
@@ -315,7 +327,9 @@ export const CONFIG = {
       damage: 100,
       fireInterval: 1.5,
       auto: false,
-      ammo: 10,
+      mag: 2, // shots per magazine
+      reserve: 8, // spare ammo
+      reloadTime: 1.5, // seconds
       projectileSpeed: 250,
       range: 150,
       recoilKick: 0.18,
@@ -325,10 +339,12 @@ export const CONFIG = {
     cutter: {
       name: 'Cookie Cutter Launcher',
       price: 70,
-      damage: 50, // 2 hits for a Moldy Dough
+      damage: 55, // 2 hits for a Moldy Dough
       fireInterval: 0.6,
       auto: false,
-      ammo: 15,
+      mag: 6, // shots per magazine
+      reserve: 9, // spare ammo
+      reloadTime: 1.0, // seconds
       projectileSpeed: 30,
       range: 90, // meters a disc can fly in total, bounces included
       lifetime: 3, // seconds before a disc breaks on its own
@@ -374,7 +390,9 @@ export const CONFIG = {
     gunPrices: [10, 20, 35],
     damageStep: 0.15, // +15% damage per level
     fireRateStep: 0.15, // +15% shots per second per level
-    ammoStep: 0.25, // +25% ammo capacity per level (not the pistol)
+    ammoStep: 0.25, // +25% reserve per level, and magazines over `smallMag` grow by this too
+    smallMag: 5, // magazines this size or smaller grow by 1 round per ammo level instead
+    reloadStep: 0.15, // reloads 15% faster per level
     maxHealth: { step: 25, prices: [15, 30, 50] },
     moveSpeed: { step: 0.5, prices: [15, 30, 50] }, // m/s per level
   },

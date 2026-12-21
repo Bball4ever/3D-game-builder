@@ -23,6 +23,7 @@ import {
   GUN_IDS,
   buy,
   getLoadout,
+  gunStats,
   itemLevel,
   itemMaxLevel,
   onShopChange,
@@ -202,7 +203,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · Mouse to look · Esc to pause`;
   }
 
   // --- Reset Progress -----------------------------------------------------
@@ -232,7 +233,7 @@ export function createMenu(
   const U = CONFIG.upgrades;
   const pct = (x) => `${Math.round(x * 100)}%`;
   const gunDescriptions = {
-    shotgun: 'Wide spread of sprinkles. Strong up close, slow to fire.',
+    shotgun: 'Wide spread of sprinkles. Strong up close: two quick blasts, then a reload.',
     whisk: 'Hold to fire. Very fast, low damage per shot.',
     baguette: 'Slow explosive baguette with splash damage. The splash can hurt you too.',
     frosting: 'Hold to spray frosting. Short range and low damage, but it slows enemies down.',
@@ -282,17 +283,21 @@ export function createMenu(
     const rows = [];
     if (shopTab === 'guns') {
       for (const id of GUN_IDS.filter((g) => g !== 'pistol')) {
-        const ammo = G[id].ammo;
-        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${ammo} ammo.`, item: `gun:${id}` }));
+        const g = G[id];
+        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${g.mag}-shot magazine, ${g.mag + g.reserve} ammo.`, item: `gun:${id}` }));
       }
     } else if (shopTab === 'upgrades') {
       for (const id of ownedGuns()) {
         rows.push(heading(G[id].name));
         rows.push(shopRow({ name: 'Damage', desc: `${levelText(`up:${id}:damage`)} · +${pct(U.damageStep)} damage per level`, item: `up:${id}:damage` }));
         rows.push(shopRow({ name: 'Fire rate', desc: `${levelText(`up:${id}:fireRate`)} · +${pct(U.fireRateStep)} fire rate per level`, item: `up:${id}:fireRate` }));
-        if (G[id].ammo !== null) {
-          rows.push(shopRow({ name: 'Ammo capacity', desc: `${levelText(`up:${id}:ammo`)} · +${pct(U.ammoStep)} ammo per level`, item: `up:${id}:ammo` }));
-        }
+        const now = gunStats(id);
+        const magGrowth = G[id].mag <= U.smallMag ? '+1 magazine round' : `+${pct(U.ammoStep)} magazine`;
+        const ammoDesc = now.reserve === null
+          ? `now ${now.mag}-shot magazine, ${magGrowth} per level`
+          : `now ${now.mag} / ${now.reserve} · ${magGrowth} and +${pct(U.ammoStep)} reserve per level`;
+        rows.push(shopRow({ name: 'Ammo capacity', desc: `${levelText(`up:${id}:ammo`)} · ${ammoDesc}`, item: `up:${id}:ammo` }));
+        rows.push(shopRow({ name: 'Reload speed', desc: `${levelText(`up:${id}:reload`)} · now ${now.reloadTime.toFixed(2)} s, ${pct(U.reloadStep)} faster per level`, item: `up:${id}:reload` }));
       }
       rows.push(heading('You'));
       const stats = playerStats();

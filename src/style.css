@@ -76,6 +76,12 @@ button.primary:hover { background: #3d8cf0; }
 #hud .gun-box { flex-direction: column; align-items: flex-end; gap: 2px; }
 #ammoText { font-size: 26px; font-variant-numeric: tabular-nums; }
 #ammoText.empty { color: #ff6b5a; }
+#magText.empty { color: #ffae42; }
+/* Reload circle around the crosshair: fills clockwise as --k goes 0 -> 1. */
+#reloadRing { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: conic-gradient(rgba(255, 245, 225, 0.9) calc(var(--k, 0) * 360deg), rgba(255, 255, 255, 0.15) 0);
+  -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); pointer-events: none; }
+#hud:not(.playing) #reloadRing { display: none; }
 #healthText { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-size: 20px; }
 #coinText { font-variant-numeric: tabular-nums; }
 .coin-icon {

@@ -65,6 +65,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 8c, Doors: a D map symbol for doors that slide up like cabinet doors when you come close and close 3 s after you leave (never on someone in the doorway), block shots, sight and movement while shut, can't be opened by enemies, are understood by pathfinding and the checker, sit on the walk-in fridges in all 3 levels, and can have their own timing in custom levels.
 - Step 9, More guns: the Frosting Thrower (45, short-range spray that halves enemy speed for 2 s), the Piping Bag Sniper (50, slow and strong at long range) and the Cookie Cutter Launcher (70, star discs that bounce up to 3 times and never hurt you), each with its own model, shots, splats and kill splats, shop upgrades, a scope on every gun (Left Shift, rebindable, hold or toggle; the sniper zooms 4× with a round scope), and a retune checked with time-to-kill tests and the fight bot.
 - Step 10, More worlds: levels grouped into worlds with a Worlds screen (play any unlocked world from where you left off), World Cleared screens, saved progress per world (old saves move over), and World 2, The Walk-in Freezer: a freezer look (also in the builder's Theme menu), ice, frost vents and falling icicles, one slow rule where the strongest slow wins, levels 4-6 with par bonuses 15/20/25, and a new boss, The Frozen Fruitcake (K), with fruit lobs that show where they'll land, frost slams with a warning ring and slowing patches, and Sprinkle Swarms. The boss code is now a shared core plus one file per boss.
+- Step 11, Reloading: every gun has a magazine and spare ammo with a reload time (the pistol's spare ammo is unlimited). R reloads (rebindable); an empty magazine, or Shoot on one, reloads on its own; switching guns cancels it. The HUD shows magazine / spare ammo and a reload circle around the crosshair. The shop adds Reload Speed per gun, and Ammo capacity now grows the magazine too (pistol included). Guns were retuned so each clears a charging horde in about the same time as before.
 
 ## Steps
 
@@ -171,7 +172,7 @@ Ask me to confirm the names first.
 - Beating a world unlocks the next one. Add a world select screen. Coins, guns and upgrades carry over.
 - Later worlds follow the same pattern, one world per step.
 
-### Step 11: Reloading
+### Step 11: Reloading (done)
 - Every gun gets a magazine and a reserve, like Shell Shockers. You can fire what's in the magazine, then you have to reload, and reloading takes time.
 - Example: the Sprinkle Shotgun holds 24 ammo total and 2 shots per magazine. Firing those 2 is quick, then a reload.
 - Pick good magazine sizes, reserve sizes and reload times for every gun. The pistol keeps unlimited reserve ammo but still has to reload.
