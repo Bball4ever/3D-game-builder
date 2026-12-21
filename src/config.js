@@ -221,6 +221,8 @@ export const CONFIG = {
     sightRange: 20, // an idle enemy wakes if it can see you within this distance
     wakeDistance: 5, // ...or if you come this close, even through a wall
     sightCheckInterval: 0.2, // how often idle enemies look for you
+    climbSpeed: 1.5, // m/s up a ladder (you climb at 3); no attacking while on one
+    toasterWait: 0.6, // seconds a toaster pad waits before launching the next enemy
   },
 
   hud: {
@@ -409,6 +411,7 @@ export const CONFIG = {
   },
 
   moldyDough: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
     health: 70,
     speed: 3.5,
     size: [1.2, 1.2, 1.2], // collision box
@@ -421,6 +424,7 @@ export const CONFIG = {
   },
 
   crumbSpitter: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
     health: 40,
     speed: 2.5,
     size: [0.9, 1.6, 0.9],
@@ -435,6 +439,7 @@ export const CONFIG = {
 
   // Swells up when it gets close, then pops. Shoot it and it pops where it is.
   yeastBomb: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
     health: 30,
     speed: 4,
     size: [1, 1, 1],
@@ -450,6 +455,7 @@ export const CONFIG = {
 
   // Slow tank. Rears back, then slams you away.
   staleLoaf: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
     health: 250,
     speed: 2,
     size: [1.6, 1.4, 1.6],
@@ -464,6 +470,7 @@ export const CONFIG = {
 
   // One 'z' in a map is a swarm of `groupSize` sprinkles.
   sprinkle: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
     groupSize: 5,
     health: 10, // one pistol shot
     speed: 5.5, // a bit slower than you (walkSpeed 6), so you can back up and shoot

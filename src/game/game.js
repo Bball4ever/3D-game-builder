@@ -4,7 +4,7 @@ import { raycast } from '../physics/collision.js';
 import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES } from '../levels/parseLevel.js';
-import { createFlowField } from './pathfinding.js';
+import { createFlowFields } from './pathfinding.js';
 import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
@@ -384,7 +384,13 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
-    lvl.flow = createFlowField(built.nav);
+    lvl.flow = createFlowFields(built.nav, {
+      cellSize: CONFIG.level.cellSize,
+      climbSpeed: CONFIG.enemies.climbSpeed,
+      gravity: CONFIG.move.gravity,
+      toasterHeight: CONFIG.level.toasterHeight,
+      toasterWait: CONFIG.enemies.toasterWait,
+    });
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
     hazards.setLevel(built);
@@ -392,7 +398,7 @@ export function createGame({ scene, input, hud, menu }) {
     boss.setLevel(level(), built);
     built.recipe.setLocked(boss.alive());
     lvl.toasterCooldown = 0;
-    enemies.setLevel(built.colliders, lvl.flow, built.wallHeight);
+    enemies.setLevel(built.colliders, lvl.flow, built.wallHeight, built);
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
     shots.setColliders(built.colliders);
@@ -476,6 +482,7 @@ export function createGame({ scene, input, hud, menu }) {
       if (dist > R || !clearLine(point, e.pos)) continue;
       hit = true;
       if (damageEnemy(e, amountAt(dist), 'baguette')) killed = true;
+      else enemies.knockOff(e); // off a ladder, if it was on one
     }
     if (boss.alive()) {
       const b = boss.boss;

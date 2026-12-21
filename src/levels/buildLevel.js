@@ -784,6 +784,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           dir: [ux, 0, uz], // toward the face (the way you climb)
           base,
           top,
+          cell: [col, row],
+          face: [faceX, faceZ], // the middle of the face it leans on
         });
       } else if (cell === 'toaster') {
         const pad = new TransformNode('toasterPad', scene);
@@ -804,6 +806,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const t = { pos: [x, base, z], popTime: 0, plate };
         toasters.push({
           pos: t.pos,
+          cell: [col, row],
           pop() {
             t.popTime = 0.35;
           },

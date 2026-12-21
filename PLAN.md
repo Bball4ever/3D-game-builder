@@ -20,7 +20,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - When you die, enemies you killed since your last checkpoint come back. Enemies killed before reaching it stay dead. The recipe counts as a checkpoint.
 - The shop opens after you die and on the Level Complete screen.
 - Standing on obstacles to get away from Moldy Dough is allowed.
-- Enemies can use ramps and stairs, but not ladders or toaster pads.
+- Enemies use ramps, stairs, ladders and toaster pads (which ones per type in the config). They climb at half your speed, can't attack on a ladder, and ride a pad one at a time. They only climb or ride when it's quicker or the only way.
 - No per-level limits on any enemy type. The only limits are 1 boss and 1 donut per level. The Level Builder shows a yellow warning (never a block) when a level has more than 100 enemies, since that many might run slow on a Chromebook.
 - Theme: bakery. All names can change.
 
@@ -66,6 +66,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 9, More guns: the Frosting Thrower (45, short-range spray that halves enemy speed for 2 s), the Piping Bag Sniper (50, slow and strong at long range) and the Cookie Cutter Launcher (70, star discs that bounce up to 3 times and never hurt you), each with its own model, shots, splats and kill splats, shop upgrades, a scope on every gun (Left Shift, rebindable, hold or toggle; the sniper zooms 4× with a round scope), and a retune checked with time-to-kill tests and the fight bot.
 - Step 10, More worlds: levels grouped into worlds with a Worlds screen (play any unlocked world from where you left off), World Cleared screens, saved progress per world (old saves move over), and World 2, The Walk-in Freezer: a freezer look (also in the builder's Theme menu), ice, frost vents and falling icicles, one slow rule where the strongest slow wins, levels 4-6 with par bonuses 15/20/25, and a new boss, The Frozen Fruitcake (K), with fruit lobs that show where they'll land, frost slams with a warning ring and slowing patches, and Sprinkle Swarms. The boss code is now a shared core plus one file per boss.
 - Step 11, Reloading: every gun has a magazine and spare ammo with a reload time (the pistol's spare ammo is unlimited). R reloads (rebindable); an empty magazine, or Shoot on one, reloads on its own; switching guns cancels it. The HUD shows magazine / spare ammo and a reload circle around the crosshair. The shop adds Reload Speed per gun, and Ammo capacity now grows the magazine too (pistol included). Guns were retuned so each clears a charging horde in about the same time as before.
+- Step 12, Enemies climb too: every walking enemy now climbs ladders (1.5 m/s, no attacking on one; a blast or mixer knocks it off) and rides toaster pads (one at a time per pad). Pathfinding times every move, so they take stairs when that's quicker. The checker counts enemy reach with climbing.
 
 ## Steps
 
@@ -87,10 +88,10 @@ Every gun should look like what it shoots.
 Get a tall, multi level map working before building the real kitchen.
 - The map format gets a way to mark floor heights, so counter tops and shelves become places you can walk around on.
 - Ways to get between heights, each with its own map symbol:
-  - Ladders: walk into one and hold forward to climb, jump to let go. Enemies can't use ladders, so they're good escape routes.
+  - Ladders: walk into one and hold forward to climb, jump to let go. Enemies can't use ladders, so they're good escape routes (until Step 12).
   - Cutting board ramps leaning against counters. Enemies can use these.
   - Stairs made of stacked cookbooks. Enemies can use these too.
-  - Toaster pads that launch you high into the air to reach the highest spots. You can steer while in the air. Enemies can't use these.
+  - Toaster pads that launch you high into the air to reach the highest spots. You can steer while in the air. Enemies can't use these (until Step 12).
 - Pathfinding works across heights, using ramps and stairs.
 - The level checker understands heights, jumps, ladders and toaster pads when it checks that the recipe and exit can be reached.
 - Update the current 3 levels with some raised areas so all of this can be tested and played.
@@ -181,7 +182,7 @@ Ask me to confirm the names first.
 - Ask me whether the shop should get a Reload Speed upgrade and what the Ammo upgrade should raise, with options.
 - All numbers in the config. Retune, since reloading lowers damage per second.
 
-### Step 12: Enemies climb too
+### Step 12: Enemies climb too (done)
 - Enemies can use ladders and toaster pads, as well as ramps and stairs. Update pathfinding, the level checker and the decisions in PLAN.md.
 - Put which climbing each enemy type can do in the config. Ask me whether some types should skip some of it, like the Stale Loaf being too heavy for ladders, with options.
 

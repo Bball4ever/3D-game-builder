@@ -6,6 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
 import { applyKnock } from './hazards.js';
+import { cellCenter } from '../levels/buildLevel.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -196,7 +197,9 @@ function makeTypes(scene) {
  * moveAxis. Enemies start idle and wake up (then chase) when they see the
  * player, the player gets close, or they're shot. Walking enemies head
  * straight at the player when they can see them, and otherwise follow the
- * level's flow field around walls and through doorways. Cream Puffs fly.
+ * level's flow field around walls and through doorways. They climb ladders
+ * and ride toaster pads when the path needs it and their type's `climbs`
+ * allows it. Cream Puffs fly.
  *
  * Callbacks:
  *   onMeleeHit(damage, fromPos)          a Moldy Dough, sprinkle or diving Cream Puff hits the player
@@ -210,18 +213,27 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
-  let flow = null;
+  let flows = null; // flow fields, one per kind of climbing (pathfinding.js)
   let ceilingY = Infinity;
+  let ladders = [];
+  let toasters = [];
+  const padWait = new Map(); // toaster pad -> seconds until it can launch another enemy
   const pendingPops = []; // { pos, delay }: Yeast Bombs killed by a shot or blast
   const E = CONFIG.enemies;
   const STEP = CONFIG.level.stepHeight;
 
-  /** Use a new level's colliders, flow field and ceiling height. */
-  function setLevel(levelColliders, flowField, ceiling = Infinity) {
+  /** Use a new level's colliders, flow fields, ceiling height, ladders and toaster pads. */
+  function setLevel(levelColliders, flowFields, ceiling = Infinity, climbables = {}) {
     colliders = levelColliders;
-    flow = flowField;
+    flows = flowFields;
     ceilingY = ceiling;
+    ladders = climbables.ladders ?? [];
+    toasters = climbables.toasters ?? [];
+    padWait.clear();
   }
+
+  /** The flow field for this enemy's type: its climbing and speed (Cream Puffs: walking only). */
+  const flowOf = (e) => flows?.get(e.cfg);
 
   function spawn(typeId, [x, feetY, z], { id = null, awake = false } = {}) {
     const type = types[typeId];
@@ -280,7 +292,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (e.shadow) {
       // Shadow on whatever is under the puff.
       const down = raycast(e.pos, [0, -1, 0], colliders);
-      const y = Number.isFinite(down) ? e.pos[1] - down : flow?.floorAt(e.pos[0], e.pos[2]) ?? 0;
+      const y = Number.isFinite(down) ? e.pos[1] - down : flows?.floorAt(e.pos[0], e.pos[2]) ?? 0;
       e.shadow.position.set(e.pos[0], y + 0.03, e.pos[2]);
       const s = Math.max(0.5, 1.2 - (e.pos[1] - y) * 0.06);
       e.shadow.scaling.set(s, 1, s);
@@ -331,7 +343,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
   /** Move horizontally toward (dirX, dirZ) * speed, sliding along the level. */
   function walk(e, dirX, dirZ, speed, dt, { noDrop = false } = {}) {
-    if (!noDrop || !flow) {
+    if (!noDrop || !flows) {
       moveWithStep(e.pos, e.half, dirX * speed * dt, dirZ * speed * dt, colliders, STEP);
       return;
     }
@@ -342,8 +354,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
   /** Would standing at `pos` mean falling off a ledge? */
   function wouldDrop(e, pos) {
-    if (!flow) return false;
-    return flow.floorAt(pos[0], pos[2]) < e.pos[1] - e.half[1] - 0.5;
+    if (!flows) return false;
+    return flows.floorAt(pos[0], pos[2]) < e.pos[1] - e.half[1] - 0.5;
   }
 
   /**
@@ -415,11 +427,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     // When you're up higher than it can step, a straight line just runs it
     // into the side of your platform: follow the path (ramps, stairs) instead.
     const above = playerFeet > e.pos[1] - e.half[1] + 0.5;
-    const pathDir = above ? flow?.direction(e.pos[0], e.pos[2]) : null;
-    if (pathDir) {
-      walk(e, pathDir[0], pathDir[1], speed, dt);
-      return;
-    }
+    if (above && followPath(e, speed, dt)) return;
     if (e.canSee) {
       // Try the straight move on a copy first, so a blocked attempt doesn't
       // half-move the enemy and fight the flow-field step below.
@@ -434,9 +442,119 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         return;
       }
     }
-    const dir = flow?.direction(e.pos[0], e.pos[2]);
-    if (dir) walk(e, dir[0], dir[1], speed, dt);
-    else walk(e, nx, nz, speed, dt);
+    if (!followPath(e, speed, dt)) walk(e, nx, nz, speed, dt);
+  }
+
+  /**
+   * Take the next move along the flow field: walk, start up a ladder, or
+   * ride a toaster pad. Returns false if there's no known path.
+   */
+  function followPath(e, speed, dt) {
+    const m = flowOf(e)?.next(e.pos[0], e.pos[2]);
+    if (!m) return false;
+    if (m.kind === 'ladder') {
+      const l = ladders.find((x) => x.cell[0] === m.cell[0] && x.cell[1] === m.cell[1]);
+      if (l && e.grounded && atLadder(e, l)) {
+        e.climb = { ladder: l, time: 0 };
+        e.vy = 0;
+        return true;
+      }
+    } else if (m.kind === 'toaster') {
+      const t = toasters.find((x) => x.cell[0] === m.cell[0] && x.cell[1] === m.cell[1]);
+      if (t) {
+        const dx = t.pos[0] - e.pos[0];
+        const dz = t.pos[2] - e.pos[2];
+        const d = Math.hypot(dx, dz);
+        // Walk onto the pad (as close as it launches you), then wait for its turn.
+        if (d > 0.8) walk(e, dx / d, dz / d, Math.min(speed, d / dt), dt);
+        else if (e.grounded && (padWait.get(t) ?? 0) <= 0) launch(e, t, m.land);
+        return true;
+      }
+    }
+    walk(e, m.dir[0], m.dir[1], speed, dt);
+    return true;
+  }
+
+  // --- Ladders and toaster pads
+
+  /** Is the enemy standing at the foot of ladder `l`, up against it? */
+  function atLadder(e, l) {
+    const along = l.dir[0] !== 0 ? 0 : 2;
+    const across = 2 - along;
+    const face = along === 0 ? l.face[0] : l.face[1];
+    const mid = (l.min[across] + l.max[across]) / 2;
+    const gap = (face - e.pos[along]) * l.dir[along] - e.half[along]; // how far its front is from the face
+    const feet = e.pos[1] - e.half[1];
+    return gap < 0.5 && gap > -0.2 && Math.abs(e.pos[across] - mid) < 0.7 && feet > l.base - 0.3 && feet < l.top;
+  }
+
+  /** Climb straight up the ladder (no attacking), then step onto the top. */
+  function climbStep(e, dt) {
+    const c = e.climb;
+    const l = c.ladder;
+    c.time += dt;
+    const along = l.dir[0] !== 0 ? 0 : 2;
+    const across = 2 - along;
+    const sgn = l.dir[along];
+    const face = along === 0 ? l.face[0] : l.face[1];
+    const spd = speedOf(e) / e.cfg.speed; // frost slows climbing too
+    e.yaw = Math.atan2(l.dir[0], l.dir[2]);
+    // Keep to the middle of the ladder.
+    const mid = (l.min[across] + l.max[across]) / 2;
+    const off = mid - e.pos[across];
+    moveAxis(e.pos, e.half, across, Math.sign(off) * Math.min(Math.abs(off), 2 * dt), colliders);
+    const feet = e.pos[1] - e.half[1];
+    if (feet < l.top + 0.05) {
+      moveAxis(e.pos, e.half, along, sgn * dt, colliders); // stay up against it
+      moveAxis(e.pos, e.half, 1, Math.min(E.climbSpeed * spd * dt, l.top + 0.06 - feet), colliders);
+    } else {
+      // At the top: step forward onto the higher cell.
+      moveAxis(e.pos, e.half, along, sgn * e.cfg.speed * spd * dt, colliders);
+      if ((e.pos[along] - face) * sgn > e.half[along] + 0.05) endClimb(e);
+    }
+    // Stuck (something in the way): let go.
+    if (c.time > (l.top - l.base + 1) / (E.climbSpeed * 0.3) + 2) endClimb(e);
+  }
+
+  function endClimb(e) {
+    e.climb = null;
+    e.vy = 0;
+    e.grounded = false;
+    // A moment to get its bearings before it can bite.
+    e.attackTimer = Math.max(e.attackTimer, e.cfg.attackWindup ?? 0);
+  }
+
+  /** A blast knocks a climbing enemy off its ladder. */
+  function knockOff(e) {
+    if (!e.climb) return;
+    const { dir } = e.climb.ladder;
+    endClimb(e);
+    e.knock = [-dir[0] * 3, -dir[2] * 3];
+  }
+
+  /**
+   * Toaster pad: launch as high as it launches you, with just the sideways
+   * speed to land on cell `land`. No steering in the air.
+   */
+  function launch(e, t, land) {
+    const g = CONFIG.move.gravity;
+    const vy = Math.sqrt(2 * g * CONFIG.level.toasterHeight);
+    const [lx, , lz] = cellCenter(land[0], land[1]);
+    const rise = flows.floorAt(lx, lz) - (e.pos[1] - e.half[1]);
+    const time = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * rise))) / g;
+    e.flight = { v: [(lx - e.pos[0]) / time, (lz - e.pos[2]) / time], time: 0 };
+    e.vy = vy;
+    e.grounded = false;
+    t.pop();
+    padWait.set(t, E.toasterWait);
+  }
+
+  /** In the air after a toaster pad: carry on sideways (gravity is in fall). */
+  function flightStep(e, dt) {
+    const f = e.flight;
+    f.time += dt;
+    if (moveAxis(e.pos, e.half, 0, f.v[0] * dt, colliders)) f.v[0] = 0;
+    if (moveAxis(e.pos, e.half, 2, f.v[1] * dt, colliders)) f.v[1] = 0;
   }
 
   // --- Behaviors: one per enemy type. `c` holds this step's facts about the player.
@@ -449,9 +567,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const canReach = c.feet < e.pos[1];
     if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach) {
-      // Right below you: if there's a way up (a ramp or stairs), take it.
-      const dir = flow?.direction(e.pos[0], e.pos[2]);
-      if (dir) walk(e, dir[0], dir[1], c.spd, c.dt);
+      // Right below you: if there's a way up (a ramp, stairs, a ladder or a pad), take it.
+      followPath(e, c.spd, c.dt);
     }
     if (c.dist <= cfg.attackRange && canReach) {
       e.attackTimer -= c.dt;
@@ -544,10 +661,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.tilt.rotation.x *= Math.max(0, 1 - c.dt * 8); // settle back
     e.cooldown -= c.dt;
     if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
-    else if (!canReach) {
-      const dir = flow?.direction(e.pos[0], e.pos[2]);
-      if (dir) walk(e, dir[0], dir[1], c.spd, c.dt);
-    }
+    else if (!canReach) followPath(e, c.spd, c.dt);
     if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
   }
 
@@ -560,10 +674,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (len < 0.05) return;
     let dir = [tx / len, ty / len, tz / len];
     if (raycast(e.pos, dir, colliders) < len) {
-      const d = flow?.direction(e.pos[0], e.pos[2]);
+      const d = flowOf(e)?.direction(e.pos[0], e.pos[2]);
       const flat = Math.hypot(tx, tz) || 1;
       const [hx, hz] = d ?? [tx / flat, tz / flat];
-      const wantY = Math.min(top, Math.max(target[1], (flow?.floorAt(e.pos[0], e.pos[2]) ?? 0) + e.cfg.hoverHeight));
+      const wantY = Math.min(top, Math.max(target[1], (flows?.floorAt(e.pos[0], e.pos[2]) ?? 0) + e.cfg.hoverHeight));
       const vy = Math.max(-1, Math.min(1, (wantY - e.pos[1]) / 2));
       const n = Math.hypot(hx, vy, hz) || 1;
       dir = [hx / n, vy / n, hz / n];
@@ -641,6 +755,11 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       if (pendingPops[i].delay <= 0) onPop(pendingPops.splice(i, 1)[0].pos);
     }
 
+    for (const [t, left] of padWait) {
+      if (left - dt <= 0) padWait.delete(t);
+      else padWait.set(t, left - dt);
+    }
+
     const p = player.state.position;
     const feet = p[1] - player.half[1];
     // Is the enemy's box touching the player's?
@@ -672,13 +791,20 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       } else {
         const x0 = e.pos[0];
         const z0 = e.pos[2];
-        if (e.awake) {
+        if (e.climb && e.knock) endClimb(e); // a mixer knocked it off
+        if (e.climb) climbStep(e, dt); // on a ladder: no attacking
+        else if (e.flight) flightStep(e, dt); // flying off a toaster pad
+        else if (e.awake) {
           e.yaw = Math.atan2(dx, dz);
           BEHAVIOR[e.type](e, c);
         }
-        if (!e.dead) slideOnIce(e, x0, z0, dt);
         if (e.dead) continue;
-        fall(e, dt);
+        if (!e.climb) {
+          // (No gravity on a ladder.)
+          if (!e.flight) slideOnIce(e, x0, z0, dt);
+          fall(e, dt);
+          if (e.flight && e.grounded && e.flight.time > 0.1) e.flight = null; // landed
+        }
       }
 
       if (e.hitFlash > 0) {
@@ -727,7 +853,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function clear() {
     while (list.length) remove(list[list.length - 1]);
     pendingPops.length = 0;
+    padWait.clear();
   }
 
-  return { list, setLevel, spawn, damage, wake, wakeAll, tick, raycastEnemies, clear };
+  return { list, setLevel, spawn, damage, knockOff, wake, wakeAll, tick, raycastEnemies, clear };
 }
