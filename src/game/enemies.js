@@ -217,6 +217,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   let ceilingY = Infinity;
   let ladders = [];
   let toasters = [];
+  let lastPlayer = null; // the player's position this step
   const padWait = new Map(); // toaster pad -> seconds until it can launch another enemy
   const pendingPops = []; // { pos, delay }: Yeast Bombs killed by a shot or blast
   const E = CONFIG.enemies;
@@ -301,6 +302,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
   function remove(e) {
     e.dead = true;
+    flows?.release(e);
     e.root.dispose();
     e.shadow?.dispose();
     e.ownMat?.dispose();
@@ -425,9 +427,19 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
    */
   function approach(e, p, nx, nz, speed, dt, playerFeet = -Infinity) {
     // When you're up higher than it can step, a straight line just runs it
-    // into the side of your platform: follow the path (ramps, stairs) instead.
+    // into the side of your platform: follow the path (ramps, stairs,
+    // ladders, toaster pads) instead, even when it can see you.
     const above = playerFeet > e.pos[1] - e.half[1] + 0.5;
     if (above && followPath(e, speed, dt)) return;
+    // No way to you at all: wait nearby instead of piling up against a wall.
+    if (stranded(e)) {
+      waitAround(e, nx, nz, speed, dt);
+      return;
+    }
+    if (e.waiting) {
+      flowOf(e).release(e); // there's a way to you again
+      e.waiting = false;
+    }
     if (e.canSee) {
       // Try the straight move on a copy first, so a blocked attempt doesn't
       // half-move the enemy and fight the flow-field step below.
@@ -450,14 +462,64 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
    * ride a toaster pad. Returns false if there's no known path.
    */
   function followPath(e, speed, dt) {
-    const m = flowOf(e)?.next(e.pos[0], e.pos[2]);
+    const f = flowOf(e);
+    if (!f) return false;
+    // Keep heading for the cell it picked until it gets there, so it can't
+    // dither back and forth on the line between two cells.
+    const here = f.keyAt(e.pos[0], e.pos[2]);
+    const c = e.path;
+    let m;
+    if (c && c.version === f.version && c.from === here && c.time < 3) {
+      c.time += dt;
+      const [tx, , tz] = cellCenter(c.m.to[0], c.m.to[1]);
+      const len = Math.hypot(tx - e.pos[0], tz - e.pos[2]) || 1;
+      m = { ...c.m, dir: [(tx - e.pos[0]) / len, (tz - e.pos[2]) / len] };
+    } else {
+      m = f.next(e.pos[0], e.pos[2]);
+      e.path = m ? { m, from: here, version: f.version, time: 0 } : null;
+    }
     if (!m) return false;
+    if (e.waiting) {
+      f.release(e); // it has a way to you now: not waiting anymore
+      e.waiting = false;
+    }
+    takeMove(e, m, speed, dt);
+    return true;
+  }
+
+  /** Is there no way at all from this enemy to you (for its kind of climbing)? */
+  function stranded(e) {
+    const f = flowOf(e);
+    return Boolean(f) && f.stepsAt(e.pos[0], e.pos[2]) < 0;
+  }
+
+  /**
+   * No way to you: go to a waiting spot nearby where it can see you (spread
+   * out from the others) and wait there. With no spot to go to, it just
+   * stays put, backing off a little if it's right under you.
+   */
+  function waitAround(e, nx, nz, speed, dt) {
+    e.path = null;
+    e.waiting = true;
+    const w = flowOf(e)?.waitMove(e.pos[0], e.pos[2], e);
+    if (!w) {
+      const p = lastPlayer;
+      if (p && Math.hypot(p[0] - e.pos[0], p[2] - e.pos[2]) < E.waitDistance[0]) walk(e, -nx, -nz, speed * 0.5, dt, { noDrop: true });
+      return;
+    }
+    if (w.kind === 'stay') return;
+    takeMove(e, w, speed, dt);
+  }
+
+  /** Carry out one move from the flow field. */
+  function takeMove(e, m, speed, dt) {
     if (m.kind === 'ladder') {
       const l = ladders.find((x) => x.cell[0] === m.cell[0] && x.cell[1] === m.cell[1]);
       if (l && e.grounded && atLadder(e, l)) {
         e.climb = { ladder: l, time: 0 };
         e.vy = 0;
-        return true;
+        e.path = null;
+        return;
       }
     } else if (m.kind === 'toaster') {
       const t = toasters.find((x) => x.cell[0] === m.cell[0] && x.cell[1] === m.cell[1]);
@@ -468,11 +530,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         // Walk onto the pad (as close as it launches you), then wait for its turn.
         if (d > 0.8) walk(e, dx / d, dz / d, Math.min(speed, d / dt), dt);
         else if (e.grounded && (padWait.get(t) ?? 0) <= 0) launch(e, t, m.land);
-        return true;
+        return;
       }
     }
     walk(e, m.dir[0], m.dir[1], speed, dt);
-    return true;
   }
 
   // --- Ladders and toaster pads
@@ -547,6 +608,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.grounded = false;
     t.pop();
     padWait.set(t, E.toasterWait);
+    e.path = null;
   }
 
   /** In the air after a toaster pad: carry on sideways (gravity is in fall). */
@@ -568,7 +630,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach) {
       // Right below you: if there's a way up (a ramp, stairs, a ladder or a pad), take it.
-      followPath(e, c.spd, c.dt);
+      if (!followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
     }
     if (c.dist <= cfg.attackRange && canReach) {
       e.attackTimer -= c.dt;
@@ -592,6 +654,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       walk(e, nx, nz, spd, dt, { noDrop: true });
     } else if (dist < cfg.minDistance) {
       walk(e, -nx, -nz, spd, dt, { noDrop: true });
+    } else if (e.shotBlocked && c.feet > e.pos[1]) {
+      // You're up on a ledge whose edge catches its crumbs: back up for a better angle.
+      walk(e, -nx, -nz, spd, dt, { noDrop: true });
     } else {
       e.strafeTimer -= dt;
       if (e.strafeTimer <= 0) {
@@ -610,11 +675,16 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         const tz = p[2] - origin[2];
         const len = Math.hypot(tx, ty, tz);
         const dir = [tx / len, ty / len, tz / len];
-        if (raycast(origin, dir, colliders) > len) {
+        // The whole crumb has to get through, not just its middle: check
+        // along its bottom edge too (a ledge's lip would catch it).
+        const low = [origin[0], origin[1] - CONFIG.crumb.radius, origin[2]];
+        if (raycast(origin, dir, colliders) > len && raycast(low, dir, colliders) > len - 0.5) {
           onSpit(origin, dir);
           e.fireTimer = cfg.fireInterval;
+          e.shotBlocked = false;
         } else {
           e.fireTimer = 0.25;
+          e.shotBlocked = true;
         }
       } else {
         e.fireTimer = 0.25; // try again soon
@@ -661,7 +731,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.tilt.rotation.x *= Math.max(0, 1 - c.dt * 8); // settle back
     e.cooldown -= c.dt;
     if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
-    else if (!canReach) followPath(e, c.spd, c.dt);
+    else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
     if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
   }
 
@@ -761,6 +831,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
 
     const p = player.state.position;
+    lastPlayer = p;
     const feet = p[1] - player.half[1];
     // Is the enemy's box touching the player's?
     const touching = (e) =>

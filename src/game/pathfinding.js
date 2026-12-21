@@ -16,11 +16,13 @@ const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
  * walking speed; `costs` holds the shared numbers), so slow ladders and pads
  * only get used when they're quicker or the only way.
  */
-export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}, moveList = null) {
+export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } = {}, costs = {}, moveList = null, shared = newClaims()) {
   const { width, height } = nav;
-  const { cellSize = 2, climbSpeed = 1.5, gravity = 25, toasterHeight = 9, toasterWait = 0.6 } = costs;
+  const { cellSize = 2, climbSpeed = 1.5, gravity = 25, toasterHeight = 9, toasterWait = 0.6, waitSpacing = 2, sees = null } = costs;
   const dist = new Float64Array(width * height); // seconds to the player, or -1
   let targetKey = -1;
+  let target = [0, 0, 0]; // the player's middle
+  let version = 0; // goes up every time the field changes
   let into = null; // for each cell, [from, seconds] of the moves that end there
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const open = (c, r) => nav.isSurface(c, r);
@@ -88,67 +90,87 @@ export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}
     return top;
   }
 
-  /** Recompute if the player moved to another cell. */
-  function update(x, z) {
+  /**
+   * Fill `arr` with the seconds from every cell to the nearest seed
+   * ([key, seconds] pairs), searching backwards over enemy moves; -1 where
+   * no seed can be reached.
+   */
+  function search(arr, seeds) {
+    if (!into) buildInto();
+    arr.fill(-1);
+    heap.length = 0;
+    const reach = (nk, d) => {
+      if (arr[nk] !== -1 && arr[nk] <= d) return;
+      arr[nk] = d;
+      push([d, nk]);
+    };
+    for (const [k, d] of seeds) reach(k, d);
+    while (heap.length) {
+      const [d, k] = pop();
+      if (d > arr[k]) continue; // already reached quicker
+      // Every cell an enemy can move here from.
+      for (const [from, t] of into[k]) reach(from, d + t);
+    }
+  }
+
+  /** Recompute if the player moved to another cell. `y` is the player's middle height. */
+  function update(x, z, y = target[1]) {
+    target = [x, y, z];
     const [c, r] = cellOf(x, z);
     if (!inside(c, r)) return;
     const key = r * width + c;
     if (key === targetKey) return;
     targetKey = key;
-    if (!into) buildInto();
-    dist.fill(-1);
-    heap.length = 0;
-    const reach = (nk, d) => {
-      if (dist[nk] !== -1 && dist[nk] <= d) return;
-      dist[nk] = d;
-      push([d, nk]);
-    };
+    version++;
+    spotsVersion = -1; // waiting spots are worked out again when needed
     // Seed from the player's cell even if it isn't walkable (e.g. standing on
-    // a counter): enemies then path to the cells around it.
-    reach(key, 0);
+    // a cereal box): enemies then path to the cells around it.
+    const seeds = [[key, 0]];
     if (!nav.isSurface(c, r)) {
-      for (const [dc, dr] of ORTHO) if (open(c + dc, r + dr)) reach((r + dr) * width + c + dc, walkTime);
+      for (const [dc, dr] of ORTHO) if (open(c + dc, r + dr)) seeds.push([(r + dr) * width + c + dc, walkTime]);
     }
-    while (heap.length) {
-      const [d, k] = pop();
-      if (d > dist[k]) continue; // already reached quicker
-      // Search backwards: every cell an enemy can move here from.
-      for (const [from, t] of into[k]) reach(from, d + t);
-    }
+    search(dist, seeds);
   }
 
   /**
    * The next move from (x, z) toward the player, or null if already in the
-   * player's cell or no path is known (then head straight at the player):
-   *   { kind: 'walk', dir }                  walk this way (unit [dx, dz])
-   *   { kind: 'ladder', dir, cell, top }     climb the ladder in `cell` up to `top`
-   *   { kind: 'toaster', dir, cell, land }   ride the pad in `cell`, landing on `land`
+   * player's cell or no path is known:
+   *   { kind: 'walk', dir, to }                  walk this way (unit [dx, dz]) to cell `to`
+   *   { kind: 'ladder', dir, to, cell, top }     climb the ladder in `cell` up to `top`
+   *   { kind: 'toaster', dir, to, cell, land }   ride the pad in `cell`, landing on `land`
    * It picks the move that gets it to the player soonest. `dir` always
    * points at the next cell's center.
    */
   function next(x, z) {
+    return stepOn(dist, x, z, true);
+  }
+
+  /** The quickest next move from (x, z) down the times in `arr` (see next). */
+  function stepOn(arr, x, z, toPlayer) {
     const [c, r] = cellOf(x, z);
     if (!inside(c, r)) return null;
-    const here = dist[r * width + c];
+    const here = arr[r * width + c];
     if (here <= 0) return null;
     let best = null;
     let bestTotal = Infinity;
     let kind = 'walk';
     const consider = (nc, nr, time, how = 'walk') => {
       if (!inside(nc, nr)) return;
-      const d = dist[nr * width + nc];
+      const d = arr[nr * width + nc];
       // It has to get closer, and be the quickest way from here (ties go to the earlier move).
       if (d < 0 || d >= here || d + time >= bestTotal - 1e-6) return;
       bestTotal = d + time;
       best = [nc, nr];
       kind = how;
     };
-    // Only cells it can actually step to (not up a ledge), unless the next
-    // cell is you standing on something it can't walk on (then crowd close).
+    // You standing on something it can't walk on at all (like a cereal box):
+    // it may crowd up close. Never when you're on a raised floor it could
+    // reach some other way: then it takes the real path.
+    const playerOnBlock = (nc, nr) => toPlayer && inside(nc, nr) && arr[nr * width + nc] === 0 && !nav.isSurface(nc, nr);
+    // Only cells it can actually step to (not up a ledge).
     const hereOpen = nav.isSurface(c, r);
     for (const [dc, dr] of ORTHO) {
-      const isPlayerCell = inside(c + dc, r + dr) && dist[(r + dr) * width + (c + dc)] === 0 && !nav.isSurface(c + dc, r + dr);
-      if (!hereOpen || isPlayerCell || nav.canWalk(c, r, dc, dr)) consider(c + dc, r + dr, walkTime);
+      if (!hereOpen || playerOnBlock(c + dc, r + dr) || nav.canWalk(c, r, dc, dr)) consider(c + dc, r + dr, walkTime);
     }
     // Diagonals only across flat ground at one height (no ramps, no ledges),
     // so enemies don't cut corners.
@@ -156,8 +178,7 @@ export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}
     if (nav.flatWith(c, r, hHere)) {
       for (const [dc, dr] of DIAG) {
         if (!inside(c + dc, r + dr)) continue;
-        const isPlayerCell = dist[(r + dr) * width + (c + dc)] === 0;
-        if (nav.flatWith(c + dc, r, hHere) && nav.flatWith(c, r + dr, hHere) && (nav.flatWith(c + dc, r + dr, hHere) || isPlayerCell)) {
+        if (nav.flatWith(c + dc, r, hHere) && nav.flatWith(c, r + dr, hHere) && (nav.flatWith(c + dc, r + dr, hHere) || playerOnBlock(c + dc, r + dr))) {
           consider(c + dc, r + dr, walkTime * Math.SQRT2);
         }
       }
@@ -176,9 +197,108 @@ export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}
     const dz = tz - z;
     const len = Math.hypot(dx, dz) || 1;
     const dir = [dx / len, dz / len];
-    if (kind === 'ladder') return { kind, dir, cell: [c, r], top: best };
-    if (kind === 'toaster') return { kind, dir, cell: [c, r], land: best };
-    return { kind, dir };
+    if (kind === 'ladder') return { kind, dir, to: best, cell: [c, r], top: best };
+    if (kind === 'toaster') return { kind, dir, to: best, cell: [c, r], land: best };
+    return { kind, dir, to: best };
+  }
+
+  // --- Waiting spots: when there's no way to you at all, enemies wait spread
+  // out nearby where they can see you, instead of piling up against a wall.
+  const waitDist = new Float64Array(width * height); // seconds to the nearest free spot, or -1
+  let spots = new Set(); // cells (keys) that make good waiting spots
+  let spotsVersion = -1;
+  let seenChanges = -1; // claims.changes when the free spots were last searched
+  const { claims } = shared; // spot key -> the enemy waiting there (shared by every kind of enemy)
+  const claimed = () => {
+    shared.changes++;
+  };
+
+  /** Cells `wait[0]`..`wait[1]` m from you sideways, with no path to you, that can see you. */
+  function findSpots() {
+    spots = new Set();
+    const [px, py, pz] = target;
+    const R = Math.ceil(wait[1] / cellSize);
+    const [pc, pr] = cellOf(px, pz);
+    for (let r = pr - R; r <= pr + R; r++) {
+      for (let c = pc - R; c <= pc + R; c++) {
+        if (!inside(c, r) || !open(c, r) || dist[r * width + c] !== -1) continue;
+        const [cx, , cz] = cellCenter(c, r);
+        const side = Math.hypot(cx - px, cz - pz);
+        if (side < wait[0] || side > wait[1]) continue;
+        const floor = nav.h(c, r);
+        if (floor > py) continue; // not above you
+        if (sees && !sees([cx, floor + 1, cz], target)) continue;
+        spots.add(r * width + c);
+      }
+    }
+    spotsVersion = version;
+    seenChanges = -1;
+  }
+
+  /** Is spot `k` too close to one another enemy is already waiting at? */
+  function crowded(k, who) {
+    const kc = k % width;
+    const kr = (k - kc) / width;
+    for (const [ck, owner] of claims) {
+      if (owner === who) continue;
+      const cc = ck % width;
+      if (Math.hypot(cc - kc, (ck - cc) / width - kr) * cellSize < waitSpacing) return true;
+    }
+    return false;
+  }
+
+  /** Let go of the spot `who` was waiting at, if any. */
+  function release(who) {
+    for (const [k, owner] of claims) {
+      if (owner === who) {
+        claims.delete(k);
+        claimed();
+      }
+    }
+  }
+
+  /**
+   * Where enemy `who` at (x, z) should go when it has no way to you:
+   *   { kind: 'stay' }                 it's at its waiting spot
+   *   a move like next() returns       head for the nearest free spot
+   *   null                             there's no spot it can get to
+   */
+  function waitMove(x, z, who) {
+    if (targetKey < 0) return null;
+    if (spotsVersion !== version) findSpots();
+    const [c, r] = cellOf(x, z);
+    if (!inside(c, r)) return null;
+    const k = r * width + c;
+    /** Stand in the middle of spot (cc, cr): walk there, or stay once close. */
+    const settle = (cc, cr) => {
+      const [tx, , tz] = cellCenter(cc, cr);
+      const len = Math.hypot(tx - x, tz - z);
+      if (len < 0.2) return { kind: 'stay' };
+      return { kind: 'walk', dir: [(tx - x) / len, (tz - z) / len], to: [cc, cr] };
+    };
+    for (const [ck, owner] of claims) {
+      if (owner !== who) continue;
+      // Its spot: stand in the middle. Nudged off it: step back if it's right
+      // there, else find another.
+      const cc = ck % width;
+      const cr = (ck - cc) / width;
+      if (Math.abs(cc - c) <= 1 && Math.abs(cr - r) <= 1) return settle(cc, cr);
+      release(who);
+    }
+    if (spots.has(k) && !claims.has(k) && !crowded(k, who)) {
+      claims.set(k, who);
+      claimed();
+      return settle(c, r);
+    }
+    if (seenChanges !== shared.changes) {
+      // The spots no one is waiting at (or too close to).
+      const seeds = [];
+      for (const sk of spots) if (!claims.has(sk) && !crowded(sk, null)) seeds.push([sk, 0]);
+      search(waitDist, seeds);
+      seenChanges = shared.changes;
+    }
+    // Head for the nearest free spot (null if there's none it can get to).
+    return stepOn(waitDist, x, z, false);
   }
 
   /** Unit direction [dx, dz] toward the next cell on the way to the player, or null. */
@@ -190,6 +310,19 @@ export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}
     update,
     next,
     direction,
+    waitMove,
+    release,
+    /** Goes up every time the way to the player changes. */
+    get version() {
+      return version;
+    },
+    /** The key of the cell at (x, z). */
+    keyAt(x, z) {
+      const [c, r] = cellOf(x, z);
+      return inside(c, r) ? r * width + c : -1;
+    },
+    /** The cells enemies are waiting at, and the good waiting spots (for tests). */
+    waiting: () => ({ spots: [...spots], claimed: [...claims.keys()] }),
     /** Floor height of the walkable cell at (x, z), or Infinity if it isn't one. */
     floorAt(x, z) {
       const [c, r] = cellOf(x, z);
@@ -210,8 +343,15 @@ export function createFlowField(nav, { climbs = {}, speed = 3 } = {}, costs = {}
     reset() {
       targetKey = -1;
       into = null;
+      version++;
+      spotsVersion = -1;
     },
   };
+}
+
+/** Which waiting spots are taken: shared by all the flow fields of a level. */
+function newClaims() {
+  return { claims: new Map(), changes: 0 };
 }
 
 /** Every enemy move on the level as [col, row, toCol, toRow, kind]. */
@@ -231,23 +371,30 @@ function allMoves(nav, climbs) {
  * climb and how fast it walks (most levels need a few). `get(cfg)` gives the
  * field for an enemy type's config; fields are made the first time they're
  * asked for. `costs` holds the shared numbers moves are timed with:
- * { cellSize, climbSpeed, gravity, toasterHeight, toasterWait }.
+ * { cellSize, climbSpeed, gravity, toasterHeight, toasterWait }, plus the
+ * waiting rules for when there's no way to you: { waitDistance [min, max] m,
+ * waitSpacing m, sees(from, to) → is there a clear line? }.
  */
 export function createFlowFields(nav, costs = {}) {
   const fields = new Map();
   const moves = new Map(); // the move list for each kind of climbing, shared by fields of any speed
+  const shared = newClaims(); // waiting spots taken, by any kind of enemy
   let last = null; // where the player was at the last update
-  function get({ climbs = {}, speed = 3 } = {}) {
+  let lastCell = -1;
+  function get({ climbs = {}, speed = 3, minDistance, maxDistance } = {}) {
     const how = { ladders: !!climbs.ladders, toasters: !!climbs.toasters };
     const climbKey = `${how.ladders ? 'L' : ''}${how.toasters ? 'T' : ''}`;
-    const key = `${climbKey}${speed}`;
+    // Where it waits when there's no way to you: Crumb Spitters at their
+    // shooting distance, everyone else at the shared waiting distance.
+    const wait = minDistance ? [minDistance, maxDistance] : costs.waitDistance ?? [4, 10];
+    const key = `${climbKey}${speed}w${wait}`;
     let f = fields.get(key);
     if (!f) {
       const moveList = () => {
         if (!moves.has(climbKey)) moves.set(climbKey, allMoves(nav, how));
         return moves.get(climbKey);
       };
-      f = createFlowField(nav, { climbs: how, speed }, costs, moveList);
+      f = createFlowField(nav, { climbs: how, speed, wait }, costs, moveList, shared);
       fields.set(key, f);
       if (last) f.update(...last);
     }
@@ -256,12 +403,25 @@ export function createFlowFields(nav, costs = {}) {
   const ALL = { climbs: { ladders: true, toasters: true } };
   return {
     get,
-    update(x, z) {
-      last = [x, z];
-      for (const f of fields.values()) f.update(x, z);
+    update(x, z, y) {
+      last = [x, z, y];
+      // You moved to another cell: everyone picks waiting spots afresh.
+      const [c, r] = cellOf(x, z);
+      if (r * nav.width + c !== lastCell) {
+        lastCell = r * nav.width + c;
+        shared.claims.clear();
+        shared.changes++;
+      }
+      for (const f of fields.values()) f.update(x, z, y);
+    },
+    /** An enemy is gone: free its waiting spot. */
+    release(who) {
+      for (const f of fields.values()) f.release(who);
     },
     reset() {
       moves.clear();
+      shared.claims.clear();
+      shared.changes++;
       for (const f of fields.values()) f.reset();
     },
     /** Floor height at (x, z) (the same for every field). */

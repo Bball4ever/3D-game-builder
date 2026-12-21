@@ -390,6 +390,14 @@ export function createGame({ scene, input, hud, menu }) {
       gravity: CONFIG.move.gravity,
       toasterHeight: CONFIG.level.toasterHeight,
       toasterWait: CONFIG.enemies.toasterWait,
+      waitDistance: CONFIG.enemies.waitDistance,
+      waitSpacing: CONFIG.enemies.waitSpacing,
+      // Can a waiting spot see you? A clear line through the level.
+      sees: (from, to) => {
+        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+        const len = Math.hypot(...d);
+        return raycast(from, d.map((v) => v / len), built.colliders) > len;
+      },
     });
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
@@ -601,7 +609,7 @@ export function createGame({ scene, input, hud, menu }) {
     player.step(dt);
     checkToasters(dt);
     if (doors.tick(dt, player, enemies.list)) lvl.flow.reset(); // enemies only path through open doors
-    lvl.flow.update(player.state.position[0], player.state.position[2]);
+    lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
     if (input.pressed('nextGun')) guns.cycle(1);

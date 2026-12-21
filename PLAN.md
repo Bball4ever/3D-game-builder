@@ -20,7 +20,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - When you die, enemies you killed since your last checkpoint come back. Enemies killed before reaching it stay dead. The recipe counts as a checkpoint.
 - The shop opens after you die and on the Level Complete screen.
 - Standing on obstacles to get away from Moldy Dough is allowed.
-- Enemies use ramps, stairs, ladders and toaster pads (which ones per type in the config). They climb at half your speed, can't attack on a ladder, and ride a pad one at a time. They only climb or ride when it's quicker or the only way.
+- Enemies use ramps, stairs, ladders and toaster pads (which ones per type in the config). They climb at half your speed, can't attack on a ladder, and ride a pad one at a time. They only climb or ride when it's quicker or the only way. With no way up to you at all, they wait spread out nearby where they can see you, and Crumb Spitters back up and keep shooting.
 - No per-level limits on any enemy type. The only limits are 1 boss and 1 donut per level. The Level Builder shows a yellow warning (never a block) when a level has more than 100 enemies, since that many might run slow on a Chromebook.
 - Theme: bakery. All names can change.
 
@@ -67,6 +67,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 10, More worlds: levels grouped into worlds with a Worlds screen (play any unlocked world from where you left off), World Cleared screens, saved progress per world (old saves move over), and World 2, The Walk-in Freezer: a freezer look (also in the builder's Theme menu), ice, frost vents and falling icicles, one slow rule where the strongest slow wins, levels 4-6 with par bonuses 15/20/25, and a new boss, The Frozen Fruitcake (K), with fruit lobs that show where they'll land, frost slams with a warning ring and slowing patches, and Sprinkle Swarms. The boss code is now a shared core plus one file per boss.
 - Step 11, Reloading: every gun has a magazine and spare ammo with a reload time (the pistol's spare ammo is unlimited). R reloads (rebindable); an empty magazine, or Shoot on one, reloads on its own; switching guns cancels it. The HUD shows magazine / spare ammo and a reload circle around the crosshair. The shop adds Reload Speed per gun, and Ammo capacity now grows the magazine too (pistol included). Guns were retuned so each clears a charging horde in about the same time as before.
 - Step 12, Enemies climb too: every walking enemy now climbs ladders (1.5 m/s, no attacking on one; a blast or mixer knocks it off) and rides toaster pads (one at a time per pad). Pathfinding times every move, so they take stairs when that's quicker. The checker counts enemy reach with climbing.
+- Step 12 fix: enemies below you no longer sit at the foot of your counter. They take the way up wherever it is, keep to the cell they picked so they can't get stuck between two, and with no way up they wait spread out where they can see you (Crumb Spitters back up so the ledge doesn't block their crumbs).
 
 ## Steps
 
