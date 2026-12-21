@@ -136,7 +136,7 @@ export const CONFIG = {
   // listed in src/levels/index.js.
   worlds: [
     { name: 'The Kitchen', levels: ['level1.txt', 'level2.txt', 'level3.txt'] },
-    { name: 'The Walk-in Freezer', levels: ['level4.txt'] },
+    { name: 'The Walk-in Freezer', levels: ['level4.txt', 'level5.txt', 'level6.txt'] },
   ],
 
   // Level themes (a map's `theme:` line). Colors are 0–1 RGB.
@@ -520,6 +520,58 @@ export const CONFIG = {
       summonCount: 3,
       summonMaxAlive: 6,
     },
+  },
+
+  // World 2's boss ('K'). Same fight rules as The Burnt Loaf (platform,
+  // phase 2 at half health, back to full health when you die).
+  fruitcake: {
+    name: 'The Frozen Fruitcake',
+    health: 1900,
+    size: [4.4, 3.2, 4.4], // collision box
+    speed: 1.6, // heavy and slow
+    keepDistance: 4,
+    contactDamage: 15, // per second while you touch it...
+    contactKnock: 7, // ...and it shoves you away (m/s)
+    attackInterval: 2.2,
+    coins: 50,
+    // Fruit lob: icy fruit chunks thrown in an arc at where you'll be.
+    // A glowing marker shows on the floor where each one will land.
+    lob: {
+      windup: 0.7,
+      chunks: 1, // per throw (phase 2: phase2.chunks)
+      flightTime: 1.2, // seconds in the air (the marker shows this long)
+      lead: 0.8, // aims this share of the way to where your running takes you
+      spread: 3, // m: extra chunks land around the main one
+      damage: 18,
+      radius: 1.8, // m: it shatters and hurts anyone this close to where it lands
+      pool: 12, // most chunks in the air at once
+    },
+    // Frost slam: rears up while a frosty ring spreads on its platform, then
+    // slams and leaves frost patches that slow you while you stand in them.
+    slam: {
+      windup: 1,
+      patches: 6, // phase 2: phase2.patches
+      range: 9, // m from the boss the patches can land
+      patchRadius: 1.6,
+      patchTime: 5, // seconds a patch lasts
+      slow: 0.5, // share of your speed left in a patch (slows never stack: the strongest wins)
+      maxPatches: 14,
+    },
+    // Calls a Sprinkle Swarm (at most one swarm alive at a time).
+    summon: {
+      windup: 1,
+    },
+    // At half health.
+    phase2: {
+      at: 0.5,
+      speedScale: 1.4,
+      attackInterval: 1.5,
+      chunks: 3,
+      patches: 9,
+      slamChance: 0.5, // phase 1: 0.35
+    },
+    slamChance: 0.35,
+    summonChance: 0.2,
   },
 
   crumb: {

@@ -2,7 +2,13 @@
 
 A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap and [CLAUDE.md](CLAUDE.md) for how work is done, one step at a time.
 
-Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3) and World 2 is The Walk-in Freezer. Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level, then pick a gun to bring along with the pistol.
+Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3) and World 2 is The Walk-in Freezer (levels 4–6). Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level, then pick a gun to bring along with the pistol.
+
+Each world ends with a boss guarding the recipe on a high platform. The fight starts when you step onto the platform, and dying resets it:
+- **The Burnt Loaf** (World 1) rolls pins at you, slams the ground to send out shockwaves you jump over, and calls Moldy Dough.
+- **The Frozen Fruitcake** (World 2) lobs icy fruit chunks at where you're heading (a glowing marker shows where each one lands), rears up while a blue ring spreads and then slams down frost patches that slow you to 50% while you stand in them, and calls a Sprinkle Swarm (one at a time).
+
+Both get faster and angrier at half health.
 
 **Play:** https://bball4ever.github.io/3D-game-builder/
 
@@ -16,7 +22,7 @@ Each level hides a secret recipe. Grab it (every enemy wakes up), then escape ou
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
-Levels are text maps in `src/levels/` (`level1.txt` to `level4.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), and level 4 is the start of the walk-in freezer (World 2). Each character is a 2 m × 2 m cell, and every file starts with a legend:
+Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), and levels 4–6 are the walk-in freezer (World 2). Each character is a 2 m × 2 m cell, and every file starts with a legend:
 
 | Symbol | Meaning | Symbol | Meaning |
 | --- | --- | --- | --- |
@@ -26,7 +32,7 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level4.txt`). You're the
 | `m` | Moldy Dough | `s` | Crumb Spitter |
 | `y` | Yeast Bomb (swells and pops; shoot it to pop it early) | `l` | Stale Loaf (slow tank, slams you back) |
 | `z` | Sprinkle Swarm (a group of 5 small, quick sprinkles) | `u` | Cream Puff (flies over counters and dives at you) |
-| `G` | Boss (at most 1): it stays on its platform, the floor cells joined to it at the same height (at least 6×6). The fight starts when you step on it, and the recipe must be on it. | | |
+| `G` | The Burnt Loaf, boss: it stays on its platform, the floor cells joined to it at the same height (at least 6×6). The fight starts when you step on it, and the recipe must be on it. | `K` | The Frozen Fruitcake, World 2's boss: the same platform rules as `G`. At most 1 boss of either kind per level. |
 | `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
 | `a` | ammo for your second gun | | |
 | `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
@@ -112,7 +118,8 @@ npm run dev
 | `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
 | `src/game/shop.js` | Shop prices and purchases (guns, upgrades, armor, loadout), saved to `localStorage`. |
 | `src/game/enemies.js` | Every enemy (Moldy Dough, Crumb Spitter, Yeast Bomb, Stale Loaf, sprinkles, Cream Puff): looks, waking up, chasing, attacks, flying. |
-| `src/game/boss.js` | The boss, The Burnt Loaf: rolling pins, ground slams with shockwaves, calling Moldy Dough, phase 2, staying on its platform. |
+| `src/game/boss.js` | What every boss shares: its platform, starting the fight, health bar, damage, phase 2, walking, picking attacks, contact damage and resetting when you die. |
+| `src/game/bosses/` | One file per boss with its look and attacks: `burntLoaf.js` (rolling pins, shockwave slams, calling Moldy Dough) and `fruitcake.js` (fruit lobs with landing markers, frost slams and patches, calling a Sprinkle Swarm). Their numbers are in the `boss` and `fruitcake` sections of `src/config.js`. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
 | `src/game/pickups.js` | Coins, healing donuts and ammo. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |

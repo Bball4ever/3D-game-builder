@@ -7,8 +7,9 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
-//   G  boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
+//   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
+//   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)

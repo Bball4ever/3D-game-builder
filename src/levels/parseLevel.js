@@ -18,7 +18,8 @@ export const SYMBOLS = {
   l: { cell: 'floor', thing: 'staleLoaf' },
   z: { cell: 'floor', thing: 'sprinkleSwarm' },
   u: { cell: 'floor', thing: 'creamPuff' },
-  G: { cell: 'floor', thing: 'boss' },
+  G: { cell: 'floor', thing: 'boss', boss: 'burntLoaf' },
+  K: { cell: 'floor', thing: 'boss', boss: 'fruitcake' },
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
   L: { cell: 'ladder' },
@@ -56,6 +57,7 @@ export const PIECES = [
   { sym: 'z', group: 'Enemies', name: 'Sprinkle Swarm', tip: 'A group of 5 small, quick sprinkles.' },
   { sym: 'u', group: 'Enemies', name: 'Cream Puff', tip: 'Flies over counters and dives at you.' },
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
+  { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
   { sym: 'a', group: 'Pickups', name: 'Ammo', tip: 'Refills your second gun.' },
   { sym: '=', group: 'Obstacles', name: 'Butter block', tip: '1 m tall: jump onto it.' },
@@ -235,7 +237,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         throw new LevelError(`${where(row, col)}: unknown symbol '${ch}'. See the legend at the top of the file.`);
       }
       rowCells.push(sym.cell);
-      if (sym.thing) things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}` });
+      if (sym.thing) things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}`, ...(sym.boss && { boss: sym.boss }) });
     }
     cells.push(rowCells);
   }
@@ -544,7 +546,7 @@ export function checkLevel(level, limits, moves = {}) {
 
   const bosses = level.things.filter((t) => t.type === 'boss');
   if (bosses.length > (limits.maxBosses ?? 1)) {
-    problems.push(`${level.file}: ${bosses.length} bosses ('G'); the limit is ${limits.maxBosses ?? 1} per level.`);
+    problems.push(`${level.file}: ${bosses.length} bosses ('G' or 'K'); the limit is ${limits.maxBosses ?? 1} per level.`);
   }
   for (const b of bosses.slice(0, 1)) {
     const pf = bossPlatform(level, b.col, b.row);

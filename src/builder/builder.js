@@ -43,6 +43,7 @@ const LOOK = {
   T: { box: '#e07b39', text: 'T' },
   X: { box: '#c9ccd2', text: 'X' },
   U: { box: '#7b8592', text: 'U' },
+  K: { dot: '#4a2a1a', text: 'K', textColor: '#8fe0ff', big: true },
   V: { dot: '#bfe6ff', text: 'V' },
   I: { dot: '#e6f7ff', text: 'I', textColor: '#2a5d84' },
 };
@@ -396,7 +397,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const had = new Set(model.map.flat());
     model = resizeModel(model, w, h);
     const now = new Set(model.map.flat());
-    const lost = [['P', 'start'], ['E', 'exit'], ['R', 'recipe'], ['G', 'boss']].filter(([k]) => had.has(k) && !now.has(k)).map(([, n]) => n);
+    const lost = [['P', 'start'], ['E', 'exit'], ['R', 'recipe'], ['G', 'boss'], ['K', 'boss']].filter(([k]) => had.has(k) && !now.has(k)).map(([, n]) => n);
     message(`Resized to ${w}×${h}.${lost.length ? ` That cut off the ${lost.join(', ')}; put ${lost.length > 1 ? 'them' : 'it'} back in.` : ''}`);
     syncFields();
     fit();

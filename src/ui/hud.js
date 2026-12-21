@@ -102,7 +102,7 @@ export function createHud() {
         if (shown.bossPct !== bossPct) {
           shown.bossPct = bossPct;
           bossFill.style.width = bossPct;
-          bossFill.classList.toggle('angry', k <= CONFIG.boss.phase2.at);
+          bossFill.classList.toggle('angry', k <= boss.angryAt);
         }
       }
 

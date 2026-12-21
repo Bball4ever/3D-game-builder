@@ -117,18 +117,19 @@ export function createGame({ scene, input, hud, menu }) {
     knockPlayer: (vx, vy, vz) => {
       if (!run.screen) player.knock(vx, vy, vz);
     },
-    summon: (pos) => {
-      const e = enemies.spawn('moldyDough', pos, { awake: true });
+    summon: (pos, type = 'moldyDough') => {
+      const e = enemies.spawn(type, pos, { awake: true });
       e.noDrops = true; // no coin farming off the boss's helpers
       return e;
     },
-    onStart: () => hud.showBanner(`${CONFIG.boss.name}!`),
-    onDefeated: (pos) => {
-      if (!lvl.custom) for (let i = 0; i < CONFIG.boss.coins; i++) pickups.spawn('coin', pos);
+    shatter: (point) => particles.burst('bit_ice', point, 12, { speed: 5, up: 4 }),
+    onStart: (name) => hud.showBanner(`${name}!`),
+    onDefeated: (pos, cfg) => {
+      if (!lvl.custom) for (let i = 0; i < cfg.coins; i++) pickups.spawn('coin', pos);
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
       particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
       lvl.built.recipe.setLocked(false);
-      hud.showBanner(`${CONFIG.boss.name} is beaten! Grab the recipe!`);
+      hud.showBanner(`${cfg.name} is beaten! Grab the recipe!`);
     },
   });
 
@@ -520,7 +521,7 @@ export function createGame({ scene, input, hud, menu }) {
     const built = lvl.built;
     const atRecipe = !lvl.hasRecipe && playerAt(built.recipe.pos);
     if (atRecipe && boss.alive()) {
-      if (!lvl.nearRecipe) hud.showBanner(`Beat ${CONFIG.boss.name} first`);
+      if (!lvl.nearRecipe) hud.showBanner(`Beat ${boss.cfg.name} first`);
     } else if (atRecipe) {
       lvl.hasRecipe = true;
       built.recipe.setTaken(true);
