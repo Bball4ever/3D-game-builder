@@ -16,7 +16,7 @@ export const LEGEND = level1
  *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
  *   looks[row][col] (a looks letter or '.'),
  *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing,
- *   secrets: { [n]: { ways: ['walk', ...], switch: { col, row } | null } } (0-based), how each secret wall opens }.
+ *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too }.
  */
 export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
   const map = [];
@@ -42,7 +42,7 @@ function grid(width, height, value) {
   return Array.from({ length: height }, () => Array.from({ length: width }, () => value));
 }
 
-const cloneSecrets = (s) => Object.fromEntries(Object.entries(s ?? {}).map(([n, x]) => [n, { ways: [...x.ways], switch: x.switch ? { ...x.switch } : null }]));
+const cloneSecrets = (s) => Object.fromEntries(Object.entries(s ?? {}).map(([n, x]) => [n, { switch: x.switch ? { ...x.switch } : null }]));
 
 export function cloneModel(m) {
   return { ...m, map: m.map.map((r) => [...r]), heights: m.heights.map((r) => [...r]), looks: m.looks.map((r) => [...r]), secrets: cloneSecrets(m.secrets) };
@@ -86,12 +86,11 @@ export function modelToText(m, { legend = true } = {}) {
   lines.push(`par: ${m.par}, bonus ${m.bonus}`);
   if (m.theme && m.theme !== 'kitchen') lines.push(`theme: ${m.theme}`);
   if (m.doors) lines.push(`doors: open ${m.doors.open}, close ${m.doors.close}`);
-  // A 'secret' line for each secret wall in the map (a switch is written 1-based, like the parser reads it).
+  // A 'secret' line for each secret wall in the map that has a switch (written 1-based, like the parser reads it).
   const top = firstRow(m);
   for (const n of secretsInMap(m)) {
-    const s = m.secrets?.[n] ?? { ways: ['walk'], switch: null };
-    const ways = CONFIG.secrets.ways.filter((w) => s.ways.includes(w)).map((w) => (w === 'switch' && s.switch ? `switch ${s.switch.col + 1},${s.switch.row + 1 - top}` : w));
-    lines.push(`secret ${n}: ${ways.join(', ')}`);
+    const sw = m.secrets?.[n]?.switch;
+    if (sw) lines.push(`secret ${n}: switch ${sw.col + 1},${sw.row + 1 - top}`);
   }
   lines.push('');
   // Rows that are all outside at the top or bottom would be read as blank
@@ -167,18 +166,16 @@ export function textToModel(text) {
       return;
     }
     if (/^secret\b/.test(t) && parts.map.length === 0) {
-      const how = "write a secret line like 'secret 1: walk, shoot, bomb, switch 12,5'";
+      const how = "write a secret line like 'secret 1: switch 12,5'";
       const sm = /^secret\s+([1-9])\s*:\s*(.*)$/.exec(t);
       if (!sm) throw new MapTextError(`Line ${i + 1}: ${how}.`);
-      const s = { ways: [], switch: null };
+      const s = { switch: null };
       for (const part of sm[2].split(',').map((x) => x.trim()).filter(Boolean)) {
         const sw = /^switch\s+(\d+)$/.exec(part);
-        if (sw) {
-          s.ways.push('switch');
-          s.switch = { col: Number(sw[1]) - 1, row: null };
-        } else if (/^\d+$/.test(part) && s.switch && s.switch.row === null) s.switch.row = Number(part) - 1;
-        else if (CONFIG.secrets.ways.includes(part)) s.ways.push(part);
-        else throw new MapTextError(`Line ${i + 1}: '${part}' isn't a way to open a secret: ${how}.`);
+        if (sw) s.switch = { col: Number(sw[1]) - 1, row: null };
+        else if (/^\d+$/.test(part) && s.switch && s.switch.row === null) s.switch.row = Number(part) - 1;
+        else if (/^(walk|shoot|bomb)$/.test(part)) continue; // (older lines: every way works now)
+        else throw new MapTextError(`Line ${i + 1}: '${part}' isn't something a secret line takes: ${how}.`);
       }
       if (s.switch && s.switch.row === null) throw new MapTextError(`Line ${i + 1}: ${how}.`);
       secrets[sm[1]] = s;

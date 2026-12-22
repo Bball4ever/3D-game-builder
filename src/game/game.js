@@ -52,6 +52,8 @@ export function createGame({ scene, input, hud, menu }) {
   });
   const SE = CONFIG.secrets;
   const secrets = createSecrets({
+    // The first shot on a secret wall: its crack shows, with a little puff of flour.
+    onCrack: (n, point) => particles.burst('bit_flour', point, 6, { speed: 2, up: 1.5, gravity: 2, size: 0.8 }),
     onOpen(n) {
       lvl.secretsOpen.add(n);
       lvl.built.openSecretForNav(n);

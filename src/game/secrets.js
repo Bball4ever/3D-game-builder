@@ -1,7 +1,8 @@
-// Secret walls: they open by walking into them, shooting them, a Cherry Bomb
-// popping close enough, or stepping on a switch somewhere else, whichever ways
-// the level's 'secret' lines allow. An opened wall sinks into the floor and
-// stays open for the rest of the level (even after you die).
+// Secret walls look exactly like the walls around them. Any of these opens one:
+// walking into it, a Cherry Bomb popping close enough, its switch (if it has
+// one), or shooting it twice: the first hit only shows a crack, and the second
+// (at least shotGap seconds later) opens it. An opened wall sinks into the floor
+// and stays open for the rest of the level (even after you die).
 //
 // The meshes and colliders come from buildLevel; this decides when they open.
 import { CONFIG } from '../config.js';
@@ -18,13 +19,15 @@ function distToBox(p, box) {
   return Math.sqrt(d2);
 }
 
-export function createSecrets({ onOpen = () => {} } = {}) {
-  let list = []; // { s (from buildLevel), open, push }
+export function createSecrets({ onOpen = () => {}, onCrack = () => {} } = {}) {
+  let list = []; // { s (from buildLevel), open, push, crackedAt (time of the first hit, or null) }
+  let time = 0;
 
   /** Use a new level's secrets. `opened`: the numbers already open (they start sunk). */
   function setLevel(built, opened = new Set()) {
-    list = (built.secrets ?? []).map((s) => ({ s, open: opened.has(s.n), push: 0 }));
+    list = (built.secrets ?? []).map((s) => ({ s, open: opened.has(s.n), push: 0, crackedAt: null }));
     for (const x of list) x.s.setAmount(x.open ? 1 : 0);
+    for (const x of list) x.s.setCracked(false);
     for (const x of list) x.s.switch?.setPressed(x.open);
   }
 
@@ -39,6 +42,7 @@ export function createSecrets({ onOpen = () => {} } = {}) {
 
   /** Walking into a wall and stepping on switches; and the sinking. */
   function tick(dt, player) {
+    time += dt;
     const p = player.state.position;
     const h = player.half;
     const feet = p[1] - h[1];
@@ -68,7 +72,10 @@ export function createSecrets({ onOpen = () => {} } = {}) {
     }
   }
 
-  /** A shot (or a rocket) hit a surface at `point`. Opens a 'shoot' secret if that's one of its walls. */
+  /**
+   * A shot (or a rocket) hit a surface at `point`. On a secret wall, the first
+   * hit shows its crack and a later one (shotGap seconds on) opens it.
+   */
   function shotAt(point, normal = null) {
     // Nudged into the surface it hit, the point is inside a wall it hit (not the floor next to it).
     const inside = normal ? point.map((v, k) => v - normal[k] * 0.05) : point;
@@ -76,7 +83,11 @@ export function createSecrets({ onOpen = () => {} } = {}) {
     for (const x of list) {
       if (!can(x, 'shoot')) continue;
       if (x.s.cells.some(({ box }) => distToBox(inside, box) < near)) {
-        open(x, 'shoot');
+        if (x.crackedAt === null) {
+          x.crackedAt = time;
+          x.s.setCracked(true);
+          onCrack(x.s.n, point);
+        } else if (time - x.crackedAt >= SE.shotGap) open(x, 'shoot');
         return true;
       }
     }
@@ -104,7 +115,7 @@ export function createSecrets({ onOpen = () => {} } = {}) {
       if (x) open(x, 'test');
     },
     get list() {
-      return list.map((x) => ({ n: x.s.n, ways: x.s.ways, open: x.open, amount: x.s.amount }));
+      return list.map((x) => ({ n: x.s.n, ways: x.s.ways, open: x.open, cracked: x.crackedAt !== null, amount: x.s.amount }));
     },
   };
 }
