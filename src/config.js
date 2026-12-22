@@ -223,6 +223,11 @@ export const CONFIG = {
     sightCheckInterval: 0.2, // how often idle enemies look for you
     climbSpeed: 1.5, // m/s up a ladder (you climb at 3); no attacking while on one
     toasterWait: 0.6, // seconds a toaster pad waits before launching the next enemy
+    // With no way up to you at all, enemies wait this far away sideways (m),
+    // where they can see you, at least waitSpacing m apart. Crumb Spitters
+    // use their own minDistance and maxDistance instead.
+    waitDistance: [4, 10],
+    waitSpacing: 2,
   },
 
   hud: {
