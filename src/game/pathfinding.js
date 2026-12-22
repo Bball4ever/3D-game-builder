@@ -18,7 +18,7 @@ const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
  */
 export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } = {}, costs = {}, moveList = null, shared = newClaims()) {
   const { width, height } = nav;
-  const { cellSize = 2, climbSpeed = 1.5, gravity = 25, toasterHeight = 9, toasterWait = 0.6, waitSpacing = 2, sees = null } = costs;
+  const { cellSize = 2, climbSpeed = 1.5, gravity = 25, toasterHeight = 9, toasterWait = 0.6, waitSpacing = 2, edgeReach = 0.75, edgeStep = 0.6, sees = null } = costs;
   const dist = new Float64Array(width * height); // seconds to the player, or -1
   let targetKey = -1;
   let target = [0, 0, 0]; // the player's middle
@@ -40,13 +40,12 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     const r = nav.spotAt ? nav.spotAt(c, row, feet) : row;
     // Standing on the very edge of a floating shelf, with your middle already
     // past it: you're still on the shelf (not on the floor far below).
-    if (!exact && nav.layers && nav.h(c, r) < feet - 0.6) {
-      const R = 0.75; // (about the widest enemy's half width)
-      for (const [dx, dz] of [[-R, 0], [R, 0], [0, -R], [0, R]]) {
+    if (!exact && nav.layers && nav.h(c, r) < feet - edgeStep) {
+      for (const [dx, dz] of [[-edgeReach, 0], [edgeReach, 0], [0, -edgeReach], [0, edgeReach]]) {
         const [c2, row2] = cellOf(x + dx, z + dz);
         if ((c2 === c && row2 === row) || c2 < 0 || row2 < 0 || c2 >= width || row2 >= rows) continue;
         const r2 = nav.spotAt(c2, row2, feet);
-        if (r2 >= rows && nav.isSurface(c2, r2) && Math.abs(nav.h(c2, r2) - feet) <= 0.6) return [c2, r2];
+        if (r2 >= rows && nav.isSurface(c2, r2) && Math.abs(nav.h(c2, r2) - feet) <= edgeStep) return [c2, r2];
       }
     }
     return [c, r];

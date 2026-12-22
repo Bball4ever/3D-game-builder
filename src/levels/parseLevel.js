@@ -770,9 +770,9 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     s.cells.push({ col, row, axis: lr ? 'x' : 'z', layer: Math.floor(vrow / height), vrow });
   }
   for (const [n, line] of secretLines) {
-    if (!secrets.some((s) => s.n === n)) throw new LevelError(`${file}, line ${line.lineNo}: there's no secret wall '${n}' in the map for this line.`);
+    if (!secrets.some((s) => s.n === n)) throw new LevelError(`${file}, line ${line.lineNo}: there's no secret wall '${n}' in the map or on a shelf for this line.`);
     const sw = line.switch;
-    if (sw && sw.layer > layers.length) throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch is on shelf layer ${sw.layer}, but there are only ${layers.length}.`);
+    if (sw && sw.layer > layers.length) throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch is on shelf layer ${sw.layer}, but this level has ${layers.length} shelf layer${layers.length === 1 ? '' : 's'}.`);
     if (sw && (sw.row < 0 || sw.row >= height || sw.col < 0 || sw.col >= width || grids[sw.layer].cells[sw.row][sw.col] !== 'floor')) {
       const on = sw.layer ? ` (shelf layer ${sw.layer})` : '';
       throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch at column ${sw.col + 1}, row ${sw.row + 1}${on} must be on a plain floor cell.`);
