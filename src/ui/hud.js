@@ -82,7 +82,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [], aimCenter = false }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [], aimCenter = false, spreadPx = 0 }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -94,6 +94,13 @@ export function createHud() {
       // Gold while your aim is on an enemy's or boss's center.
       crosshairEl.classList.toggle('center', aimCenter);
       scopeEl.classList.toggle('center', aimCenter);
+      // The crosshair lines sit just outside where a shot could land (at least 2 px out).
+      const gap = `${Math.max(2, Math.round(spreadPx))}px`;
+      if (shown.gap !== gap) {
+        shown.gap = gap;
+        crosshairEl.style.setProperty('--gap', gap);
+        scopeEl.style.setProperty('--gap', `${Math.round(spreadPx)}px`);
+      }
       set(healthText, 'health', String(Math.ceil(health)));
       const pct = `${(health / maxHealth) * 100}%`;
       if (shown.pct !== pct) {

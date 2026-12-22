@@ -298,6 +298,7 @@ export const CONFIG = {
     flashIntensity: 2.5, // brightness of the one shared muzzle flash light
     pistol: {
       name: 'Pistol',
+      accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.5, max: 2.5 },
       price: 0,
       damage: 22,
       fireInterval: 0.25, // minimum time between shots
@@ -312,6 +313,7 @@ export const CONFIG = {
     },
     shotgun: {
       name: 'Sprinkle Shotgun',
+      accuracy: { standing: 0, moving: 0.5, air: 1.5, perShot: 0.3, max: 1 }, // on top of its pellet spread
       price: 30,
       damage: 12, // per pellet
       pellets: 8,
@@ -331,6 +333,7 @@ export const CONFIG = {
     },
     whisk: {
       name: 'Whisk Blaster',
+      accuracy: { standing: 0.4, moving: 2, air: 5, perShot: 0.15, max: 3 }, // on top of its own spray
       price: 40,
       damage: 15,
       spread: (1.5 * Math.PI) / 180,
@@ -346,6 +349,7 @@ export const CONFIG = {
     },
     baguette: {
       name: 'Baguette Launcher',
+      accuracy: { standing: 0.5, moving: 2.5, air: 6, perShot: 0.5, max: 1.5 },
       price: 60,
       damage: 90, // at the center of the blast
       fireInterval: 1.2,
@@ -363,6 +367,7 @@ export const CONFIG = {
     },
     frosting: {
       name: 'Frosting Thrower',
+      accuracy: { standing: 0.2, moving: 0.5, air: 1.5, perShot: 0.02, max: 0.6 }, // on top of its own spray
       price: 45,
       damage: 6, // per blob
       spread: (3 * Math.PI) / 180,
@@ -379,6 +384,7 @@ export const CONFIG = {
     },
     sniper: {
       name: 'Piping Bag Sniper',
+      accuracy: { standing: 0.1, scopedStill: 0, moving: 6, air: 12, perShot: 1, max: 1 },
       price: 50,
       damage: 100,
       fireInterval: 1.5,
@@ -394,6 +400,7 @@ export const CONFIG = {
     },
     cutter: {
       name: 'Cookie Cutter Launcher',
+      accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.6, max: 2 },
       price: 70,
       damage: 55, // 2 hits for a Moldy Dough
       fireInterval: 0.6,
@@ -441,6 +448,20 @@ export const CONFIG = {
     blastCrumbs: 10, // crumbs from a baguette blast
   },
 
+  // Moving accuracy. Each gun's `accuracy` (above) is in degrees: how far off the
+  // middle a shot can go when standing still, walking (scaled by your speed), and
+  // in the air, on a ladder or dashing; plus how much each shot adds when you fire
+  // fast (`perShot`, up to `max`). The sniper scoped in and standing still uses
+  // `scopedStill`. Each shot goes in a random direction inside the total spread,
+  // and spray guns keep their own pattern around it.
+  accuracy: {
+    growTime: 0.1, // seconds for the spread to grow when you start moving or jump
+    settleTime: 0.4, // seconds for it to shrink back when you stop or land, and for firing spread to fade
+    bloomHold: 1.5, // firing spread only fades after a pause this many times the gun's time between shots...
+    bloomHoldMax: 0.4, // ...but never more than this many seconds (so slow guns like the sniper settle between shots)
+    stillSpeed: 0.2, // m/s: slower than this counts as standing still
+  },
+
   // Shop upgrades. Each has 3 levels; prices are for level 1, 2, 3.
   upgrades: {
     gunPrices: [10, 20, 35],
@@ -449,6 +470,7 @@ export const CONFIG = {
     ammoStep: 0.25, // +25% reserve per level, and magazines over `smallMag` grow by this too
     smallMag: 5, // magazines this size or smaller grow by 1 round per ammo level instead
     reloadStep: 0.15, // reloads 15% faster per level
+    accuracyStep: 0.15, // 15% less moving, air and firing spread per level (standing doesn't change)
     maxHealth: { step: 25, prices: [15, 30, 50] },
     moveSpeed: { step: 0.5, prices: [15, 30, 50] }, // m/s per level
     dashCooldown: { step: 0.3, prices: [15, 30, 50] }, // seconds off the Dash cooldown per level

@@ -339,6 +339,7 @@ export function createMenu(
           : `now ${now.mag} / ${now.reserve} · ${magGrowth} and +${pct(U.ammoStep)} reserve per level`;
         rows.push(shopRow({ name: 'Ammo capacity', desc: `${levelText(`up:${id}:ammo`)} · ${ammoDesc}`, item: `up:${id}:ammo` }));
         rows.push(shopRow({ name: 'Reload speed', desc: `${levelText(`up:${id}:reload`)} · now ${now.reloadTime.toFixed(2)} s, ${pct(U.reloadStep)} faster per level`, item: `up:${id}:reload` }));
+        rows.push(shopRow({ name: 'Accuracy', desc: `${levelText(`up:${id}:accuracy`)} · now ${+now.accuracy.moving.toFixed(2)}° moving, ${pct(U.accuracyStep)} less moving and firing spread per level`, item: `up:${id}:accuracy` }));
       }
       rows.push(heading('You'));
       const stats = playerStats();
