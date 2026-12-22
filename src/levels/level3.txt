@@ -30,9 +30,17 @@
 //      you have the matching key (j, n or q). Enemies only get through while it's open.
 //   V  frost vent (puffs freezing air on a timer; anyone in the puff slows right down)
 //   I  icicle (hangs from the ceiling; shakes when you come near, then drops and hurts; grows back)
+//   1-9  secret wall: looks like the wall around it, a shade off, with a crack. Same digit = one
+//      secret (its cells open together). Put it in a wall line like a door. It sinks into the floor
+//      when it opens and stays open for the rest of the level. Each secret needs a 'secret' line.
+//   $  Secret Stash (exactly 1 in each secret's room): 3 Cherry Bombs, 5 ammo and 5 donuts each
+//      life, plus coins and a free upgrade you can take once ever (main levels only).
 // par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
 // doors: optional, custom levels only, e.g. 'doors: open 4, close 3' (meters, seconds).
 // theme: optional, 'theme: freezer' for the freezer look (kitchen is the default).
+// secret: one line per secret wall digit, how it opens: any of walk (walk into it), shoot,
+//   bomb (a Cherry Bomb popping close by) and switch col,row (a bottle cap to step on, 1-based),
+//   e.g. 'secret 1: walk, shoot' or 'secret 2: switch 12,5'.
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
 //   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
@@ -47,14 +55,16 @@
 
 name: The Top Shelves
 par: 240, bonus 20
+secret 1: walk, shoot
+secret 2: switch 30,26
 
 ########################################
 #.R..............m.........m...........#
-#...............s.u.a.m.U......m....d..#
-#..............m...m.................m.#
-#.......G........................B.....#
-#................y......y........B.....#
-#.................O..............B.....#
+#...............s.u.a.m.U......m....d..#####
+#..............m...m.................m.#...#
+#.......G........................B.....1.$.#
+#................y......y........B.....#...#
+#.................O..............B.....#####
 #...................U..........m.......#
 #.....L.......y..........==......*.....#
 #.......C.m........................m...#
@@ -68,11 +78,11 @@ par: 240, bonus 20
 #.........l....m........z........m.....#
 #...............X......B...............#
 #...L..................B............l..#
-#.............................T........#
-#......................................#
-#...m........................m......m..#
-#..........................######......#
-#....==.......m...u........#....#......#
+#.............................T........#####
+#......................................#...#
+#...m........................m......m..2.$.#
+#..........................######......#...#
+#....==.......m...u........#....#......#####
 #...............H...O......D....D.f....#
 #.........m...........m....#....#..a...#
 #.m.......................m######......#
@@ -83,9 +93,9 @@ heights:
 .
 .99999999999999888888888888888888888888
 .99999999999999888888888888888888888888
-.99999999999999888888888888888888888888
-.99999999999999
-.99999999999999...............666.6666
+.99999999999999888888888888888888888888....
+.99999999999999............................
+.99999999999999...............666.6666.....
 .99999999999999...............666.6666
 .99999999999999...............66666666
 ..............................66666666
@@ -101,9 +111,9 @@ heights:
 ..............333.............66666666
 ..............333
 .33333333333333333333333333333333333333
-.33333333333333333333333333333333333333
-.33333333333333333333333333333333333333
-.33333333333333333333333333......333333
+.33333333333333333333333333333333333333.333
+.333333333333333333333333333333333333333333
+.33333333333333333333333333......333333.333
 .33333333333333333333333333.3333.333333
 .33333333333333333333333333333333333333
 .33333333333333333333333333.3333.333333

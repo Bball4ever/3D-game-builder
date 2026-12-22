@@ -33,7 +33,8 @@ for (const file of files) {
           `${n('staleLoaf', 'Stale Loaf', 'Stale Loaves')}, ${n('sprinkleSwarm', 'Sprinkle Swarm')} (${count('sprinkleSwarm') * swarmSize} sprinkles), ` +
           `${n('creamPuff', 'Cream Puff')} (${enemies} enemies), ` +
           `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo, ${count('bomb')} Cherry Bombs, ${n('door', 'door')} ` +
-          `(${level.doors.filter((d) => d.lock).length} locked), ${n('key', 'key')}`,
+          `(${level.doors.filter((d) => d.lock).length} locked), ${n('key', 'key')}, ` +
+          `${level.secrets.length} secret${level.secrets.length === 1 ? '' : 's'}${level.secrets.length ? ` (${level.secrets.map((s) => `${s.n}: ${s.ways.join('/')}`).join(', ')})` : ''}`,
       );
       // Info: raised spots and climbing.
       const tallest = Math.max(...level.heights.flat());
