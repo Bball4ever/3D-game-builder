@@ -72,6 +72,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 14: Cherry Bombs (G, rebindable; hold to throw farther): a 120-damage blast 3 s after the throw that also sets off cookers and Yeast Bombs. Carry 3, start each world with 1, keep them through the world. `*` map pickups grow back after 45 s (never on a boss platform; the checker refuses that), and the shop sells them for 10 coins.
 - Step 15: Locked doors and keys: cookie-cutter keys `j` `n` `q` (red heart, blue star, yellow gingerbread man) open every locked door `J` `N` `Q` of their color; keys held at your last checkpoint survive a death; a Keys box on the HUD; the checker works out reach one key at a time and checks for traps at each key stage; a locked side room in Levels 2, 4 and 5.
 - Step 16: Secret rooms: secret walls `1`-`9` that open by walking into them, shooting them, a Cherry Bomb or a bottle-cap switch (picked per wall with a `secret` line, or the builder's Secrets panel), with a shade-and-crack hint; they sink and stay open for the level; a Secret Stash `$` with supplies every life plus a coin pile and a free-upgrade gift once ever (main levels only); "Secrets: x of y" on the Complete screens; checker rules for secrets; one hidden room in each of Levels 1-6 and a second in Levels 3 and 6.
+- Step 16 fix: secret walls now look exactly like the wall around them; every one opens by walking into it, two shots (the first shows a crack) or a Cherry Bomb, and a switch is an optional extra; `secret` lines are only for switches.
 
 ## Steps
 
