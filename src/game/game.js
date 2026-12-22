@@ -188,7 +188,7 @@ export function createGame({ scene, input, hud, menu }) {
   for (const [name, pool] of Object.entries(looks)) pool.warm(name === 'shot_whisk' || name === 'shot_frosting' ? 24 : 12);
   const particles = createParticles(looks);
   const splats = createSplats(looks, enemies);
-  const stepHits = { hit: false, killed: false }; // shots landing this step, for one hit marker
+  const stepHits = { hit: false, killed: false, center: false }; // shots landing this step, for one hit marker
   const FR = CONFIG.frost;
   /** A Cookie Cutter disc breaking into crumbs. */
   const cookieBreak = (point) => particles.burst('bit_cookie', point, 6, { speed: 4, up: 3 });
@@ -201,18 +201,21 @@ export function createGame({ scene, input, hud, menu }) {
         guns.showImpact(point);
         return;
       }
+      const aim = centerFactor(point, shot.dir, enemy.pos, enemy.half);
       if (enemy.isBoss) {
         // Before the fight it takes no damage, but shooting it starts the fight.
-        if (boss.damage(stats.damage * falloff(stats, shot.traveled)) > 0) {
+        if (boss.damage(stats.damage * falloff(stats, shot.traveled) * aim.k) > 0) {
           stepHits.hit = true;
+          stepHits.center ||= aim.center;
           stepHits.killed ||= !boss.alive();
         }
         if (stats.slows) boss.frost(FR.time);
         guns.showImpact(point);
         return;
       }
-      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled), stats.id);
+      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k, stats.id);
       stepHits.hit = true;
+      stepHits.center ||= aim.center;
       stepHits.killed ||= killed;
       guns.showImpact(point);
       if (stats.id === 'whisk' && !killed) splats.onEnemy('splat_dollop', enemy, point);
@@ -557,6 +560,29 @@ export function createGame({ scene, input, hud, menu }) {
     return 1 + (stats.falloffMin - 1) * k;
   }
 
+  /**
+   * Center hits: how close `point` landed to the middle of a hit box (center
+   * `pos`, half size `half`), as seen along the shot's direction `dir`. The
+   * "edge amount" is 0 in the middle and 1 at the edge; inside centerSize it's a
+   * center hit. Returns the damage multiplier `k` and whether it was a center hit.
+   */
+  function centerFactor(point, dir, pos, half) {
+    const CH = CONFIG.centerHits;
+    if (!pos || !half) return { k: 1, center: false };
+    const v = [0, 1, 2].map((i) => point[i] - pos[i]);
+    const along = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2];
+    const side = v.map((x, i) => x - along * dir[i]); // what you see from the gun
+    const flat = Math.hypot(dir[0], dir[2]) || 1;
+    // Left/right across the shot (in the floor plane), against the box's half width that way.
+    const across = [-dir[2] / flat, dir[0] / flat];
+    const lr = Math.abs(side[0] * across[0] + side[2] * across[1]);
+    const halfWide = Math.abs(across[0]) * half[0] + Math.abs(across[1]) * half[2];
+    const edge = Math.min(1, Math.max(lr / halfWide, Math.abs(side[1]) / half[1]));
+    if (edge <= CH.centerSize) return { k: CH.centerDamage, center: true, edge };
+    const t = (edge - CH.centerSize) / (1 - CH.centerSize);
+    return { k: CH.centerDamage + (CH.edgeDamage - CH.centerDamage) * t, center: false, edge };
+  }
+
   /** Fire the gun in hand: flying shots (pellets, sprinkles, cream), or a baguette. */
   function shoot(stats) {
     const { origin, dir } = player.aim();
@@ -812,9 +838,9 @@ export function createGame({ scene, input, hud, menu }) {
     bombs.tick(dt);
     lvl.time += dt;
     if (run.screen) return; // your own blast can kill you
-    stepHits.hit = stepHits.killed = false;
+    stepHits.hit = stepHits.killed = stepHits.center = false;
     shots.tick(dt, hitTarget);
-    if (stepHits.hit) hud.hitMarker(stepHits.killed);
+    if (stepHits.hit) hud.hitMarker(stepHits.killed, stepHits.center);
     enemies.tick(dt, player);
     if (run.screen) return;
     boss.tick(dt, player);

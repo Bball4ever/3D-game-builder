@@ -210,12 +210,13 @@ export function createHud() {
       m.born = ++serial;
       m.fresh = true;
     },
-    /** Hit marker on the crosshair: white on a hit, red on a kill. */
-    hitMarker(killed) {
-      hitDuration = killed ? H.killMarkerTime : H.hitMarkerTime;
+    /** Hit marker on the crosshair: white on a hit, gold on a center hit, red on a kill. */
+    hitMarker(killed, center = false) {
+      hitDuration = killed ? H.killMarkerTime : center ? H.centerMarkerTime : H.hitMarkerTime;
       hitTimer = hitDuration;
       hitFresh = true;
       hitMarker.classList.toggle('kill', killed);
+      hitMarker.classList.toggle('center', center && !killed);
     },
   };
 }
