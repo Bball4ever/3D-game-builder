@@ -3,12 +3,14 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis } from '../physics/collision.js';
+import { makeCutter } from './cutters.js';
 
 const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the level
 const GRAVITY = 20;
 
 /**
- * Things you walk over to collect: coins, healing donuts, ammo and Cherry Bombs. They pop out of a
+ * Things you walk over to collect: coins, healing donuts, ammo, Cherry Bombs and
+ * cookie-cutter keys (key_red, key_blue, key_yellow). They pop out of a
  * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
  */
 export function createPickups(scene) {
@@ -86,7 +88,15 @@ export function createPickups(scene) {
       },
     },
   };
-  const pools = { coin: [], donut: [], ammo: [], bomb: [] };
+  // Keys: a cookie cutter standing up, spinning.
+  for (const color of ['red', 'blue', 'yellow']) {
+    kinds[`key_${color}`] = {
+      radius: CONFIG.keys.pickupRadius,
+      lift: CONFIG.keys.size / 2,
+      make: () => makeCutter(scene, color, `key_${color}`, { size: CONFIG.keys.size, strip: 0.05, depth: 0.12 }),
+    };
+  }
+  const pools = Object.fromEntries(Object.keys(kinds).map((k) => [k, []]));
   const live = [];
 
   /**
@@ -124,6 +134,7 @@ export function createPickups(scene) {
    */
   function tick(dt, playerPos, playerHalf, canCollect) {
     const got = { coin: 0, donut: 0, ammo: 0, bomb: 0, ids: [] };
+    for (const k in kinds) got[k] ??= 0;
     for (let i = live.length - 1; i >= 0; i--) {
       const p = live[i];
       p.time += dt;
@@ -137,7 +148,7 @@ export function createPickups(scene) {
         p.vel[2] *= 0.8;
       }
       p.spin += CONFIG.coins.spinSpeed * dt;
-      p.mesh.position.set(p.pos[0], p.pos[1] + 0.15 + Math.sin(p.time * 3) * 0.05, p.pos[2]);
+      p.mesh.position.set(p.pos[0], p.pos[1] + 0.15 + (kinds[p.kind].lift ?? 0) + Math.sin(p.time * 3) * 0.05, p.pos[2]);
       p.mesh.rotation.y = p.spin;
 
       // Collect when inside the player's box, widened by the pickup radius.

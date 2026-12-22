@@ -3,7 +3,7 @@ import { createPlayer } from '../player/playerController.js';
 import { raycast } from '../physics/collision.js';
 import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
-import { ENEMY_TYPES } from '../levels/parseLevel.js';
+import { ENEMY_TYPES, KEY_COLORS } from '../levels/parseLevel.js';
 import { createFlowFields } from './pathfinding.js';
 import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
@@ -75,6 +75,8 @@ export function createGame({ scene, input, hud, menu }) {
     savedDeadIds: new Set(), // ...as they were at the last checkpoint: these stay dead
     takenIds: new Set(), // map donuts picked up
     bombRegrow: new Map(), // map Cherry Bombs picked up: id -> seconds until it grows back
+    keys: new Set(), // key colors you hold in this level (cookie cutters: 'red', 'blue', 'yellow')
+    savedKeys: new Set(), // ...as they were at the last checkpoint: these stay yours
     customBombs: 0, // bombs you carry in a custom level (they don't touch your saved count)
     coins: 0, // coins picked up in this level
     nearExit: false,
@@ -310,6 +312,8 @@ export function createGame({ scene, input, hud, menu }) {
         pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
       } else if (t.type === 'bomb' && !lvl.bombRegrow.has(t.id)) {
         pickups.spawn('bomb', [x, y + 0.3, z], { pop: false, id: t.id });
+      } else if (t.type === 'key' && !lvl.keys.has(t.color)) {
+        pickups.spawn(`key_${t.color}`, [x, y + 0.3, z], { pop: false, id: t.id });
       }
     }
   }
@@ -318,14 +322,17 @@ export function createGame({ scene, input, hud, menu }) {
   function saveCheckpoint(pos, yaw) {
     lvl.checkpoint = { pos: [...pos], yaw };
     lvl.savedDeadIds = new Set(lvl.deadIds);
+    lvl.savedKeys = new Set(lvl.keys);
   }
 
   /**
    * Start (or restart) at the last checkpoint with full health, full ammo and
-   * your armor. Enemies killed since that checkpoint come back.
+   * your armor. Enemies killed since that checkpoint come back, and keys
+   * picked up since then go back to their spots (their doors lock again).
    */
   function respawn() {
     lvl.deadIds = new Set(lvl.savedDeadIds);
+    lvl.keys = new Set(lvl.savedKeys);
     crumbs.clear();
     rockets.clear();
     bombs.clear();
@@ -440,6 +447,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.bombRegrow.clear();
+    lvl.keys.clear();
     lvl.coins = 0;
     lvl.time = 0;
     saveCheckpoint(built.start.pos, built.start.yaw);
@@ -711,7 +719,8 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_flour', [p[0], player.feetY + 0.3, p[2]], CONFIG.move.dash.puffs, { speed: 2, up: 1.5, gravity: 2, size: 0.8 });
     }
     checkToasters(dt);
-    if (doors.tick(dt, player, enemies.list)) lvl.flow.reset(); // enemies only path through open doors
+    if (doors.tick(dt, player, enemies.list, (color) => lvl.keys.has(color))) lvl.flow.reset(); // enemies only path through open doors
+    if (doors.lockedNear) hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} cutter`);
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
@@ -745,7 +754,12 @@ export function createGame({ scene, input, hud, menu }) {
     for (let i = 0; i < got.donut; i++) heal(CONFIG.donut.heal);
     for (const id of got.ids) {
       if (id.startsWith('bomb@')) lvl.bombRegrow.set(id, BOMB.regrow);
-      else lvl.takenIds.add(id);
+      else if (id.startsWith('key@')) {
+        const t = level().things.find((x) => x.id === id);
+        lvl.keys.add(t.color);
+        const name = KEY_COLORS[t.color].name;
+        hud.showBanner(`${name[0].toUpperCase()}${name.slice(1)} cutter: opens the ${t.color} doors`);
+      } else lvl.takenIds.add(id);
     }
     if (got.bomb) {
       setBombCount(bombCount() + got.bomb);
@@ -837,6 +851,7 @@ export function createGame({ scene, input, hud, menu }) {
       boss: boss.bar(),
       scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
       dash: player.dashInfo(),
+      keys: [...lvl.keys],
       bombs: {
         count: bombCount(),
         carry: BOMB.carry,
@@ -885,6 +900,10 @@ export function createGame({ scene, input, hud, menu }) {
     bombs,
     throwState,
     bombCount,
+    /** For tests: the key colors you hold. */
+    get keys() {
+      return [...lvl.keys];
+    },
     setBombCount,
     shots,
     splats,

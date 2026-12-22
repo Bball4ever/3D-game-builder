@@ -58,6 +58,9 @@ button.primary:hover { background: #3d8cf0; }
 }
 #hud .top-left { top: 16px; left: 16px; }
 #hud .top-left-2 { top: 64px; left: 16px; font-size: 15px; padding: 6px 12px; }
+#hud .top-left-3 { top: 106px; left: 16px; display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+#keyIcons { display: flex; gap: 6px; }
+#keyIcons svg { width: 26px; height: 26px; fill: none; stroke-width: 2.6; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6)); }
 #parTimer.over { background: rgba(150, 30, 20, 0.7); }
 .stat b.missed { color: #ff9a8a; }
 .stat b.made { color: #8fe39a; }

@@ -4,6 +4,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { cutterMaterial, makeCutter } from '../game/cutters.js';
 import { CONFIG, NAV_OPTIONS } from '../config.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { makeBox, makeWedge } from '../physics/collision.js';
@@ -863,7 +864,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   // movement, shots and sight, and an open one blocks nothing.
   const DR = CONFIG.doors;
   const passable = new Set(); // doors enemies can walk through right now (open ones)
-  const doors = (level.doors ?? []).map(({ col, row, axis }) => {
+  const doors = (level.doors ?? []).map(({ col, row, axis, lock = null }) => {
     const [x, , z] = cellCenter(col, row);
     const y0 = cellHeight(col, row);
     // A walk-in fridge's door is as tall as the fridge's own ceiling.
@@ -890,9 +891,17 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     for (const s of [-1, 1]) {
       const off = axis === 'x' ? [0, 0, s * t] : [s * t, 0, 0];
       const flat = (w, d) => (axis === 'x' ? { width: w, depth: d } : { width: d, depth: w });
-      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], h / 2 - 0.4, off[2]], M.cabinet);
-      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], -h / 2 + 0.4, off[2]], M.cabinet);
+      // A locked door ('J' 'N' 'Q') has trim in its key's color and the key's cookie-cutter shape on it.
+      const trim = lock ? cutterMaterial(scene, lock) : M.cabinet;
+      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], h / 2 - 0.4, off[2]], trim);
+      part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], -h / 2 + 0.4, off[2]], trim);
       part('doorHandle', { ...flat(1.1, 0.2), height: 0.22 }, [off[0] * 1.5, -h / 2 + 1.3, off[2] * 1.5], M.handle);
+      if (lock) {
+        const stamp = makeCutter(scene, lock, `doorLock_${lock}`, { size: Math.min(CONFIG.keys.doorSize, CS - 0.4), strip: 0.14, depth: 0.12 });
+        stamp.parent = node;
+        stamp.position.set(off[0], 0.6, off[2]);
+        if (axis === 'z') stamp.rotation.y = Math.PI / 2;
+      }
     }
     const half = [along.width / 2, h / 2, along.depth / 2];
     const box = makeBox([x - half[0], y0, z - half[2]], [x + half[0], y0 + h, z + half[2]]);
@@ -906,6 +915,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       col,
       row,
       axis,
+      lock,
       pos: [x, y0, z],
       floor: y0,
       height: h,

@@ -20,8 +20,10 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  *   doorOpen       (col, row) => is that door open right now? Enemies can't
  *                  open doors, so they only go through open ones. The player
  *                  always can (doors open for you). Default: all closed.
+ *   locked         (col, row) => is that a locked door you don't have the key
+ *                  for? The player can't go through those. Default: none.
  */
-export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, doorOpen = () => false } = {}) {
+export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, doorOpen = () => false, locked = () => false } = {}) {
   const { width, height, cells, heights, links } = level;
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const cell = (c, r) => (inside(c, r) ? cells[r][c] : 'void');
@@ -123,14 +125,18 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return true;
   }
 
+  /** A locked door you don't have the key for: the player can't get into (or over) it. */
+  const lockedDoor = (c, r) => cell(c, r) === 'door' && locked(c, r);
+
   /** Cells the player can reach in one move from (c, r). */
   function playerMoves(c, r) {
+    if (lockedDoor(c, r)) return [];
     // Walking, ladders and toaster pads, like a climbing enemy...
-    const out = enemyMoves(c, r, 'player', { ladders: true, toasters: true });
+    const out = enemyMoves(c, r, 'player', { ladders: true, toasters: true }).filter(([nc, nr]) => !lockedDoor(nc, nr));
     if (!isSurface(c, r)) return out;
     const hA = standHeight(c, r);
     const add = (nc, nr) => {
-      if (!out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
+      if (!lockedDoor(nc, nr) && !out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
     };
     // ...plus jumps.
     for (const [dc, dr] of ORTHO) {
@@ -144,7 +150,7 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
       const mid = cell(nc, nr);
       // The middle can't be taller than where you jump from (no jumping through blocks).
       const midLow = inside(nc, nr) && h(nc, nr) <= hA + step;
-      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
+      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && !lockedDoor(nc, nr) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
     }
     return out;
   }
