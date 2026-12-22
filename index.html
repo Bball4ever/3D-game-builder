@@ -88,6 +88,7 @@
         <p class="stat">Your time <b id="completeTime"></b></p>
         <p class="stat">Par time <b id="completePar"></b></p>
         <p class="stat">Par bonus <b id="completeBonus"></b></p>
+        <p class="stat" id="completeSecretsRow" hidden>Secrets <b id="completeSecrets"></b></p>
         <p class="stat">Coins this level <b id="completeLevelCoins"></b></p>
         <p class="stat">Total coins <b id="completeTotalCoins"></b></p>
         <div class="row">
@@ -104,6 +105,7 @@
         <p class="stat">Last level time <b id="worldDoneTime"></b></p>
         <p class="stat">Par time <b id="worldDonePar"></b></p>
         <p class="stat">Par bonus <b id="worldDoneBonus"></b></p>
+        <p class="stat" id="worldDoneSecretsRow" hidden>Secrets <b id="worldDoneSecrets"></b></p>
         <p class="stat">Coins this level <b id="worldDoneLevelCoins"></b></p>
         <p class="stat">Total coins <b id="worldDoneTotalCoins"></b></p>
         <div class="row">
@@ -128,6 +130,7 @@
         <p class="stat">Last level time <b id="winTime"></b></p>
         <p class="stat">Par time <b id="winPar"></b></p>
         <p class="stat">Par bonus <b id="winBonus"></b></p>
+        <p class="stat" id="winSecretsRow" hidden>Secrets <b id="winSecrets"></b></p>
         <p class="stat">Total coins <b id="winTotalCoins"></b></p>
         <div class="row">
           <button id="winSelectBtn">World Select</button>
@@ -141,6 +144,7 @@
         <p class="stat">Custom level <b id="customDoneLevel"></b></p>
         <p class="stat">Your time <b id="customDoneTime"></b></p>
         <p class="stat">Par time <b id="customDonePar"></b></p>
+        <p class="stat" id="customDoneSecretsRow" hidden>Secrets <b id="customDoneSecrets"></b></p>
         <p class="hint">Custom levels don't give coins.</p>
         <div class="row">
           <button id="customBackBtn">Back to Builder</button>
@@ -150,7 +154,8 @@
       </div>
 
       <div id="shopPanel" class="panel wide" hidden>
-        <h2>Shop</h2>
+        <h2 id="shopTitle">Shop</h2>
+        <p id="giftHint" class="hint" hidden>A Secret Stash gift! Pick any one upgrade to raise one level for free.</p>
         <p class="stat">Coins <b id="shopCoins"></b></p>
         <div class="tabs" role="tablist">
           <button class="tab" data-tab="guns">Guns</button>

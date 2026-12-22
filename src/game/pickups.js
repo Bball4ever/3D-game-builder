@@ -88,6 +88,50 @@ export function createPickups(scene) {
       },
     },
   };
+  // A Secret Stash's coin pile and gift box (the free upgrade).
+  const ribbon = new StandardMaterial('giftRibbonMat', scene);
+  ribbon.diffuseColor = new Color3(1, 0.85, 0.25);
+  ribbon.emissiveColor = new Color3(0.4, 0.3, 0.05);
+  const wrap = new StandardMaterial('giftWrapMat', scene);
+  wrap.diffuseColor = new Color3(0.45, 0.75, 1);
+  wrap.emissiveColor = new Color3(0.12, 0.25, 0.4);
+  kinds.coinPile = {
+    radius: CONFIG.secrets.pileRadius,
+    make() {
+      const base = MeshBuilder.CreateCylinder('coinPile', { diameter: 0.6, height: 0.08, tessellation: 16 }, scene);
+      base.material = gold;
+      [[0.05, 0.09, 0.02, 0.5], [-0.04, 0.17, 0.03, 0.42], [0.02, 0.25, -0.03, 0.34]].forEach(([x, y, z, d]) => {
+        const c = MeshBuilder.CreateCylinder('coinPileLayer', { diameter: d, height: 0.08, tessellation: 16 }, scene);
+        c.material = gold;
+        c.position.set(x, y, z);
+        c.parent = base;
+        c.isPickable = false;
+      });
+      return base;
+    },
+  };
+  kinds.gift = {
+    radius: CONFIG.secrets.pileRadius,
+    lift: 0.1,
+    make() {
+      const box = MeshBuilder.CreateBox('gift', { size: 0.45 }, scene);
+      box.material = wrap;
+      for (const [w, d] of [[0.47, 0.1], [0.1, 0.47]]) {
+        const band = MeshBuilder.CreateBox('giftRibbon', { width: w, height: 0.47, depth: d }, scene);
+        band.material = ribbon;
+        band.parent = box;
+        band.isPickable = false;
+      }
+      const bow = MeshBuilder.CreateTorus('giftBow', { diameter: 0.18, thickness: 0.06, tessellation: 10 }, scene);
+      bow.material = ribbon;
+      bow.position.y = 0.27;
+      bow.rotation.x = Math.PI / 2;
+      bow.parent = box;
+      bow.isPickable = false;
+      return box;
+    },
+  };
+
   // Keys: a cookie cutter standing up, spinning.
   for (const color of ['red', 'blue', 'yellow']) {
     kinds[`key_${color}`] = {
