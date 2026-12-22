@@ -74,6 +74,20 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 
 **Center hits.** A direct hit does more damage the closer it lands to the middle of an enemy or boss, as seen from your gun. Inside the inner third it's a center hit: 125% of the gun's damage and a gold hit marker. From there the damage drops in a straight line to 60% right at the edge (so about 108% halfway out, 100% a bit under three-fifths of the way, and 75% near the edge). While your aim is on an enemy's or boss's center, the crosshair (and the sniper scope's lines) turns gold, so you know when to fire: only for guns with direct hits (not the baguette), within the gun's range, and never through walls or closed doors. Every gun's direct hits use it, and each shotgun pellet counts on its own. Explosions (the baguette and Cherry Bombs) keep their own distance falloff. Settings are in the `centerHits` section of `src/config.js`.
 
+**Moving accuracy.** Every gun has a spread: how far off the middle of your aim a shot can go. Each shot goes in a random direction inside it. Standing still is the most accurate; walking makes the spread grow (scaled by your speed), and jumping, falling, climbing or dashing makes it grow more. It grows in 0.1 s and shrinks back in about 0.4 s once you stop or land. Firing fast adds a little more per shot (up to a limit); it fades once you pause. The crosshair's four lines sit at the edge of the spread, so a shot always lands inside them, and the sniper scope's lines open up the same way. Each gun's numbers fit what it's for (degrees, standing / walking / in the air):
+
+| Gun | Standing | Walking | Air, climbing, dashing | Per fast shot, up to |
+|---|---|---|---|---|
+| Piping Bag Sniper | 0.1 (scoped and still: 0) | 6 | 12 | 1, 1 |
+| Sprinkle Shotgun (on top of its pellet spread) | 0 | 0.5 | 1.5 | 0.3, 1 |
+| Frosting Thrower (on top of its spray) | 0.2 | 0.5 | 1.5 | 0.02, 0.6 |
+| Pistol | 0.3 | 2 | 5 | 0.5, 2.5 |
+| Whisk Blaster (on top of its spray) | 0.4 | 2 | 5 | 0.15, 3 |
+| Cookie Cutter Launcher | 0.3 | 2 | 5 | 0.6, 2 |
+| Baguette Launcher | 0.5 | 2.5 | 6 | 0.5, 1.5 |
+
+Spray guns keep their own pattern around the shot's direction. Each gun has an Accuracy upgrade in the shop (3 levels, 15% less moving, air and firing spread per level; standing doesn't change). Settings are each gun's `accuracy` and the `accuracy` section of `src/config.js`.
+
 **Doors.** A `D` goes in a 1-cell gap with a wall on both sides (left and right, or above and below) and plain floor at the same height on the two open sides. It slides up when you get within `openDistance` (4 m) and slides back down `closeDelay` (3 s) after you leave, both in the `doors` section of `src/config.js`. It never closes on you or an enemy standing in the doorway. A closed door blocks you, shots, crumbs, blasts and enemy sight. Enemies can't open doors, so pathfinding, the reachability check and the trap check treat a door as open for you and shut for enemies. A custom level can set its own timing with a `doors: open 4, close 3` line under the par line (meters, then seconds, within the config's limits); the main levels always use the config. Put `w` in the looks grid on a door into a walk-in fridge to give it the fridge look.
 
 All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer, grease and ice grip, cooker blast, frost vent timing and slow, icicle timing and damage) are in the `hazards` section of `src/config.js`. Hazards hurt enemies too, so you can lure them in.

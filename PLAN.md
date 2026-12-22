@@ -76,6 +76,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16b: Center hits: direct hits do 125% in the inner quarter of an enemy or boss (gold hit marker), down to 75% at the edge; explosions are unchanged.
 - Step 16b fix: the center is now the inner third (easier to hit), and damage drops further, to 60% at the edge.
 - Step 16b fix 2: the crosshair (and the sniper scope) turns gold while you're aimed at an enemy's or boss's center, within the gun's range and not through walls.
+- Step 16b2: Moving accuracy: every gun has a spread that grows when you move, jump, climb, dash or fire fast and settles when you stop (each gun with its own numbers), a crosshair that opens to show it, an Accuracy upgrade for each gun, and a fight bot that waits for the spread to settle.
 
 ## Steps
 
@@ -231,7 +232,7 @@ Ask me to confirm the names first.
 - The hit marker looks different for a center hit, so I can tell.
 - All numbers in the config. Retune.
 
-### Step 16b2: Moving accuracy
+### Step 16b2: Moving accuracy (done)
 - Every gun gets an accuracy spread. Standing still is the most accurate. Moving makes the spread grow, and jumping, falling, climbing or dashing makes it grow even more. When I stop, it shrinks back over a short time.
 - The crosshair shows the spread: its lines move out as it grows and back in as it shrinks, so the crosshair always shows where a shot could land.
 - Each shot goes in a random direction inside the spread.
