@@ -65,7 +65,7 @@ secret 2: switch 30,26
 #................y......y........B.....#...#
 #.................O..............B.....#####
 #...................U..........m.......#
-#.....L.......y..........==......*.....#
+#.....L.......y.BBBBB....==......*.....#
 #.......C.m........................m...#
 #..z..*..........m....z.......u...C....#
 #..........mC.....s..u..ma.............#
@@ -151,3 +151,26 @@ looks:
 .ccccccccccccccccccccccccccffffffcccccc
 .cccccccccccccccccccccccccccccccccccccc
 .
+
+// A floating shelf 8 m up over the floor north of the bridge (layer 1), up
+// the stairs on row 8. A door in its wall line; secret 3 hides a stash.
+layer:
+
+
+
+
+
+                     #####...
+                     #$.3..m.
+                     #####D##
+                     ........
+heights:
+
+
+
+
+
+                     44444444
+                     44444444
+                     44444444
+                     44444444

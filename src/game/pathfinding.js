@@ -36,7 +36,19 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
   const spotOf = (x, feet, z) => {
     const [c, row] = cellOf(x, z);
     if (c < 0 || row < 0 || c >= width || row >= rows) return [-1, -1];
-    return [c, nav.spotAt ? nav.spotAt(c, row, feet) : row];
+    const r = nav.spotAt ? nav.spotAt(c, row, feet) : row;
+    // Standing on the very edge of a floating shelf, with your middle already
+    // past it: you're still on the shelf (not on the floor far below).
+    if (nav.layers && nav.h(c, r) < feet - 0.6) {
+      const R = 0.75; // (about the widest enemy's half width)
+      for (const [dx, dz] of [[-R, 0], [R, 0], [0, -R], [0, R]]) {
+        const [c2, row2] = cellOf(x + dx, z + dz);
+        if ((c2 === c && row2 === row) || c2 < 0 || row2 < 0 || c2 >= width || row2 >= rows) continue;
+        const r2 = nav.spotAt(c2, row2, feet);
+        if (r2 >= rows && nav.isSurface(c2, r2) && Math.abs(nav.h(c2, r2) - feet) <= 0.6) return [c2, r2];
+      }
+    }
+    return [c, r];
   };
   const walkTime = cellSize / speed;
   const launchUp = Math.sqrt(2 * gravity * toasterHeight);
