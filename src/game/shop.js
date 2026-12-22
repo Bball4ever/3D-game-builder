@@ -13,7 +13,7 @@ const BOMB = CONFIG.bomb;
 
 /** Shop guns in display order (the pistol is always owned). */
 export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter'];
-export const GUN_STATS = ['damage', 'fireRate', 'ammo', 'reload'];
+export const GUN_STATS = ['damage', 'fireRate', 'ammo', 'reload', 'accuracy'];
 export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
@@ -72,7 +72,7 @@ const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
 /**
  * Shop items are strings:
  *   'gun:<id>'               buy a gun
- *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo, reload)
+ *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo, reload, accuracy)
  *   'health' | 'speed' | 'dash'   player upgrades (dash: a shorter Dash cooldown)
  *   'armor'                  next armor level
  *   'bomb'                   one Cherry Bomb (level = how many you carry)
@@ -122,7 +122,7 @@ export function buy(item) {
     state.guns = GUN_IDS.filter((id) => id === a || state.guns.includes(id));
     if (!state.loadout) state.loadout = a; // your first gun is picked for you
   } else if (kind === 'up') {
-    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, ...state.gunUpgrades[a] };
+    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, accuracy: 0, ...state.gunUpgrades[a] };
     state.gunUpgrades[a][b]++;
   } else if (kind === 'health' || kind === 'speed' || kind === 'dash' || kind === 'armor') {
     state[kind]++;
@@ -164,7 +164,15 @@ export function gunStats(gunId) {
     mag: magSize(base.mag, ammoLevel),
     reserve: base.reserve === null ? null : Math.round(base.reserve * (1 + U.ammoStep * ammoLevel)),
     reloadTime: base.reloadTime * (1 - U.reloadStep * gunLevel(gunId, 'reload')),
+    accuracy: steadier(base.accuracy, gunLevel(gunId, 'accuracy')),
   };
+}
+
+/** A gun's accuracy after its Accuracy upgrade: less moving, air and firing spread; standing stays. */
+function steadier(a, level) {
+  if (!a) return a;
+  const k = 1 - U.accuracyStep * level;
+  return { ...a, moving: a.standing + (a.moving - a.standing) * k, air: a.standing + (a.air - a.standing) * k, perShot: a.perShot * k, max: a.max * k };
 }
 
 /** Your character's numbers after upgrades. */
@@ -215,7 +223,7 @@ export function freeUpgrade(item) {
   if (!freeUpgradeItems().includes(item)) return false;
   const [kind, a, b] = item.split(':');
   if (kind === 'up') {
-    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, ...state.gunUpgrades[a] };
+    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, accuracy: 0, ...state.gunUpgrades[a] };
     state.gunUpgrades[a][b]++;
   } else {
     state[kind]++;

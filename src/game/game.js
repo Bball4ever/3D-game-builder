@@ -602,9 +602,58 @@ export function createGame({ scene, input, hud, menu }) {
     return centerFactor(point, dir, hit.enemy.pos, hit.enemy.half).center;
   }
 
+  // --- Moving accuracy -------------------------------------------------------
+  // `move` is the spread from how you're moving and `bloom` the spread from firing
+  // fast, both in degrees. Each shot goes in a random direction inside move + bloom.
+  const ACC = CONFIG.accuracy;
+  const acc = { move: 0, bloom: 0, sinceShot: Infinity, gun: null };
+  const toRad = (deg) => (deg * Math.PI) / 180;
+
+  /** The spread you'd have right now, in degrees, for the gun in hand. */
+  function accuracyNow() {
+    return acc.move + acc.bloom;
+  }
+
+  /** Each step: grow the spread toward what you're doing, and shrink it back when you settle. */
+  function updateAccuracy(dt) {
+    const gun = guns.active;
+    const stats = guns.carried[gun.slot]?.stats;
+    const a = stats?.accuracy;
+    if (!a) {
+      acc.move = acc.bloom = 0;
+      return;
+    }
+    const s = player.state;
+    const speed = Math.hypot(s.velocity[0], s.velocity[2]);
+    const flying = !s.grounded || !!s.climbing || player.dashInfo().dashing;
+    let target;
+    if (flying) target = a.air;
+    else if (speed < ACC.stillSpeed) target = a.scopedStill !== undefined && scope.k > 0.6 ? a.scopedStill : a.standing;
+    else target = a.standing + (a.moving - a.standing) * Math.min(1, speed / CONFIG.move.walkSpeed);
+    if (gun.id !== acc.gun) {
+      // A different gun: start from its own spread.
+      acc.gun = gun.id;
+      acc.move = target;
+      acc.bloom = 0;
+      acc.sinceShot = Infinity;
+    }
+    // Close most of the way to the target in growTime (growing) or settleTime (shrinking).
+    const time = target > acc.move ? ACC.growTime : ACC.settleTime;
+    acc.move += (target - acc.move) * (1 - Math.exp((-3 * dt) / time));
+    acc.sinceShot += dt;
+    if (acc.sinceShot > Math.min(ACC.bloomHoldMax, ACC.bloomHold * stats.fireInterval)) acc.bloom *= Math.exp((-3 * dt) / ACC.settleTime);
+  }
+
   /** Fire the gun in hand: flying shots (pellets, sprinkles, cream), or a baguette. */
   function shoot(stats) {
-    const { origin, dir } = player.aim();
+    const { origin, dir: aimDir } = player.aim();
+    // Where this shot actually goes: somewhere inside your current spread.
+    const dir = spreadDir(aimDir, toRad(accuracyNow()));
+    const a = stats.accuracy;
+    if (a) {
+      acc.bloom = Math.min(a.max, acc.bloom + a.perShot);
+      acc.sinceShot = 0;
+    }
     if (stats.splashRadius) {
       rockets.spawn(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
       return;
@@ -850,6 +899,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (input.pressed('gun2')) guns.select(1);
     if (input.pressed('nextGun')) guns.cycle(1);
     if (input.pressed('prevGun')) guns.cycle(-1);
+    updateAccuracy(dt);
     const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'), input.pressed('reload'));
     if (fired) shoot(fired);
     rockets.tick(dt, enemyHitT);
@@ -984,6 +1034,8 @@ export function createGame({ scene, input, hud, menu }) {
       dash: player.dashInfo(),
       keys: [...lvl.keys],
       aimCenter: aimOnCenter(),
+      // The spread, as how far from the middle a shot could land on screen (pixels).
+      spreadPx: (Math.tan(toRad(accuracyNow())) / Math.tan(player.camera.fov / 2)) * (window.innerHeight / 2),
       bombs: {
         count: bombCount(),
         carry: BOMB.carry,
@@ -1036,6 +1088,8 @@ export function createGame({ scene, input, hud, menu }) {
     heldKeys: () => [...lvl.keys],
     secrets,
     claimGift,
+    /** For tests: the current spread in degrees (from moving, from firing, and both). */
+    accuracy: () => ({ move: acc.move, bloom: acc.bloom, total: accuracyNow() }),
     /** Secrets opened this level, of how many. */
     secretsFound: () => ({ found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 }),
     setBombCount,
