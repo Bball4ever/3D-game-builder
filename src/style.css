@@ -229,6 +229,7 @@ button.danger:hover { background: #a8332c; }
 .b-warn { color: #ffd479; font-size: 12px; }
 .b-main { flex: 1; display: flex; min-height: 0; }
 .b-palette { width: 220px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #1b2029; overflow-y: auto; }
+.b-palette > * { flex-shrink: 0; }
 .b-palette .tab { padding: 6px; font-size: 13px; }
 .b-delete { padding: 6px; font-size: 13px; background: #3a2a2c; border-color: #6b3a3a; color: #ffb3a8; }
 .b-delete.on { background: #c0392b; border-color: #ff6b5a; color: #fff; box-shadow: 0 0 0 2px rgba(255, 107, 90, 0.45); }
