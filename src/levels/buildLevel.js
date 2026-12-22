@@ -268,8 +268,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   floor.parent = root;
   colliders.push(makeBox([0, -1, -D], [W, 0, 0]));
 
-  const cellHeight = (col, row) =>
-    col >= 0 && row >= 0 && col < level.width && row < level.height ? level.heights[row][col] : 0;
+  // Floating shelves: the map is spot grid 0, and each 'layer:' block is
+  // grid k (its spot rows are k * height + row; see navigation.js).
+  const layers = level.layers ?? [];
+  const grids = [{ k: 0, cells: level.cells, heights: level.heights }, ...layers.map((l, i) => ({ k: i + 1, cells: l.cells, heights: l.heights }))];
+  /** Floor height of a cell (on floating shelf layer `layer`, its shelf's top). */
+  const cellHeight = (col, row, layer = 0) =>
+    col >= 0 && row >= 0 && col < level.width && row < level.height ? grids[layer]?.heights[row][col] ?? 0 : 0;
   const rawLook = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
   const FLOOR_LOOKS = ['cold', 'grease', 'ice'];
   /** What a raised block looks like (fridge floors and grease take the block's look from a neighbor). */
@@ -287,10 +292,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
     return 'counter';
   };
+  // The highest spot on any layer: the floor or a floating shelf.
   let maxFloor = 0;
-  for (const r of level.heights) for (const h of r) maxFloor = Math.max(maxFloor, h);
+  for (const g of grids) for (const r of g.heights) for (const h of r) maxFloor = Math.max(maxFloor, h);
   // Walls are always taller than anything you can reach, even with a toaster
-  // pad on the highest floor.
+  // pad on the highest floor or shelf.
   const wallHeight = Math.max(L.wallHeight, maxFloor + L.toasterHeight + L.wallMargin);
 
   // Ceiling with a few big glowing light panels.
@@ -601,12 +607,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
-  // Clutter at your scale (same sizes as before, so they play the same).
-  for (let row = 0; row < level.height; row++) {
+  // Clutter at your scale (same sizes as before, so they play the same), on
+  // the floor and on floating shelves.
+  for (const g of grids) for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
-      const cell = level.cells[row][col];
+      const cell = g.cells[row][col];
       const [x, , z] = cellCenter(col, row);
-      const y = cellHeight(col, row);
+      const y = g.heights[row][col];
       if (cell === 'counter') {
         // Butter block, half unwrapped.
         const h = L.counterHeight;
@@ -743,15 +750,43 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
-  // Ladders and toaster pads.
+  // Floating shelves: one board per run of shelf cells at the same height in
+  // a row, floating with nothing under it, so you can walk underneath.
+  const T = L.shelfThickness;
+  for (const g of grids.slice(1)) {
+    for (let row = 0; row < level.height; row++) {
+      let col = 0;
+      while (col < level.width) {
+        if (g.cells[row][col] === 'void') {
+          col++;
+          continue;
+        }
+        const h = g.heights[row][col];
+        const start = col;
+        while (col < level.width && g.cells[row][col] !== 'void' && g.heights[row][col] === h) col++;
+        const len = col - start;
+        const [x0, , z] = cellCenter(start, row);
+        const x = x0 + ((len - 1) * CS) / 2;
+        addBox('floatingShelf', { width: len * CS, height: T, depth: CS }, [x, h - T / 2, z], M.shelfWood);
+        // A darker lip along the board's front and back edges.
+        for (const side of [-1, 1]) {
+          addBox('shelfLip', { width: len * CS, height: T + 0.06, depth: 0.08 }, [x, h - T / 2, z + side * (CS / 2 - 0.04)], M.cabinet, { collide: false });
+        }
+      }
+    }
+  }
+
+  // Ladders and toaster pads, on the floor and on floating shelves. Their
+  // `cell` is [col, spot row] (layer k's rows are k * height + row).
   const ladders = [];
   const toasters = [];
-  for (let row = 0; row < level.height; row++) {
+  for (const g of grids) for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
-      const cell = level.cells[row][col];
+      const cell = g.cells[row][col];
       const [x, , z] = cellCenter(col, row);
-      const base = cellHeight(col, row);
-      const link = level.links.get(`${col},${row}`);
+      const base = g.heights[row][col];
+      const vrow = g.k * level.height + row;
+      const link = level.links.get(`${col},${vrow}`);
       if (cell === 'ladder') {
         // Rails and rungs on the face of the higher cell.
         const ux = link.dc;
@@ -785,7 +820,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           dir: [ux, 0, uz], // toward the face (the way you climb)
           base,
           top,
-          cell: [col, row],
+          cell: [col, vrow],
           face: [faceX, faceZ], // the middle of the face it leans on
         });
       } else if (cell === 'toaster') {
@@ -807,7 +842,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const t = { pos: [x, base, z], popTime: 0, plate };
         toasters.push({
           pos: t.pos,
-          cell: [col, row],
+          cell: [col, vrow],
           pop() {
             t.popTime = 0.35;
           },
@@ -1072,7 +1107,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
 
   // Recipe card: glowing, bobbing, spinning.
   const [rx, , rz] = cellCenter(level.recipe.col, level.recipe.row);
-  const recipeY = cellHeight(level.recipe.col, level.recipe.row);
+  const recipeY = cellHeight(level.recipe.col, level.recipe.row, level.recipe.layer);
   const recipe = new TransformNode('recipe', scene);
   recipe.parent = root;
   recipe.position.set(rx, recipeY + 1.2, rz);
@@ -1105,7 +1140,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     .map((t) => {
       const [x, , z] = cellCenter(t.col, t.row);
       const pad = MeshBuilder.CreateCylinder('checkpoint', { diameter: 1.6, height: 0.06, tessellation: 24 }, scene);
-      const y = cellHeight(t.col, t.row);
+      const y = cellHeight(t.col, t.row, t.layer);
       pad.position.set(x, y + 0.03, z);
       pad.material = M.checkpoint;
       pad.parent = root;
@@ -1157,7 +1192,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     },
     wallHeight,
     cellHeight,
-    /** Floor height of the cell under a world position. */
+    /** Floor height of the cell under a world position (on the map, under any shelves). */
     heightAt(x, z) {
       const [c, r] = cellOf(x, z);
       return cellHeight(c, r);

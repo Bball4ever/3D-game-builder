@@ -26,6 +26,18 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
   let into = null; // for each cell, [from, seconds] of the moves that end there
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const open = (c, r) => nav.isSurface(c, r);
+  // Floating shelves: a "cell" here is a spot (see navigation.js): its row is
+  // layer * rows + row. On a map without shelves that's just the cell.
+  const rows = nav.rows ?? height;
+  const layerCount = nav.layers ?? 0;
+  /** A spot's center at floor height. */
+  const center = (c, r) => cellCenter(c, r % rows);
+  /** The spot [col, spot row] at (x, z) with your feet at `feet` ([-1, -1] off the map). */
+  const spotOf = (x, feet, z) => {
+    const [c, row] = cellOf(x, z);
+    if (c < 0 || row < 0 || c >= width || row >= rows) return [-1, -1];
+    return [c, nav.spotAt ? nav.spotAt(c, row, feet) : row];
+  };
   const walkTime = cellSize / speed;
   const launchUp = Math.sqrt(2 * gravity * toasterHeight);
 
@@ -113,10 +125,10 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     }
   }
 
-  /** Recompute if the player moved to another cell. `y` is the player's middle height. */
+  /** Recompute if the player moved to another spot. `y` is the player's middle height. */
   function update(x, z, y = target[1]) {
     target = [x, y, z];
-    const [c, r] = cellOf(x, z);
+    const [c, r] = spotOf(x, y - 0.9, z);
     if (!inside(c, r)) return;
     const key = r * width + c;
     if (key === targetKey) return;
@@ -141,13 +153,13 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
    * It picks the move that gets it to the player soonest. `dir` always
    * points at the next cell's center.
    */
-  function next(x, z) {
-    return stepOn(dist, x, z, true);
+  function next(x, feet, z) {
+    return stepOn(dist, x, feet, z, true);
   }
 
-  /** The quickest next move from (x, z) down the times in `arr` (see next). */
-  function stepOn(arr, x, z, toPlayer) {
-    const [c, r] = cellOf(x, z);
+  /** The quickest next move from (x, z), feet at `feet`, down the times in `arr` (see next). */
+  function stepOn(arr, x, feet, z, toPlayer) {
+    const [c, r] = spotOf(x, feet, z);
     if (!inside(c, r)) return null;
     const here = arr[r * width + c];
     if (here <= 0) return null;
@@ -170,7 +182,12 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     // Only cells it can actually step to (not up a ledge).
     const hereOpen = nav.isSurface(c, r);
     for (const [dc, dr] of ORTHO) {
-      if (!hereOpen || playerOnBlock(c + dc, r + dr) || nav.canWalk(c, r, dc, dr)) consider(c + dc, r + dr, walkTime);
+      if (!hereOpen || playerOnBlock(c + dc, r + dr)) consider(c + dc, r + dr, walkTime);
+      else {
+        // Where walking that way gets it (on a shelf, or dropping off one).
+        const to = nav.walkTarget ? nav.walkTarget(c, r, dc, dr) : nav.canWalk(c, r, dc, dr) ? r + dr : -1;
+        if (to >= 0) consider(c + dc, to, walkTime);
+      }
     }
     // Diagonals only across flat ground at one height (no ramps, no ledges),
     // so enemies don't cut corners.
@@ -192,7 +209,7 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
       for (const [nc, nr] of nav.toasterLandings(c, r)) consider(nc, nr, moveTime(c, r, nc, nr, 'toaster'), 'toaster');
     }
     if (!best) return null;
-    const [tx, , tz] = cellCenter(best[0], best[1]);
+    const [tx, , tz] = center(best[0], best[1]);
     const dx = tx - x;
     const dz = tz - z;
     const len = Math.hypot(dx, dz) || 1;
@@ -219,16 +236,20 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     const [px, py, pz] = target;
     const R = Math.ceil(wait[1] / cellSize);
     const [pc, pr] = cellOf(px, pz);
-    for (let r = pr - R; r <= pr + R; r++) {
+    for (let mr = pr - R; mr <= pr + R; mr++) {
       for (let c = pc - R; c <= pc + R; c++) {
+       if (mr < 0 || mr >= rows) continue;
+       for (let k = 0; k <= layerCount; k++) {
+        const r = k * rows + mr;
         if (!inside(c, r) || !open(c, r) || dist[r * width + c] !== -1) continue;
-        const [cx, , cz] = cellCenter(c, r);
+        const [cx, , cz] = center(c, r);
         const side = Math.hypot(cx - px, cz - pz);
         if (side < wait[0] || side > wait[1]) continue;
         const floor = nav.h(c, r);
         if (floor > py) continue; // not above you
         if (sees && !sees([cx, floor + 1, cz], target)) continue;
         spots.add(r * width + c);
+       }
       }
     }
     spotsVersion = version;
@@ -238,11 +259,11 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
   /** Is spot `k` too close to one another enemy is already waiting at? */
   function crowded(k, who) {
     const kc = k % width;
-    const kr = (k - kc) / width;
+    const kr = ((k - kc) / width) % rows;
     for (const [ck, owner] of claims) {
       if (owner === who) continue;
       const cc = ck % width;
-      if (Math.hypot(cc - kc, (ck - cc) / width - kr) * cellSize < waitSpacing) return true;
+      if (Math.hypot(cc - kc, (((ck - cc) / width) % rows) - kr) * cellSize < waitSpacing) return true;
     }
     return false;
   }
@@ -263,15 +284,15 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
    *   a move like next() returns       head for the nearest free spot
    *   null                             there's no spot it can get to
    */
-  function waitMove(x, z, who) {
+  function waitMove(x, feet, z, who) {
     if (targetKey < 0) return null;
     if (spotsVersion !== version) findSpots();
-    const [c, r] = cellOf(x, z);
+    const [c, r] = spotOf(x, feet, z);
     if (!inside(c, r)) return null;
     const k = r * width + c;
     /** Stand in the middle of spot (cc, cr): walk there, or stay once close. */
     const settle = (cc, cr) => {
-      const [tx, , tz] = cellCenter(cc, cr);
+      const [tx, , tz] = center(cc, cr);
       const len = Math.hypot(tx - x, tz - z);
       if (len < 0.2) return { kind: 'stay' };
       return { kind: 'walk', dir: [(tx - x) / len, (tz - z) / len], to: [cc, cr] };
@@ -298,12 +319,12 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
       seenChanges = shared.changes;
     }
     // Head for the nearest free spot (null if there's none it can get to).
-    return stepOn(waitDist, x, z, false);
+    return stepOn(waitDist, x, feet, z, false);
   }
 
   /** Unit direction [dx, dz] toward the next cell on the way to the player, or null. */
-  function direction(x, z) {
-    return next(x, z)?.dir ?? null;
+  function direction(x, feet, z) {
+    return next(x, feet, z)?.dir ?? null;
   }
 
   return {
@@ -316,27 +337,31 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     get version() {
       return version;
     },
-    /** The key of the cell at (x, z). */
-    keyAt(x, z) {
-      const [c, r] = cellOf(x, z);
+    /** The key of the spot at (x, z) with feet at `feet`. */
+    keyAt(x, feet, z) {
+      const [c, r] = spotOf(x, feet, z);
       return inside(c, r) ? r * width + c : -1;
     },
+    /** A spot's center [x, 0, z]. */
+    centerOf: center,
+    /** A spot's floor height. */
+    heightOf: (c, r) => nav.h(c, r),
     /** The cells enemies are waiting at, and the good waiting spots (for tests). */
     waiting: () => ({ spots: [...spots], claimed: [...claims.keys()] }),
-    /** Floor height of the walkable cell at (x, z), or Infinity if it isn't one. */
-    floorAt(x, z) {
-      const [c, r] = cellOf(x, z);
-      if (!nav.isSurface(c, r)) return Infinity;
+    /** Floor height of the walkable spot at (x, z) under feet at `feet`, or Infinity if it isn't one. */
+    floorAt(x, feet, z) {
+      const [c, r] = spotOf(x, feet, z);
+      if (!inside(c, r) || !nav.isSurface(c, r)) return Infinity;
       const l = nav.link(c, r);
       if (!l || l.kind === 'ladder') return nav.h(c, r);
       // Ramps and stairs: the height of the slope right here.
-      const [cx, , cz] = cellCenter(c, r);
+      const [cx, , cz] = center(c, r);
       const t = Math.min(1, Math.max(0, ((x - cx) * l.dc - (z - cz) * l.dr) / 2 + 0.5));
       return l.base + (l.top - l.base) * t;
     },
-    /** Seconds from (x, z) to the player, or -1 if unknown. */
-    stepsAt(x, z) {
-      const [c, r] = cellOf(x, z);
+    /** Seconds from (x, z), feet at `feet`, to the player, or -1 if unknown. */
+    stepsAt(x, feet, z) {
+      const [c, r] = spotOf(x, feet, z);
       return inside(c, r) ? dist[r * width + c] : -1;
     },
     /** Search again next update, with the doors as they are now. */
@@ -405,8 +430,9 @@ export function createFlowFields(nav, costs = {}) {
     get,
     update(x, z, y) {
       last = [x, z, y];
-      // You moved to another cell: everyone picks waiting spots afresh.
-      const [c, r] = cellOf(x, z);
+      // You moved to another spot: everyone picks waiting spots afresh.
+      const [c, row] = cellOf(x, z);
+      const r = c >= 0 && row >= 0 && c < nav.width && row < (nav.rows ?? nav.height) && nav.spotAt ? nav.spotAt(c, row, y - 0.9) : row;
       if (r * nav.width + c !== lastCell) {
         lastCell = r * nav.width + c;
         shared.claims.clear();
@@ -424,10 +450,18 @@ export function createFlowFields(nav, costs = {}) {
       shared.changes++;
       for (const f of fields.values()) f.reset();
     },
-    /** Floor height at (x, z) (the same for every field). */
-    floorAt: (x, z) => get(ALL).floorAt(x, z),
-    /** Seconds from (x, z) to the player for an enemy with this config (default: climbs everything), or -1. */
-    stepsAt: (x, z, cfg = ALL) => get(cfg).stepsAt(x, z),
-    direction: (x, z, cfg = ALL) => get(cfg).direction(x, z),
+    /** Floor height at (x, z) under feet at `feet` (the same for every field). */
+    floorAt: (x, feet, z) => get(ALL).floorAt(x, feet, z),
+    /** The underside of the lowest floating shelf over (x, z) above `feet` (Infinity if none). */
+    ceilingAt(x, feet, z) {
+      const [c, row] = cellOf(x, z);
+      if (!nav.ceilingAt || c < 0 || row < 0 || c >= nav.width || row >= (nav.rows ?? nav.height)) return Infinity;
+      return nav.ceilingAt(c, row, feet);
+    },
+    centerOf: (c, r) => get(ALL).centerOf(c, r),
+    heightOf: (c, r) => nav.h(c, r),
+    /** Seconds from (x, z), feet at `feet`, to the player for an enemy with this config (default: climbs everything), or -1. */
+    stepsAt: (x, feet, z, cfg = ALL) => get(cfg).stepsAt(x, feet, z),
+    direction: (x, feet, z, cfg = ALL) => get(cfg).direction(x, feet, z),
   };
 }

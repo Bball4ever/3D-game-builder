@@ -6,7 +6,6 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
 import { applyKnock } from './hazards.js';
-import { cellCenter } from '../levels/buildLevel.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -293,7 +292,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (e.shadow) {
       // Shadow on whatever is under the puff.
       const down = raycast(e.pos, [0, -1, 0], colliders);
-      const y = Number.isFinite(down) ? e.pos[1] - down : flows?.floorAt(e.pos[0], e.pos[2]) ?? 0;
+      const y = Number.isFinite(down) ? e.pos[1] - down : flows?.floorAt(e.pos[0], e.pos[1] - e.half[1], e.pos[2]) ?? 0;
       e.shadow.position.set(e.pos[0], y + 0.03, e.pos[2]);
       const s = Math.max(0.5, 1.2 - (e.pos[1] - y) * 0.06);
       e.shadow.scaling.set(s, 1, s);
@@ -357,7 +356,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Would standing at `pos` mean falling off a ledge? */
   function wouldDrop(e, pos) {
     if (!flows) return false;
-    return flows.floorAt(pos[0], pos[2]) < e.pos[1] - e.half[1] - 0.5;
+    return flows.floorAt(pos[0], e.pos[1] - e.half[1], pos[2]) < e.pos[1] - e.half[1] - 0.5;
   }
 
   /**
@@ -466,16 +465,17 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (!f) return false;
     // Keep heading for the cell it picked until it gets there, so it can't
     // dither back and forth on the line between two cells.
-    const here = f.keyAt(e.pos[0], e.pos[2]);
+    const feet = e.pos[1] - e.half[1];
+    const here = f.keyAt(e.pos[0], feet, e.pos[2]);
     const c = e.path;
     let m;
     if (c && c.version === f.version && c.from === here && c.time < 3) {
       c.time += dt;
-      const [tx, , tz] = cellCenter(c.m.to[0], c.m.to[1]);
+      const [tx, , tz] = f.centerOf(c.m.to[0], c.m.to[1]);
       const len = Math.hypot(tx - e.pos[0], tz - e.pos[2]) || 1;
       m = { ...c.m, dir: [(tx - e.pos[0]) / len, (tz - e.pos[2]) / len] };
     } else {
-      m = f.next(e.pos[0], e.pos[2]);
+      m = f.next(e.pos[0], feet, e.pos[2]);
       e.path = m ? { m, from: here, version: f.version, time: 0 } : null;
     }
     if (!m) return false;
@@ -490,7 +490,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Is there no way at all from this enemy to you (for its kind of climbing)? */
   function stranded(e) {
     const f = flowOf(e);
-    return Boolean(f) && f.stepsAt(e.pos[0], e.pos[2]) < 0;
+    return Boolean(f) && f.stepsAt(e.pos[0], e.pos[1] - e.half[1], e.pos[2]) < 0;
   }
 
   /**
@@ -501,7 +501,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function waitAround(e, nx, nz, speed, dt) {
     e.path = null;
     e.waiting = true;
-    const w = flowOf(e)?.waitMove(e.pos[0], e.pos[2], e);
+    const w = flowOf(e)?.waitMove(e.pos[0], e.pos[1] - e.half[1], e.pos[2], e);
     if (!w) {
       const p = lastPlayer;
       if (p && Math.hypot(p[0] - e.pos[0], p[2] - e.pos[2]) < E.waitDistance[0]) walk(e, -nx, -nz, speed * 0.5, dt, { noDrop: true });
@@ -600,8 +600,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function launch(e, t, land) {
     const g = CONFIG.move.gravity;
     const vy = Math.sqrt(2 * g * CONFIG.level.toasterHeight);
-    const [lx, , lz] = cellCenter(land[0], land[1]);
-    const rise = flows.floorAt(lx, lz) - (e.pos[1] - e.half[1]);
+    const [lx, , lz] = flows.centerOf(land[0], land[1]);
+    const rise = flows.heightOf(land[0], land[1]) - (e.pos[1] - e.half[1]);
     const time = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * rise))) / g;
     e.flight = { v: [(lx - e.pos[0]) / time, (lz - e.pos[2]) / time], time: 0 };
     e.vy = vy;
@@ -744,10 +744,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (len < 0.05) return;
     let dir = [tx / len, ty / len, tz / len];
     if (raycast(e.pos, dir, colliders) < len) {
-      const d = flowOf(e)?.direction(e.pos[0], e.pos[2]);
+      const d = flowOf(e)?.direction(e.pos[0], e.pos[1] - e.half[1], e.pos[2]);
       const flat = Math.hypot(tx, tz) || 1;
       const [hx, hz] = d ?? [tx / flat, tz / flat];
-      const wantY = Math.min(top, Math.max(target[1], (flows?.floorAt(e.pos[0], e.pos[2]) ?? 0) + e.cfg.hoverHeight));
+      const wantY = Math.min(top, Math.max(target[1], (flows?.floorAt(e.pos[0], e.pos[1] - e.half[1], e.pos[2]) ?? 0) + e.cfg.hoverHeight));
       const vy = Math.max(-1, Math.min(1, (wantY - e.pos[1]) / 2));
       const n = Math.hypot(hx, vy, hz) || 1;
       dir = [hx / n, vy / n, hz / n];
@@ -768,7 +768,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     // Mixers can still knock it around, but it doesn't fall.
     applyKnock(e, colliders, dt);
     e.vy = 0;
-    const top = ceilingY - cfg.ceilingGap - e.half[1];
+    // Under the room's ceiling, and under any floating shelf over it.
+    const shelf = flows?.ceilingAt(e.pos[0], e.pos[1] - e.half[1], e.pos[2]) ?? Infinity;
+    const top = Math.min(ceilingY - cfg.ceilingGap, shelf - 0.1) - e.half[1];
     e.bob += dt;
     if (!e.awake) {
       moveAxis(e.pos, e.half, 1, e.homeY + Math.sin(e.bob * 2) * 0.15 - e.pos[1], colliders);
