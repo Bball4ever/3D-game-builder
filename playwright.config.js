@@ -9,7 +9,9 @@ const CI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
-  workers: CI ? 4 : 2,
+  // Each game page takes 2-3 GB in headless Chromium: 2 at a time fits a
+  // 16 GB machine (GitHub's runners and this one).
+  workers: 2,
   // Retries are per file: only the timing-sensitive ones ask for one (see tests/README.md).
   retries: 0,
   timeout: 120_000,

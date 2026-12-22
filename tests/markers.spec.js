@@ -62,11 +62,21 @@ test('a hit marker shows, then fades out', async ({ game: p }) => {
   );
   // Fire one shot through the game's own input (a headless mouse click can be eaten by mouse lock).
   await aimAt(p, 'x');
+  // Record every opacity the marker gets. (It is at full strength for just one
+  // frame, and a frame on a busy machine can outlast the 0.15 s marker, so
+  // polling could miss it.)
+  await p.evaluate(() => {
+    const el = document.getElementById('hitMarker');
+    window.__maxOpacity = 0;
+    new MutationObserver(() => {
+      window.__maxOpacity = Math.max(window.__maxOpacity, +el.style.opacity);
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  });
   await fireOnce(p);
   // It shows (white), then fades out (hitMarkerTime is 0.15 s).
-  await p.waitForFunction(() => +document.getElementById('hitMarker').style.opacity > 0.5, null, { timeout: 1000, polling: 'raf' });
+  await p.waitForFunction(() => window.__maxOpacity > 0.5, null, { timeout: 3000 });
   expect((await marker(p)).kill).toBe(false);
-  await p.waitForFunction(() => +document.getElementById('hitMarker').style.opacity === 0, null, { timeout: 1000, polling: 'raf' });
+  await p.waitForFunction(() => +document.getElementById('hitMarker').style.opacity === 0, null, { timeout: 3000 });
   expect(await p.evaluate(() => window.game.enemies.list[0].health)).toBeLessThan(70);
 });
 
