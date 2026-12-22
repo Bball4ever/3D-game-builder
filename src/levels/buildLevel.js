@@ -428,6 +428,26 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
+  // Stoves on floating shelves: burners on the board, but no oven (a thin
+  // shelf has no front for an oven door; ovens stay on solid counters).
+  for (const g of grids.slice(1)) {
+    for (let row = 0; row < level.height; row++) {
+      for (let col = 0; col < level.width; col++) {
+        if (lookOn(col, row, g.k) !== 'stove' || !['floor', 'toaster', 'ladder'].includes(g.cells[row][col])) continue;
+        const [x, , z] = cellCenter(col, row);
+        const h = g.heights[row][col];
+        burners.push({ col, row, layer: g.k, pos: [x, h, z] });
+        addBox('stoveTop', { width: CS, height: 0.04, depth: CS }, [x, h + 0.02, z], M.stoveTop, { collide: false });
+        const ring = MeshBuilder.CreateTorus('burner', { diameter: 1.4, thickness: 0.16, tessellation: 20 }, scene);
+        ring.position.set(x, h + 0.06, z);
+        merge(ring, M.burner);
+        const inner = MeshBuilder.CreateTorus('burner', { diameter: 0.7, thickness: 0.12, tessellation: 16 }, scene);
+        inner.position.set(x, h + 0.06, z);
+        merge(inner, M.burner);
+      }
+    }
+  }
+
   // Burner flames and warning glows: one hidden source mesh each, one instance per burner.
   if (burners.length) {
     const flameSrc = MeshBuilder.CreateCylinder('flame', { diameterTop: 0.5, diameterBottom: 1.5, height: 1, tessellation: 12, cap: Mesh.NO_CAP }, scene);
@@ -524,26 +544,6 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const small = MeshBuilder.CreateCylinder('icicleSmall', { diameterTop: HZ.icicle.width * k, diameterBottom: 0, height: len * k, tessellation: 6 }, scene);
         small.position.set(x + dx, ic.top - (len * k) / 2, z + dz);
         merge(small, M.icicle);
-      }
-    }
-  }
-
-  // Stoves on floating shelves: burners on the board, but no oven (a thin
-  // shelf has no front for an oven door; ovens stay on solid counters).
-  for (const g of grids.slice(1)) {
-    for (let row = 0; row < level.height; row++) {
-      for (let col = 0; col < level.width; col++) {
-        if (lookOn(col, row, g.k) !== 'stove' || !['floor', 'toaster', 'ladder'].includes(g.cells[row][col])) continue;
-        const [x, , z] = cellCenter(col, row);
-        const h = g.heights[row][col];
-        burners.push({ col, row, layer: g.k, pos: [x, h, z] });
-        addBox('stoveTop', { width: CS, height: 0.04, depth: CS }, [x, h + 0.02, z], M.stoveTop, { collide: false });
-        const ring = MeshBuilder.CreateTorus('burner', { diameter: 1.4, thickness: 0.16, tessellation: 20 }, scene);
-        ring.position.set(x, h + 0.06, z);
-        merge(ring, M.burner);
-        const inner = MeshBuilder.CreateTorus('burner', { diameter: 0.7, thickness: 0.12, tessellation: 16 }, scene);
-        inner.position.set(x, h + 0.06, z);
-        merge(inner, M.burner);
       }
     }
   }

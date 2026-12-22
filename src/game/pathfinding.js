@@ -33,13 +33,14 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
   /** A spot's center at floor height. */
   const center = (c, r) => cellCenter(c, r % rows);
   /** The spot [col, spot row] at (x, z) with your feet at `feet` ([-1, -1] off the map). */
-  const spotOf = (x, feet, z) => {
+  // (`exact`: just the cell under the point, for "is there floor here?")
+  const spotOf = (x, feet, z, exact = false) => {
     const [c, row] = cellOf(x, z);
     if (c < 0 || row < 0 || c >= width || row >= rows) return [-1, -1];
     const r = nav.spotAt ? nav.spotAt(c, row, feet) : row;
     // Standing on the very edge of a floating shelf, with your middle already
     // past it: you're still on the shelf (not on the floor far below).
-    if (nav.layers && nav.h(c, r) < feet - 0.6) {
+    if (!exact && nav.layers && nav.h(c, r) < feet - 0.6) {
       const R = 0.75; // (about the widest enemy's half width)
       for (const [dx, dz] of [[-R, 0], [R, 0], [0, -R], [0, R]]) {
         const [c2, row2] = cellOf(x + dx, z + dz);
@@ -362,7 +363,7 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     waiting: () => ({ spots: [...spots], claimed: [...claims.keys()] }),
     /** Floor height of the walkable spot at (x, z) under feet at `feet`, or Infinity if it isn't one. */
     floorAt(x, feet, z) {
-      const [c, r] = spotOf(x, feet, z);
+      const [c, r] = spotOf(x, feet, z, true);
       if (!inside(c, r) || !nav.isSurface(c, r)) return Infinity;
       const l = nav.link(c, r);
       if (!l || l.kind === 'ladder') return nav.h(c, r);

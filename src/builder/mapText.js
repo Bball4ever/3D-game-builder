@@ -64,10 +64,10 @@ function firstRow(m) {
   return r;
 }
 
-/** The secret numbers that have wall cells in the map. */
+/** The secret numbers that have wall cells in the map or on a floating shelf. */
 export function secretsInMap(m) {
   const found = new Set();
-  for (const row of m.map) for (const ch of row) if (/[1-9]/.test(ch)) found.add(Number(ch));
+  for (const grid of [m.map, ...(m.layers ?? []).map((l) => l.map)]) for (const row of grid) for (const ch of row) if (/[1-9]/.test(ch)) found.add(Number(ch));
   return [...found].sort((a, b) => a - b);
 }
 
