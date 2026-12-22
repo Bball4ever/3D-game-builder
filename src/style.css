@@ -161,6 +161,11 @@ button.link:hover { background: none; color: #fff; }
 #hitMarker span:nth-child(2) { transform: rotate(135deg) translateX(-11px); }
 #hitMarker span:nth-child(3) { transform: rotate(225deg) translateX(-11px); }
 #hitMarker span:nth-child(4) { transform: rotate(315deg) translateX(-11px); }
+#hitMarker.center span { background: #ffc61a; width: 11px; height: 3px; left: -5.5px; top: -1.5px; }
+#hitMarker.center span:nth-child(1) { transform: rotate(45deg) translateX(-12px); }
+#hitMarker.center span:nth-child(2) { transform: rotate(135deg) translateX(-12px); }
+#hitMarker.center span:nth-child(3) { transform: rotate(225deg) translateX(-12px); }
+#hitMarker.center span:nth-child(4) { transform: rotate(315deg) translateX(-12px); }
 #hitMarker.kill span { background: #ff3b30; width: 12px; height: 3px; left: -6px; top: -1.5px; }
 #hitMarker.kill span:nth-child(1) { transform: rotate(45deg) translateX(-13px); }
 #hitMarker.kill span:nth-child(2) { transform: rotate(135deg) translateX(-13px); }
