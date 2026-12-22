@@ -5,6 +5,7 @@ import { getSensitivity } from '../input/settings.js';
 import { moveAxis, moveWithStep, slideOff, snapDown } from '../physics/collision.js';
 
 const MOVE = CONFIG.move;
+const DASH = CONFIG.move.dash;
 const LV = CONFIG.level;
 
 /**
@@ -36,10 +37,16 @@ export function createPlayer(scene, input, colliders = []) {
     onGrease: false, // standing on a grease spill: you barely grip the floor
     onIce: false, // standing on ice: even less grip
     lookScale: 1, // mouse turns slower while scoped, so aiming feels the same
+    dashTime: 0, // seconds left in the current dash burst (0 = not dashing)
+    dashDir: [0, 0], // the burst's flat direction
+    dashWait: 0, // seconds until Dash is ready again
+    airDashes: DASH.airDashes, // dashes left before you land again
+    dashes: 0, // dashes so far (for effects and tests)
   };
   let ladders = [];
   const prevPos = [0, 0, 0];
   let walkSpeed = MOVE.walkSpeed; // the shop's speed upgrade changes this
+  let dashCooldown = DASH.cooldown; // the shop's Dash cooldown upgrade changes this
 
   /** Apply mouse movement. Call once per frame while playing. */
   function look() {
@@ -107,10 +114,43 @@ export function createPlayer(scene, input, colliders = []) {
       wishZ = 0;
     }
 
+    // Dash: a short burst the way you're moving (or facing, with no move
+    // keys held). On the ground any time it's ready; in the air once per
+    // jump or fall, given back when you land. Not on a ladder.
+    state.dashWait = Math.max(0, state.dashWait - dt);
+    if (state.grounded) state.airDashes = DASH.airDashes;
+    if (state.climbing) state.dashTime = 0;
+    if (input.pressed('dash') && !state.climbing && state.dashWait <= 0 && (state.grounded || state.airDashes > 0)) {
+      const dx = len > 0 ? wishX : Math.sin(state.yaw);
+      const dz = len > 0 ? wishZ : Math.cos(state.yaw);
+      const d = Math.hypot(dx, dz) || 1;
+      state.dashDir = [dx / d, dz / d];
+      state.dashTime = DASH.time;
+      state.dashWait = dashCooldown;
+      if (!state.grounded) state.airDashes--;
+      state.dashes++;
+    }
+    const dashing = state.dashTime > 0;
+    if (dashing) {
+      // Slows (frost, the fridge) shorten it, like they slow your walking.
+      const burst = (DASH.distance / DASH.time) * state.speedScale;
+      v[0] = state.dashDir[0] * burst;
+      v[2] = state.dashDir[1] * burst;
+      state.dashTime = Math.max(0, state.dashTime - dt);
+      if (state.dashTime === 0) {
+        // Back to normal speed: no keeping the burst across ice or through the air.
+        const h = Math.hypot(v[0], v[2]);
+        if (h > speed) {
+          v[0] *= speed / h;
+          v[2] *= speed / h;
+        }
+      }
+    }
+
     // Accelerate toward it: snappy on the ground, limited control in the air
     // (no input in the air keeps your momentum).
     const footing = state.grounded && !state.sliding;
-    if (footing || state.climbing || (len > 0 && !state.sliding)) {
+    if (!dashing && (footing || state.climbing || (len > 0 && !state.sliding))) {
       const grip = !footing
         ? MOVE.groundAccel
         : state.onIce
@@ -213,6 +253,9 @@ export function createPlayer(scene, input, colliders = []) {
     state.slows = {};
     state.onGrease = false;
     state.onIce = false;
+    state.dashTime = 0;
+    state.dashWait = 0;
+    state.airDashes = DASH.airDashes;
   }
 
   /** Eye position and look direction, for shooting. */
@@ -253,10 +296,21 @@ export function createPlayer(scene, input, colliders = []) {
       state.grounded = false;
       state.climbing = null;
       state.coyoteTimer = 0;
+      state.dashTime = 0; // a knock ends a dash
     },
     /** Walking speed in m/s (move speed upgrades). */
     setWalkSpeed(v) {
       walkSpeed = v;
+    },
+    /** Seconds between dashes (the Dash cooldown upgrade). */
+    setDashCooldown(v) {
+      dashCooldown = v;
+    },
+    /** For the HUD: how charged Dash is (0..1, 1 = ready) and whether it can go now. */
+    dashInfo() {
+      const charge = dashCooldown > 0 ? 1 - state.dashWait / dashCooldown : 1;
+      const usable = state.dashWait <= 0 && !state.climbing && (state.grounded || state.airDashes > 0);
+      return { charge, left: state.dashWait, ready: state.dashWait <= 0, usable, dashing: state.dashTime > 0 };
     },
     half,
     look,

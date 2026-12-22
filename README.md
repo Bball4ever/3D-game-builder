@@ -17,6 +17,7 @@ Both get faster and angrier at half health.
 - WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster and Frosting Thrower)
 - Left Shift to scope: every gun zooms in (the Piping Bag Sniper the most, with a round scope view). Settings lets you rebind it and pick **Hold to zoom** or **Press to switch on and off**. Switching guns, dying or pausing drops you out of the scope.
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
+- **Dash:** Tab (rebindable in Settings) bursts you 5 m the way you're moving, or the way you're facing with no move keys held. It's ready again after 2 s. In the air you get one dash per jump or fall, back when you land. No dashing on a ladder, walls stop it, and slows like frost shorten it. The Dash box above your health fills while it cools down and glows when it's ready. The shop's **Dash cooldown** upgrade takes 0.3 s off per level (3 levels).
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
 - **Reloading:** every gun fires from a magazine, then reloads from its spare ammo (the pistol's spare ammo never runs out). R reloads (rebindable in Settings). Emptying the magazine, or pressing Shoot on an empty one, reloads on its own. You can't fire while reloading, and switching guns cancels it. The HUD shows magazine / spare ammo, like `2 / 22`, and a circle fills around the crosshair while you reload. Ammo pickups add spare ammo.
 - **Upgrades** for each gun: damage, fire rate, ammo capacity (a bigger magazine, plus more spare ammo) and reload speed.
@@ -125,7 +126,7 @@ npm run dev
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
 | `src/game/pickups.js` | Coins, healing donuts and ammo. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |
-| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches. |
+| `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches, dashing. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/levels/custom/` | Zane's Levels: approved custom levels, shown in the Level Builder menu. |

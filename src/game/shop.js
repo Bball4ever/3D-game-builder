@@ -15,7 +15,7 @@ export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
 function fresh() {
-  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, armor: 0, loadout: null };
+  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null };
 }
 
 function load() {
@@ -33,6 +33,7 @@ function load() {
       }
       state.health = lvl(saved.health, MAX_UPGRADE);
       state.speed = lvl(saved.speed, MAX_UPGRADE);
+      state.dash = lvl(saved.dash, MAX_UPGRADE);
       state.armor = lvl(saved.armor, A.levels.length);
       if (state.guns.includes(saved.loadout) && saved.loadout !== 'pistol') state.loadout = saved.loadout;
     }
@@ -66,7 +67,7 @@ const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
  * Shop items are strings:
  *   'gun:<id>'               buy a gun
  *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo, reload)
- *   'health' | 'speed'       player upgrades
+ *   'health' | 'speed' | 'dash'   player upgrades (dash: a shorter Dash cooldown)
  *   'armor'                  next armor level
  */
 export function itemLevel(item) {
@@ -75,6 +76,7 @@ export function itemLevel(item) {
   if (kind === 'up') return gunLevel(a, b);
   if (kind === 'health') return state.health;
   if (kind === 'speed') return state.speed;
+  if (kind === 'dash') return state.dash;
   if (kind === 'armor') return state.armor;
   return 0;
 }
@@ -96,6 +98,7 @@ export function price(item) {
   if (kind === 'up') return ownsGun(a) ? U.gunPrices[level] : null;
   if (kind === 'health') return U.maxHealth.prices[level];
   if (kind === 'speed') return U.moveSpeed.prices[level];
+  if (kind === 'dash') return U.dashCooldown.prices[level];
   if (kind === 'armor') return A.prices[level];
   return null;
 }
@@ -111,7 +114,7 @@ export function buy(item) {
   } else if (kind === 'up') {
     state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, ...state.gunUpgrades[a] };
     state.gunUpgrades[a][b]++;
-  } else if (kind === 'health' || kind === 'speed' || kind === 'armor') {
+  } else if (kind === 'health' || kind === 'speed' || kind === 'dash' || kind === 'armor') {
     state[kind]++;
   }
   save();
@@ -157,6 +160,7 @@ export function playerStats() {
   return {
     maxHealth: CONFIG.player.maxHealth + U.maxHealth.step * state.health,
     walkSpeed: CONFIG.move.walkSpeed + U.moveSpeed.step * state.speed,
+    dashCooldown: +(CONFIG.move.dash.cooldown - U.dashCooldown.step * state.dash).toFixed(2),
     armor: state.armor ? A.levels[state.armor - 1] : 0,
   };
 }

@@ -20,6 +20,7 @@ export const ACTIONS = [
   { id: 'prevGun', label: 'Previous gun', default: 'WheelUp' },
   { id: 'scope', label: 'Scope (zoom)', default: 'ShiftLeft' },
   { id: 'reload', label: 'Reload', default: 'KeyR' },
+  { id: 'dash', label: 'Dash', default: 'Tab' },
 ];
 
 // Scope: 'hold' zooms while the key is held, 'toggle' switches it on and off.
