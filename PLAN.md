@@ -74,6 +74,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16: Secret rooms: secret walls `1`-`9` that open by walking into them, shooting them, a Cherry Bomb or a bottle-cap switch (picked per wall with a `secret` line, or the builder's Secrets panel), with a shade-and-crack hint; they sink and stay open for the level; a Secret Stash `$` with supplies every life plus a coin pile and a free-upgrade gift once ever (main levels only); "Secrets: x of y" on the Complete screens; checker rules for secrets; one hidden room in each of Levels 1-6 and a second in Levels 3 and 6.
 - Step 16 fix: secret walls now look exactly like the wall around them; every one opens by walking into it, two shots (the first shows a crack) or a Cherry Bomb, and a switch is an optional extra; `secret` lines are only for switches.
 - Step 16b: Center hits: direct hits do 125% in the inner quarter of an enemy or boss (gold hit marker), down to 75% at the edge; explosions are unchanged.
+- Step 16b fix: the center is now the inner third (easier to hit), and damage drops further, to 60% at the edge.
 
 ## Steps
 
