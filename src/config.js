@@ -79,6 +79,7 @@ export const CONFIG = {
     sinkTime: 0.7, // seconds for an opened wall to sink into the floor
     tint: 0.9, // the hint: a secret wall is this much of the normal wall's brightness
     switchSize: 0.7, // meters across, the bottle-cap pressure plate
+    capColor: [0.85, 0.14, 0.12], // the bottle cap's red
     // What a Secret Stash puts in its room.
     stash: { bombs: 3, ammo: 5, donuts: 5 }, // back every life
     coins: 30, // once per secret, ever (main levels only)

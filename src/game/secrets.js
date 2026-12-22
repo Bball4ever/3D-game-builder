@@ -69,11 +69,13 @@ export function createSecrets({ onOpen = () => {} } = {}) {
   }
 
   /** A shot (or a rocket) hit a surface at `point`. Opens a 'shoot' secret if that's one of its walls. */
-  function shotAt(point, normal = [0, 0, 0]) {
-    const inside = point.map((v, k) => v - normal[k] * 0.05);
+  function shotAt(point, normal = null) {
+    // Nudged into the surface it hit, the point is inside a wall it hit (not the floor next to it).
+    const inside = normal ? point.map((v, k) => v - normal[k] * 0.05) : point;
+    const near = normal ? 0.01 : 0.1; // (a rocket's blast point has no normal)
     for (const x of list) {
       if (!can(x, 'shoot')) continue;
-      if (x.s.cells.some(({ box }) => distToBox(inside, box) < 0.06)) {
+      if (x.s.cells.some(({ box }) => distToBox(inside, box) < near)) {
         open(x, 'shoot');
         return true;
       }

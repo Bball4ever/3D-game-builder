@@ -949,7 +949,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   M.secretWall ??= Object.assign(M.wall.clone('secretWallMat'), { diffuseColor: M.wall.diffuseColor.scale(SE.tint) });
   M.secretDoor ??= Object.assign(M.cabinetDoor.clone('secretDoorMat'), { diffuseColor: M.cabinetDoor.diffuseColor.scale(SE.tint) });
   M.secretCrack ??= Object.assign(new StandardMaterial('secretCrackMat', scene), { diffuseColor: new Color3(0.22, 0.15, 0.1), specularColor: new Color3(0, 0, 0) });
-  const secretMats = { wall: M.secretWall, door: M.secretDoor, crack: M.secretCrack };
+  const shade = (m, name) => (M[name] ??= Object.assign(m.clone(`${name}Mat`), { diffuseColor: m.diffuseColor.scale(SE.tint) }));
+  const secretMats = {
+    wall: M.secretWall,
+    door: M.secretDoor,
+    crack: M.secretCrack,
+    stone: shade(M.stone, 'secretStone'),
+    backsplash: shade(M.backsplash, 'secretBacksplash'),
+  };
   const secrets = (level.secrets ?? []).map((sc) => {
     const cells = sc.cells.map(({ col, row, axis }) => {
       const [x, , z] = cellCenter(col, row);
@@ -968,22 +975,32 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         return m;
       };
       part({ width: CS, height: tall, depth: CS }, [0, tall / 2, 0], secretMats.wall);
-      // Its two open faces (along z for a wall line running along x, and the other way round).
+      // Its two open faces get the same cabinets as the walls around it (in its own shade),
+      // so the only hints are the shade and a crack low down.
       const faces = axis === 'x' ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
-      for (const [fx, fz] of faces) {
-        const out = (d) => [fx * (CS / 2 + d / 2), fz * (CS / 2 + d / 2)];
-        const flat = (w, d, h) => (fx ? { width: d, height: h, depth: w } : { width: w, height: h, depth: d });
-        const [ox, oz] = out(0.04);
-        part(flat(CS * 0.86, 0.04, 5.3), [ox, 2.95, oz], secretMats.door); // a cabinet door, like the walls
-        const [hx, hz] = out(0.14);
-        part(flat(0.8, 0.14, 0.5), [hx, 4.55, hz], M.handle);
-        // The crack: three thin dark zigzag strokes near the floor.
-        const [cx, cz] = out(0.1);
-        const along = (a) => (fx ? [cx, cz + a] : [cx + a, cz]);
+      for (const [dc, dr] of faces) {
+        const ux = dc;
+        const uz = -dr;
+        const panel = (ya, yb, material, { width = CS * 0.86, out = 0.04, along = 0 } = {}) => {
+          const size = ux !== 0 ? { width: out, height: yb - ya, depth: width } : { width, height: yb - ya, depth: out };
+          const px = ux * (CS / 2 + out / 2) + (uz !== 0 ? along : 0);
+          const pz = uz * (CS / 2 + out / 2) + (ux !== 0 ? along : 0);
+          return part(size, [px, (ya + yb) / 2 - y0, pz], material);
+        };
+        const nh = sideHeight(col + dc, row + dr);
+        if (nh === Infinity) continue;
+        if (nh < counterTopY - 1) {
+          panel(nh + 0.3, counterTopY - 0.4, secretMats.door);
+          panel(counterTopY - 1.2, counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
+          panel(counterTopY - 0.3, counterTopY, secretMats.stone, { width: CS, out: 0.6 });
+        }
+        const upper0 = Math.max(nh, counterTopY) + 3.5;
+        panel(Math.max(nh, counterTopY), upper0, secretMats.backsplash, { width: CS, out: 0.02 });
+        if (upper0 + 2 < wallHeight) panel(upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), secretMats.door);
+        // The crack: three thin dark zigzag strokes near the floor, just proud of the face.
         const stroke = (a, y, len, tilt) => {
-          const [px, pz] = along(a);
-          const m = part(flat(0.05, 0.05, len), [px, y, pz], secretMats.crack);
-          if (fx) m.rotation.x = tilt;
+          const m = panel(nh + y - len / 2, nh + y + len / 2, secretMats.crack, { width: 0.05, out: 0.12, along: a });
+          if (ux !== 0) m.rotation.x = tilt;
           else m.rotation.z = tilt;
         };
         stroke(-0.35, 0.75, 0.6, 0.5);
@@ -999,8 +1016,19 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     if (sc.switch) {
       const [x, , z] = cellCenter(sc.switch.col, sc.switch.row);
       const y = cellHeight(sc.switch.col, sc.switch.row);
-      const cap = MeshBuilder.CreateCylinder('secretSwitch', { diameter: SE.switchSize, height: 0.08, tessellation: 14 }, scene);
-      cap.material = M.handle;
+      M.bottleCap ??= Object.assign(new StandardMaterial('bottleCapMat', scene), { diffuseColor: new Color3(...SE.capColor), specularColor: new Color3(0.5, 0.5, 0.5) });
+      const cap = MeshBuilder.CreateCylinder('secretSwitch', { diameter: SE.switchSize, height: 0.08, tessellation: 18 }, scene);
+      cap.material = M.bottleCap;
+      // The crimped rim: little teeth around the edge.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const tooth = MeshBuilder.CreateBox('secretSwitchTooth', { width: 0.07, height: 0.1, depth: 0.07 }, scene);
+        tooth.material = M.bottleCap;
+        tooth.parent = cap;
+        tooth.position.set(Math.cos(a) * SE.switchSize * 0.5, 0, Math.sin(a) * SE.switchSize * 0.5);
+        tooth.rotation.y = -a;
+        tooth.isPickable = false;
+      }
       cap.parent = root;
       cap.position.set(x, y + 0.04, z);
       cap.isPickable = false;

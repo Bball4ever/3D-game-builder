@@ -345,7 +345,7 @@ export function createMenu(
       rows.push(shopRow({ name: 'Max health', desc: `${levelText('health')} · now ${stats.maxHealth}, +${U.maxHealth.step} per level`, item: 'health' }));
       rows.push(shopRow({ name: 'Move speed', desc: `${levelText('speed')} · now ${stats.walkSpeed} m/s, +${U.moveSpeed.step} per level`, item: 'speed' }));
       rows.push(shopRow({ name: 'Dash cooldown', desc: `${levelText('dash')} · ready every ${stats.dashCooldown} s, ${U.dashCooldown.step} s sooner per level`, item: 'dash' }));
-      if (ownedGuns().length === 1) {
+      if (ownedGuns().length === 1 && !giftItems) {
         const p = document.createElement('p');
         p.className = 'shop-empty';
         p.textContent = 'Buy a gun to upgrade it too.';
