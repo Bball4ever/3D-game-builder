@@ -34,6 +34,13 @@ const LOOK = {
   d: { dot: '#ff8fc7', text: 'd' },
   a: { dot: '#9aa3b5', text: 'a' },
   '*': { dot: '#d7263d', text: '*' },
+  // Keys (cookie cutters) and their locked doors, in the key's color.
+  j: { dot: '#ec2a38', text: 'j' },
+  n: { dot: '#337af8', text: 'n' },
+  q: { dot: '#ffcc1f', text: 'q', textColor: '#5a3d00' },
+  J: { fill: '#ec2a38', text: 'J' },
+  N: { fill: '#337af8', text: 'N' },
+  Q: { fill: '#ffcc1f', text: 'Q', textColor: '#5a3d00' },
   '=': { box: '#f7e08a' },
   f: { box: '#f2ede2' },
   O: { box: '#b7bcc4' },

@@ -24,6 +24,10 @@
 //   U  pressure cooker (shoot it and it blows up, hurting everyone nearby)
 //   D  door: slides up when you get close, shuts a few seconds after you leave; enemies can't
 //      open it. Put it in a 1-cell gap between two walls, with floor at its height on both open sides.
+//   j n q  cookie-cutter keys: red heart, blue star, yellow gingerbread man. Pick one up to open
+//      every locked door of its color. Keys you held at your last checkpoint stay yours if you die.
+//   J N Q  locked doors (red, blue, yellow): the same placement as D, but they only open once
+//      you have the matching key (j, n or q). Enemies only get through while it's open.
 //   V  frost vent (puffs freezing air on a timer; anyone in the puff slows right down)
 //   I  icicle (hangs from the ceiling; shakes when you come near, then drops and hurts; grows back)
 // par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
@@ -46,7 +50,7 @@ par: 160, bonus 15
 
 ########################################
 #...............................U......#
-#.....u.m...m..*.C.......m.....m.u.....#
+#..j..u.m...m..*.C.......m.....m.u.....#
 #...................m..................#
 #..m........B..........................#
 #...........B..............d........m..#
@@ -59,11 +63,11 @@ par: 160, bonus 15
 #.......................s.....f........#
 #...............m.*..X.................#
 #......H....m.......a................m.#
-#......................m...............#
-#.................m.................s..#
-#..................L...................#
-#..m..........z...............l........#
-#...................................m..#
+#....######............m...............#
+#....#....#.......m.................s..#
+#....#.a..J........L...................#
+#..m.#....#...z...............l........#
+#....######.........................m..#
 #.....T.....................=..........#
 #......######...l....................U.#
 #......#....#f...........y.............#
