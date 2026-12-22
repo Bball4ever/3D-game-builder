@@ -22,6 +22,7 @@ export const SYMBOLS = {
   K: { cell: 'floor', thing: 'boss', boss: 'fruitcake' },
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
+  '*': { cell: 'floor', thing: 'bomb' },
   L: { cell: 'ladder' },
   D: { cell: 'door' },
   '/': { cell: 'ramp' },
@@ -60,6 +61,7 @@ export const PIECES = [
   { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
   { sym: 'a', group: 'Pickups', name: 'Ammo', tip: 'Refills your second gun.' },
+  { sym: '*', group: 'Pickups', name: 'Cherry Bomb', tip: "+1 bomb. Grows back 45 s after it's taken. Not on a boss's platform." },
   { sym: '=', group: 'Obstacles', name: 'Butter block', tip: '1 m tall: jump onto it.' },
   { sym: 'f', group: 'Obstacles', name: 'Flour bag', tip: '0.7 m tall: jump onto it.' },
   { sym: 'O', group: 'Obstacles', name: 'Tin can', tip: '2 m tall: just jumpable.' },
@@ -561,6 +563,12 @@ export function checkLevel(level, limits, moves = {}) {
     }
     if (!pf.cells.has(level.recipe.row * level.width + level.recipe.col)) {
       problems.push(`${level.where(b.row, b.col)}: the boss guards the recipe, so put the recipe 'R' on the boss's platform (same height, joined to it).`);
+    }
+    // Cherry Bombs grow back, so one on the platform could be farmed during the fight.
+    for (const t of level.things) {
+      if (t.type === 'bomb' && pf.cells.has(t.row * level.width + t.col)) {
+        problems.push(`${level.where(t.row, t.col)}: a Cherry Bomb '*' on the boss's platform would grow back during the fight. Move it off the platform.`);
+      }
     }
   }
   const donuts = level.things.filter((t) => t.type === 'donut').length;

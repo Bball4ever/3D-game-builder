@@ -35,6 +35,7 @@ const MARKERS = {
   boss: '#2b1a10',
   donut: '#ff8fb8',
   ammo: '#9aa3b2',
+  bomb: '#d7263d',
 };
 
 /**

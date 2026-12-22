@@ -19,6 +19,7 @@ const COLORS = {
   frosting: [0.62, 0.86, 1],
   ice: [0.86, 0.96, 1],
   cookie: [0.86, 0.6, 0.3],
+  jam: [0.72, 0.04, 0.1],
 };
 
 function mat(scene, name, color, glow = 0.35) {
@@ -84,6 +85,7 @@ export function createLooks(scene) {
   disc('splat_bigDough', 1.1, 'dough');
   disc('splat_bigCream', 1.4, 'cream', 11);
   disc('splat_flour', 1.8, 'flour', 12);
+  disc('splat_jam', 1, 'jam', 10); // Cherry Bomb blasts
   for (const c of SPRINKLE_COLORS) {
     const stick = MeshBuilder.CreateBox('s', { width: 0.05, height: 0.03, depth: 0.2 }, scene);
     add(`splat_${c}`, stick, c);
@@ -110,6 +112,7 @@ export function createLooks(scene) {
   add('bit_icing', MeshBuilder.CreateSphere('s', { diameter: 0.16, segments: 5 }, scene), 'icing');
   add('bit_frosting', MeshBuilder.CreateSphere('s', { diameter: 0.18, segments: 5 }, scene), 'frosting');
   add('bit_ice', MeshBuilder.CreateBox('s', { width: 0.08, height: 0.2, depth: 0.08 }, scene), 'ice'); // icicle shards
+  add('bit_jam', MeshBuilder.CreateSphere('s', { diameter: 0.16, segments: 5 }, scene), 'jam');
   add('bit_cookie', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'cookie');
   for (const c of SPRINKLE_COLORS) add(`bit_${c}`, MeshBuilder.CreateBox('s', { width: 0.05, height: 0.05, depth: 0.2 }, scene), c);
 

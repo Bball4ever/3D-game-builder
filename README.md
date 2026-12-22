@@ -19,6 +19,7 @@ Both get faster and angrier at half health.
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
 - **Dash:** Tab (rebindable in Settings) bursts you 5 m the way you're moving, or the way you're facing with no move keys held. It's ready again after 2 s. In the air you get one dash per jump or fall, back when you land. No dashing on a ladder, walls stop it, and slows like frost shorten it. The Dash box above your health fills while it cools down and glows when it's ready. The shop's **Dash cooldown** upgrade takes 0.3 s off per level (3 levels).
 - 1 / 2 or the mouse wheel to switch between the pistol and your second gun (Next gun / Previous gun toggle between the two)
+- **Cherry Bombs:** hold G (rebindable in Settings) to wind up and let go to throw. A quick tap lobs it about 6 m; a full 1 s hold throws it about 22 m, and a power arc by the crosshair fills while you hold. It bounces, then pops 2 s after it first lands: 120 damage at the middle, fading to a quarter at 4.5 m. It hurts enemies, the boss and you (at half strength), sets off pressure cookers and always pops Yeast Bombs. You carry up to 3, each world starts you with at least 1, and you keep them through deaths and levels in a world. Map pickups give +1 and grow back 45 s after you take them; the shop sells them for 10 coins each. The HUD shows how many you have above the gun box.
 - **Reloading:** every gun fires from a magazine, then reloads from its spare ammo (the pistol's spare ammo never runs out). R reloads (rebindable in Settings). Emptying the magazine, or pressing Shoot on an empty one, reloads on its own. You can't fire while reloading, and switching guns cancels it. The HUD shows magazine / spare ammo, like `2 / 22`, and a circle fills around the crosshair while you reload. Ammo pickups add spare ammo.
 - **Upgrades** for each gun: damage, fire rate, ammo capacity (a bigger magazine, plus more spare ammo) and reload speed.
 - **Guns** in the shop: Sprinkle Shotgun (30), Whisk Blaster (40), Frosting Thrower (45: short-range spray that slows enemies to half speed for 2 s; the boss only to 80%), Piping Bag Sniper (50: slow, strong, long range), Baguette Launcher (60) and Cookie Cutter Launcher (70: star discs that bounce off walls up to 3 times, so you can hit around corners; your own discs never hurt you).
@@ -37,7 +38,7 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `z` | Sprinkle Swarm (a group of 5 small, quick sprinkles) | `u` | Cream Puff (flies over counters and dives at you) |
 | `G` | The Burnt Loaf, boss: it stays on its platform, the floor cells joined to it at the same height (at least 6×6). The fight starts when you step on it, and the recipe must be on it. | `K` | The Frozen Fruitcake, World 2's boss: the same platform rules as `G`. At most 1 boss of either kind per level. |
 | `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
-| `a` | spare ammo for your second gun | | |
+| `a` | spare ammo for your second gun | `*` | Cherry Bomb (+1 bomb; grows back 45 s after it's taken; not on a boss's platform) |
 | `f` | flour bag (0.7 m) | `O` | tin can (2 m, just jumpable) |
 | `H` | cereal box (2.8 m, too tall) | space | outside the level |
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
@@ -116,6 +117,7 @@ npm run dev
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |
 | `src/game/guns.js` | The guns you carry: view models, fire timing, magazines, spare ammo and reloading, switching, muzzle flash, sliding to the middle while scoped. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |
+| `src/game/bombs.js` | Thrown Cherry Bombs: the arc, bounces, the sparking fuse and the pop. |
 | `src/game/shots.js` | Flying shots for every gun but the Baguette Launcher, including bouncing Cookie Cutter discs. |
 | `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
 | `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
@@ -124,11 +126,11 @@ npm run dev
 | `src/game/boss.js` | What every boss shares: its platform, starting the fight, health bar, damage, phase 2, walking, picking attacks, contact damage and resetting when you die. |
 | `src/game/bosses/` | One file per boss with its look and attacks: `burntLoaf.js` (rolling pins, shockwave slams, calling Moldy Dough) and `fruitcake.js` (fruit lobs with landing markers, frost slams and patches, calling a Sprinkle Swarm). Their numbers are in the `boss` and `fruitcake` sections of `src/config.js`. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
-| `src/game/pickups.js` | Coins, healing donuts and ammo. |
+| `src/game/pickups.js` | Coins, healing donuts, ammo and Cherry Bombs. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |
 | `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches, dashing. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |
 | `src/levels/` | Level maps, the map parser and checker, and the level builder. |
 | `src/levels/custom/` | Zane's Levels: approved custom levels, shown in the Level Builder menu. |
 | `src/builder/` | The Level Builder: the grid editor (`builder.js`), map text reading and writing (`mapText.js`), the checks on the grid (`checks.js`), saving custom levels in the browser (`customLevels.js`) publishing to GitHub (`publisher.js`) and the live 3D view (`preview3d.js`). |
-| `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, hit marker and damage direction. |
+| `src/ui/menu.js`, `src/ui/hud.js` | Start/pause, death, shop, gun pick, level complete, win and settings screens; the HUD with goal, health, armor, ammo, bombs, hit marker and damage direction. |

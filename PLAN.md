@@ -37,7 +37,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - Once the Level Builder Help exists (Step 18), every step that adds a map piece also adds it to the Help pages, and to Templates where it fits.
 
 ## Controls
-WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings), R to reload, Tab to dash. Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
+WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings), R to reload, Tab to dash, G to throw a bomb (hold to throw farther). Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
 
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
@@ -69,6 +69,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 12, Enemies climb too: every walking enemy now climbs ladders (1.5 m/s, no attacking on one; a blast or mixer knocks it off) and rides toaster pads (one at a time per pad). Pathfinding times every move, so they take stairs when that's quicker. The checker counts enemy reach with climbing.
 - Step 12 fix: enemies below you no longer sit at the foot of your counter. They take the way up wherever it is, keep to the cell they picked so they can't get stuck between two, and with no way up they wait spread out where they can see you (Crumb Spitters back up so the ledge doesn't block their crumbs). Level 5 lost 2 Moldy Doughs near the exit, since every enemy now reaches the escape run.
 - Step 13: Dash (Tab, rebindable): a 5 m burst the way you move, every 2 s, once per jump in the air. The HUD shows when it's ready, and the shop sells a 3-level Dash cooldown upgrade (down to 1.1 s).
+- Step 14: Cherry Bombs (G, rebindable; hold to throw farther): a 120-damage blast 2 s after landing that also sets off cookers and Yeast Bombs. Carry 3, start each world with 1, keep them through the world. `*` map pickups grow back after 45 s (never on a boss platform; the checker refuses that), and the shop sells them for 10 coins.
 
 ## Steps
 
@@ -194,7 +195,7 @@ Ask me to confirm the names first.
 - Ask me whether it works in the air and whether the shop gets a Dash upgrade, with options.
 - All numbers in the config. Retune if it makes levels too easy.
 
-### Step 14: Bombs
+### Step 14: Bombs (done)
 - Bombs I can throw with their own key, rebindable in Settings. They fly in an arc and explode after landing.
 - The explosion hurts enemies, the boss and me, and sets off pressure cookers and Yeast Bombs.
 - I carry a limited number. Bombs can be bought in the shop and found as a new map pickup.

@@ -1,5 +1,6 @@
 // Everything bought in the shop, saved in the browser until Reset Progress:
-// guns owned, gun and player upgrades, armor level and the gun you last picked.
+// guns owned, gun and player upgrades, armor level, the gun you last picked, and
+// the Cherry Bombs you carry (with the world they were carried in).
 import { CONFIG } from '../config.js';
 import { getCoins, spendCoins } from './wallet.js';
 
@@ -7,6 +8,7 @@ const STORAGE_KEY = 'doughm.shop.v1';
 const G = CONFIG.guns;
 const U = CONFIG.upgrades;
 const A = CONFIG.armor;
+const BOMB = CONFIG.bomb;
 
 /** Shop guns in display order (the pistol is always owned). */
 export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter'];
@@ -15,7 +17,7 @@ export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
 function fresh() {
-  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null };
+  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null, bombs: 0, bombWorld: null };
 }
 
 function load() {
@@ -35,6 +37,8 @@ function load() {
       state.speed = lvl(saved.speed, MAX_UPGRADE);
       state.dash = lvl(saved.dash, MAX_UPGRADE);
       state.armor = lvl(saved.armor, A.levels.length);
+      state.bombs = lvl(saved.bombs, BOMB.carry);
+      state.bombWorld = Number.isInteger(saved.bombWorld) ? saved.bombWorld : null;
       if (state.guns.includes(saved.loadout) && saved.loadout !== 'pistol') state.loadout = saved.loadout;
     }
   } catch {
@@ -69,6 +73,7 @@ const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
  *   'up:<gunId>:<stat>'      gun upgrade (damage, fireRate, ammo, reload)
  *   'health' | 'speed' | 'dash'   player upgrades (dash: a shorter Dash cooldown)
  *   'armor'                  next armor level
+ *   'bomb'                   one Cherry Bomb (level = how many you carry)
  */
 export function itemLevel(item) {
   const [kind, a, b] = item.split(':');
@@ -78,6 +83,7 @@ export function itemLevel(item) {
   if (kind === 'speed') return state.speed;
   if (kind === 'dash') return state.dash;
   if (kind === 'armor') return state.armor;
+  if (kind === 'bomb') return state.bombs;
   return 0;
 }
 
@@ -86,6 +92,7 @@ export function itemMaxLevel(item) {
   if (kind === 'gun') return 1;
   if (kind === 'up') return MAX_UPGRADE;
   if (kind === 'armor') return A.levels.length;
+  if (kind === 'bomb') return BOMB.carry;
   return MAX_UPGRADE;
 }
 
@@ -100,6 +107,7 @@ export function price(item) {
   if (kind === 'speed') return U.moveSpeed.prices[level];
   if (kind === 'dash') return U.dashCooldown.prices[level];
   if (kind === 'armor') return A.prices[level];
+  if (kind === 'bomb') return BOMB.price;
   return null;
 }
 
@@ -116,6 +124,8 @@ export function buy(item) {
     state.gunUpgrades[a][b]++;
   } else if (kind === 'health' || kind === 'speed' || kind === 'dash' || kind === 'armor') {
     state[kind]++;
+  } else if (kind === 'bomb') {
+    state.bombs++;
   }
   save();
   return true;
@@ -163,6 +173,28 @@ export function playerStats() {
     dashCooldown: +(CONFIG.move.dash.cooldown - U.dashCooldown.step * state.dash).toFixed(2),
     armor: state.armor ? A.levels[state.armor - 1] : 0,
   };
+}
+
+/** Cherry Bombs you carry in the main game. */
+export const getBombs = () => state.bombs;
+
+export function setBombs(n) {
+  const v = Math.max(0, Math.min(BOMB.carry, Math.floor(n)));
+  if (v === state.bombs) return;
+  state.bombs = v;
+  save();
+}
+
+/**
+ * Entering world `w` (or starting it from its first level, `first`): you're
+ * topped up to the starting count, and keep more if you carry more. Bombs
+ * carry through deaths and levels in a world.
+ */
+export function enterWorld(w, first = false) {
+  if (state.bombWorld === w && !first) return;
+  state.bombWorld = w;
+  state.bombs = Math.max(state.bombs, BOMB.startCount);
+  save();
 }
 
 /** Forget every purchase (Reset Progress). */

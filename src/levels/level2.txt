@@ -11,6 +11,7 @@
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
 //   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
+//   *  Cherry Bomb (+1 bomb; grows back 45 s after it's taken; not on a boss's platform)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
 //   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies climb it too, slower)
@@ -45,7 +46,7 @@ par: 160, bonus 15
 
 ########################################
 #...............................U......#
-#.....u.m...m....C.......m.....m.u.....#
+#.....u.m...m..*.C.......m.....m.u.....#
 #...................m..................#
 #..m........B..........................#
 #...........B..............d........m..#
@@ -56,7 +57,7 @@ par: 160, bonus 15
 #.m.....==..........................C..#
 #......................................#
 #.......................s.....f........#
-#...............m....X.................#
+#...............m.*..X.................#
 #......H....m.......a................m.#
 #......................m...............#
 #.................m.................s..#

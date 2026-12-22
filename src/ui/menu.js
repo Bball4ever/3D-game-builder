@@ -203,7 +203,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · ${bindingLabel(getBinding('bomb'))} to throw a bomb (hold to throw farther) · Mouse to look · Esc to pause`;
   }
 
   // --- Reset Progress -----------------------------------------------------
@@ -255,7 +255,7 @@ export function createMenu(
     const cost = price(item);
     if (cost === null) {
       row.classList.add('maxed');
-      button.textContent = item.startsWith('gun:') ? 'Owned' : 'Max';
+      button.textContent = item.startsWith('gun:') ? 'Owned' : item === 'bomb' ? 'Full' : 'Max';
       button.disabled = true;
     } else {
       button.textContent = `Buy · ${cost}`;
@@ -286,6 +286,15 @@ export function createMenu(
         const g = G[id];
         rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${g.mag}-shot magazine, ${g.mag + g.reserve} ammo.`, item: `gun:${id}` }));
       }
+      rows.push(heading('Bombs'));
+      const B = CONFIG.bomb;
+      rows.push(
+        shopRow({
+          name: 'Cherry Bomb',
+          desc: `You have ${itemLevel('bomb')} of ${B.carry}. Hold ${bindingLabel(getBinding('bomb'))} to throw farther; it pops ${B.fuse} s after landing. You keep them through a world.`,
+          item: 'bomb',
+        }),
+      );
     } else if (shopTab === 'upgrades') {
       for (const id of ownedGuns()) {
         rows.push(heading(G[id].name));
