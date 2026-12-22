@@ -71,6 +71,20 @@ export const CONFIG = {
     minCloseDelay: 1,
     maxCloseDelay: 10,
   },
+  // Secret walls ('1'-'9') and the Secret Stash ('$') behind each one.
+  secrets: {
+    ways: ['walk', 'shoot', 'bomb', 'switch'], // how a secret wall can open (a level's 'secret' lines pick)
+    maxPerLevel: 9,
+    walkPush: 0.25, // seconds of walking into a 'walk' secret wall before it gives
+    sinkTime: 0.7, // seconds for an opened wall to sink into the floor
+    tint: 0.9, // the hint: a secret wall is this much of the normal wall's brightness
+    switchSize: 0.7, // meters across, the bottle-cap pressure plate
+    // What a Secret Stash puts in its room.
+    stash: { bombs: 3, ammo: 5, donuts: 5 }, // back every life
+    coins: 30, // once per secret, ever (main levels only)
+    maxedCoins: 30, // coins instead of the free upgrade when everything is maxed
+    pileRadius: 1.2, // meters: walk this close to take the coin pile or the gift
+  },
   // Keys for locked doors: cookie cutters ('j' 'n' 'q' open 'J' 'N' 'Q').
   keys: {
     pickupRadius: 1.2, // meters: walk this close to pick one up
