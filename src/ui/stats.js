@@ -34,12 +34,18 @@ export function createStatsOverlay({ scene, camera, canvas, layer, sees }) {
   const pending = new Map();
   const tmp = new Vector3();
   const identity = Matrix.Identity();
+  const viewProj = new Matrix(); // the camera's view and projection, worked out fresh each frame
+
+  // The camera's position and facing this frame (set in update), to skip things behind you.
+  let camPos = null;
+  let camFwd = null;
 
   /** Where a world point lands on screen, in CSS pixels, or null when it's behind you. */
   function toScreen(p) {
+    if (camPos && (p[0] - camPos.x) * camFwd.x + (p[1] - camPos.y) * camFwd.y + (p[2] - camPos.z) * camFwd.z <= 0.1) return null;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    const v = Vector3.ProjectToRef(tmp.set(p[0], p[1], p[2]), identity, scene.getTransformMatrix(), camera.viewport.toGlobal(w, h), tmp);
+    const v = Vector3.ProjectToRef(tmp.set(p[0], p[1], p[2]), identity, viewProj, camera.viewport.toGlobal(w, h), tmp);
     if (v.z < 0 || v.z > 1) return null;
     return [v.x, v.y, w, h];
   }
@@ -73,6 +79,9 @@ export function createStatsOverlay({ scene, camera, canvas, layer, sees }) {
    */
   function update(dt, targets, eye) {
     frame++;
+    camPos = camera.globalPosition;
+    camFwd = camera.getDirection(Vector3.Forward());
+    camera.getViewMatrix(true).multiplyToRef(camera.getProjectionMatrix(true), viewProj);
     for (const [key, p] of pending) {
       p.age += dt;
       if (p.killed || p.age >= (p.hazard ? S.hazardWindow : S.numberWindow)) {

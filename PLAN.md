@@ -77,6 +77,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16b fix: the center is now the inner third (easier to hit), and damage drops further, to 60% at the edge.
 - Step 16b fix 2: the crosshair (and the sniper scope) turns gold while you're aimed at an enemy's or boss's center, within the gun's range and not through walls.
 - Step 16b2: Moving accuracy: every gun has a spread that grows when you move, jump, climb, dash or fire fast and settles when you stop (each gun with its own numbers), a crosshair that opens to show it, an Accuracy upgrade for each gun, and a fight bot that waits for the spread to settle.
+- Step 16c: Stats: a Show stats toggle for health bars (name, health numbers and attack) and damage numbers (gold center, red kill, orange hazards), and a Stats page on the main menu with every gun, armor, bombs, you, and every enemy and boss.
 
 ## Steps
 
@@ -244,7 +245,7 @@ Ask me to confirm the names first.
 - Ask me, with options: whether firing fast makes the spread grow too, and whether the shop gets an Accuracy upgrade.
 - Teach the fight bot to deal with spread.
 
-### Step 16c: Stats
+### Step 16c: Stats (done)
 - A "Show stats" toggle in Settings. When it's on, enemies and bosses show a health bar above them, and hits show damage numbers.
 - The main menu gets a Stats page that always works, even with the toggle off. It lists every gun (damage, fire rate, magazine, reserve, reload time, range, accuracy standing and moving), armor and Cherry Bombs, with my current upgrades applied.
 
