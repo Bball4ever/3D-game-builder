@@ -229,6 +229,7 @@ button.danger:hover { background: #a8332c; }
 .b-warn { color: #ffd479; font-size: 12px; }
 .b-main { flex: 1; display: flex; min-height: 0; }
 .b-palette { width: 220px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #1b2029; overflow-y: auto; }
+.b-palette > * { flex-shrink: 0; }
 .b-palette .tab { padding: 6px; font-size: 13px; }
 .b-delete { padding: 6px; font-size: 13px; background: #3a2a2c; border-color: #6b3a3a; color: #ffb3a8; }
 .b-delete.on { background: #c0392b; border-color: #ff6b5a; color: #fff; box-shadow: 0 0 0 2px rgba(255, 107, 90, 0.45); }
@@ -270,6 +271,10 @@ button.danger:hover { background: #a8332c; }
 .b-3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 .b-3d-bar { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(14, 17, 23, 0.7); color: #c9d1dc; font-size: 12px; pointer-events: none; }
 .b-3d-note { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 3px 8px; border-radius: 6px; background: rgba(60, 30, 20, 0.8); color: #ffd479; font-size: 12px; pointer-events: none; }
+.b-secrets { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #3a4252; border-radius: 6px; font-size: 13px; }
+.b-secrets .b-secret-ways { display: flex; flex-direction: column; gap: 2px; }
+.b-secrets #bSwitchBtn.on { background: #ffd24a; color: #2a1d00; }
+.b-secret-count { margin: 0; font-weight: bold; }
 .b-doors { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
 .b-doors input { width: 48px; }
 

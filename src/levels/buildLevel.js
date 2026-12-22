@@ -941,6 +941,136 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     };
   });
 
+  // Secret walls ('1'-'9'): a section of cabinet wall that sinks into the
+  // floor when its secret opens. The hint: it's a shade off from the walls
+  // around it and has a thin crack low down on each open face.
+  const SE = CONFIG.secrets;
+  // (Made once and kept with the shared materials.)
+  M.secretWall ??= Object.assign(M.wall.clone('secretWallMat'), { diffuseColor: M.wall.diffuseColor.scale(SE.tint) });
+  M.secretDoor ??= Object.assign(M.cabinetDoor.clone('secretDoorMat'), { diffuseColor: M.cabinetDoor.diffuseColor.scale(SE.tint) });
+  M.secretCrack ??= Object.assign(new StandardMaterial('secretCrackMat', scene), { diffuseColor: new Color3(0.22, 0.15, 0.1), specularColor: new Color3(0, 0, 0) });
+  const shade = (m, name) => (M[name] ??= Object.assign(m.clone(`${name}Mat`), { diffuseColor: m.diffuseColor.scale(SE.tint) }));
+  const secretMats = {
+    wall: M.secretWall,
+    door: M.secretDoor,
+    crack: M.secretCrack,
+    stone: shade(M.stone, 'secretStone'),
+    backsplash: shade(M.backsplash, 'secretBacksplash'),
+  };
+  const secrets = (level.secrets ?? []).map((sc) => {
+    const cells = sc.cells.map(({ col, row, axis }) => {
+      const [x, , z] = cellCenter(col, row);
+      const y0 = cellHeight(col, row);
+      const tall = wallHeight - y0;
+      const node = new TransformNode(`secret${sc.n}@${col},${row}`, scene);
+      node.parent = root; // (built at the origin, then merged and moved into place)
+      const part = (size, pos, material, rotZ = 0) => {
+        const m = MeshBuilder.CreateBox('secretPart', size, scene);
+        m.material = material;
+        m.parent = node;
+        m.position.set(...pos);
+        m.rotation.z = rotZ;
+        m.isPickable = false;
+        return m;
+      };
+      part({ width: CS, height: tall, depth: CS }, [0, tall / 2, 0], secretMats.wall);
+      // Its two open faces get the same cabinets as the walls around it (in its own shade),
+      // so the only hints are the shade and a crack low down.
+      const faces = axis === 'x' ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+      for (const [dc, dr] of faces) {
+        const ux = dc;
+        const uz = -dr;
+        const panel = (ya, yb, material, { width = CS * 0.86, out = 0.04, along = 0 } = {}) => {
+          const size = ux !== 0 ? { width: out, height: yb - ya, depth: width } : { width, height: yb - ya, depth: out };
+          const px = ux * (CS / 2 + out / 2) + (uz !== 0 ? along : 0);
+          const pz = uz * (CS / 2 + out / 2) + (ux !== 0 ? along : 0);
+          return part(size, [px, (ya + yb) / 2 - y0, pz], material);
+        };
+        const nh = sideHeight(col + dc, row + dr);
+        if (nh === Infinity) continue;
+        if (nh < counterTopY - 1) {
+          panel(nh + 0.3, counterTopY - 0.4, secretMats.door);
+          panel(counterTopY - 1.2, counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
+          panel(counterTopY - 0.3, counterTopY, secretMats.stone, { width: CS, out: 0.6 });
+        }
+        const upper0 = Math.max(nh, counterTopY) + 3.5;
+        panel(Math.max(nh, counterTopY), upper0, secretMats.backsplash, { width: CS, out: 0.02 });
+        if (upper0 + 2 < wallHeight) panel(upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), secretMats.door);
+        // The crack: three thin dark zigzag strokes near the floor, just proud of the face.
+        const stroke = (a, y, len, tilt) => {
+          const m = panel(nh + y - len / 2, nh + y + len / 2, secretMats.crack, { width: 0.05, out: 0.12, along: a });
+          if (ux !== 0) m.rotation.x = tilt;
+          else m.rotation.z = tilt;
+        };
+        stroke(-0.35, 0.75, 0.6, 0.5);
+        stroke(-0.2, 1.25, 0.55, -0.45);
+        stroke(-0.3, 1.7, 0.45, 0.35);
+      }
+      // One mesh per material, so a secret wall costs a handful of draw calls.
+      const byMat = new Map();
+      for (const m of node.getChildMeshes()) byMat.set(m.material, [...(byMat.get(m.material) ?? []), m]);
+      for (const group of byMat.values()) {
+        const merged = group.length > 1 ? Mesh.MergeMeshes(group, true, true) : group[0];
+        merged.parent = node;
+        merged.isPickable = false;
+      }
+      node.position.set(x, y0, z);
+      const box = makeBox([x - CS / 2, y0, z - CS / 2], [x + CS / 2, wallHeight, z + CS / 2]);
+      colliders.push(box);
+      return { col, row, node, box, y0, tall, pos: [x, y0, z] };
+    });
+    // The switch: a bottle cap set into the floor that sinks when you step on it.
+    let sw = null;
+    if (sc.switch) {
+      const [x, , z] = cellCenter(sc.switch.col, sc.switch.row);
+      const y = cellHeight(sc.switch.col, sc.switch.row);
+      M.bottleCap ??= Object.assign(new StandardMaterial('bottleCapMat', scene), { diffuseColor: new Color3(...SE.capColor), specularColor: new Color3(0.5, 0.5, 0.5) });
+      const cap = MeshBuilder.CreateCylinder('secretSwitch', { diameter: SE.switchSize, height: 0.08, tessellation: 18 }, scene);
+      cap.material = M.bottleCap;
+      // The crimped rim: little teeth around the edge.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const tooth = MeshBuilder.CreateBox('secretSwitchTooth', { width: 0.07, height: 0.1, depth: 0.07 }, scene);
+        tooth.material = M.bottleCap;
+        tooth.parent = cap;
+        tooth.position.set(Math.cos(a) * SE.switchSize * 0.5, 0, Math.sin(a) * SE.switchSize * 0.5);
+        tooth.rotation.y = -a;
+        tooth.isPickable = false;
+      }
+      const capMesh = Mesh.MergeMeshes([cap, ...cap.getChildMeshes()], true, true);
+      capMesh.parent = root;
+      capMesh.position.set(x, y + 0.04, z);
+      capMesh.isPickable = false;
+      sw = {
+        col: sc.switch.col,
+        row: sc.switch.row,
+        pos: [x, y, z],
+        setPressed(on) {
+          capMesh.position.y = y + (on ? -0.02 : 0.04);
+        },
+      };
+    }
+    let amount = 0;
+    return {
+      n: sc.n,
+      ways: sc.ways,
+      cells,
+      switch: sw,
+      /** 0 = shut, 1 = sunk all the way into the floor. */
+      get amount() {
+        return amount;
+      },
+      setAmount(a) {
+        amount = Math.min(1, Math.max(0, a));
+        for (const c of cells) {
+          c.node.position.y = c.y0 - amount * c.tall;
+          c.node.setEnabled(amount < 1);
+          c.box.max[1] = c.y0 + c.tall * (1 - amount);
+        }
+      },
+    };
+  });
+
   // Recipe card: glowing, bobbing, spinning.
   const [rx, , rz] = cellCenter(level.recipe.col, level.recipe.row);
   const recipeY = cellHeight(level.recipe.col, level.recipe.row);
@@ -991,7 +1121,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
 
   // Who can move between which cells (enemy pathfinding uses this).
   // (The builder's 3D view has no enemies walking around, so it skips this.)
-  const nav = preview ? null : createNav(level, { ...NAV_OPTIONS, doorOpen: (c, r) => passable.has(r * level.width + c) });
+  // (Its own copy of the cells, so an opened secret wall can become floor for this run.)
+  const navLevel = { ...level, cells: level.cells.map((r) => r.slice()) };
+  const nav = preview ? null : createNav(navLevel, { ...NAV_OPTIONS, doorOpen: (c, r) => passable.has(r * level.width + c) });
 
   // Start position and facing: look away from the exit.
   const [sx, , sz] = cellCenter(level.start.col, level.start.row);
@@ -1009,6 +1141,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     mixers,
     cookers,
     doors,
+    secrets,
+    /** Enemies (and the flow field) can walk through secret `n` from now on. */
+    openSecretForNav(n) {
+      for (const c of secrets.find((s) => s.n === n)?.cells ?? []) navLevel.cells[c.row][c.col] = 'floor';
+    },
     vents,
     icicles,
     /** The looks name of the cell under (x, z) if it's a floor hazard ('cold', 'grease' or 'ice') at that height, else null. */

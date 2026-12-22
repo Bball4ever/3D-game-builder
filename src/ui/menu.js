@@ -41,7 +41,14 @@ const $ = (id) => document.getElementById(id);
  * is up ('dead', 'complete', 'win' or null) when the mouse is released.
  */
 /** Fill in the time, par and bonus lines of the Level Complete or You Win panel. */
-function showPar(prefix, time, par, bonus) {
+/** 'Secrets: 1 of 2' on an end screen (hidden when the level has none). */
+function showSecrets(prefix, secrets) {
+  $(`${prefix}SecretsRow`).hidden = !secrets?.total;
+  if (secrets?.total) $(`${prefix}Secrets`).textContent = `${secrets.found} of ${secrets.total}`;
+}
+
+function showPar(prefix, time, par, bonus, secrets) {
+  showSecrets(prefix, secrets);
   const t = $(`${prefix}Time`);
   t.textContent = formatTime(time);
   t.className = time <= par ? 'made' : 'missed';
@@ -56,6 +63,7 @@ export function createMenu(
   {
     getScreen = () => null,
     onTryAgain = () => {},
+    onGiftPick = () => false,
     onNextLevel = () => {},
     onPlayAgain = () => {},
     onRestart = () => {},
@@ -80,7 +88,7 @@ export function createMenu(
   const customDonePanel = $('customDonePanel');
   const worldDonePanel = $('worldDonePanel');
   const worldsPanel = $('worldsPanel');
-  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel, worldDone: worldDonePanel };
+  const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel, worldDone: worldDonePanel, gift: shopPanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
   const restartBtn = $('restartBtn');
@@ -229,6 +237,15 @@ export function createMenu(
   const shopList = $('shopList');
   const tabs = [...document.querySelectorAll('#shopPanel .tab')];
   let shopTab = 'guns';
+  let giftItems = null; // while picking a Secret Stash gift: the items you can raise for free
+  /** The shop panel as the gift picker (no Guns tab, no Back), or back to normal. */
+  function shopFor(gift) {
+    $('shopTitle').textContent = gift ? 'Free upgrade!' : 'Shop';
+    $('giftHint').hidden = !gift;
+    $('shopBackBtn').hidden = gift;
+    for (const t of tabs) t.hidden = gift && t.dataset.tab === 'guns';
+    if (gift && shopTab === 'guns') shopTab = 'upgrades';
+  }
   const G = CONFIG.guns;
   const U = CONFIG.upgrades;
   const pct = (x) => `${Math.round(x * 100)}%`;
@@ -253,7 +270,22 @@ export function createMenu(
     const button = document.createElement('button');
     button.dataset.item = item;
     const cost = price(item);
-    if (cost === null) {
+    if (giftItems) {
+      // A Secret Stash gift: any upgrade you can still raise is free.
+      const free = giftItems.includes(item);
+      if (!free) row.classList.add('maxed');
+      button.textContent = free ? 'Free' : item.startsWith('gun:') ? (cost === null ? 'Owned' : 'Not in gifts') : 'Max';
+      button.disabled = !free;
+      if (free) {
+        button.classList.add('primary');
+        button.addEventListener('click', () => {
+          if (!onGiftPick(item)) return;
+          giftItems = null;
+          shopFor(false);
+          play();
+        });
+      }
+    } else if (cost === null) {
       row.classList.add('maxed');
       button.textContent = item.startsWith('gun:') ? 'Owned' : item === 'bomb' ? 'Full' : 'Max';
       button.disabled = true;
@@ -313,7 +345,7 @@ export function createMenu(
       rows.push(shopRow({ name: 'Max health', desc: `${levelText('health')} · now ${stats.maxHealth}, +${U.maxHealth.step} per level`, item: 'health' }));
       rows.push(shopRow({ name: 'Move speed', desc: `${levelText('speed')} · now ${stats.walkSpeed} m/s, +${U.moveSpeed.step} per level`, item: 'speed' }));
       rows.push(shopRow({ name: 'Dash cooldown', desc: `${levelText('dash')} · ready every ${stats.dashCooldown} s, ${U.dashCooldown.step} s sooner per level`, item: 'dash' }));
-      if (ownedGuns().length === 1) {
+      if (ownedGuns().length === 1 && !giftItems) {
         const p = document.createElement('p');
         p.className = 'shop-empty';
         p.textContent = 'Buy a gun to upgrade it too.';
@@ -598,7 +630,8 @@ export function createMenu(
       play();
     },
     showSettings,
-    showCustomDone({ levelName, time = 0, par = 0, source = 'mine' }) {
+    showCustomDone({ levelName, time = 0, par = 0, source = 'mine', secrets = null }) {
+      showSecrets('customDone', secrets);
       $('customDoneLevel').textContent = levelName;
       const t = $('customDoneTime');
       t.textContent = formatTime(time);
@@ -619,26 +652,34 @@ export function createMenu(
       showPanel(deathPanel);
       menu.classList.remove('hidden');
     },
-    showLevelComplete({ levelName, levelCoins, totalCoins, time = 0, par = 0, bonus = 0 }) {
+    /** A Secret Stash gift: pick an upgrade to raise for free (the game is paused). */
+    showGift(items) {
+      giftItems = items;
+      shopFor(true);
+      renderShop();
+      showPanel(shopPanel);
+      menu.classList.remove('hidden');
+    },
+    showLevelComplete({ levelName, levelCoins, totalCoins, time = 0, par = 0, bonus = 0, secrets = null }) {
       $('completeLevel').textContent = levelName;
-      showPar('complete', time, par, bonus);
+      showPar('complete', time, par, bonus, secrets);
       $('completeLevelCoins').textContent = String(levelCoins);
       $('completeTotalCoins').textContent = String(totalCoins);
       showPanel(completePanel);
       menu.classList.remove('hidden');
     },
-    showWorldDone({ worldName, nextWorld, levelCoins, totalCoins, time = 0, par = 0, bonus = 0 }) {
+    showWorldDone({ worldName, nextWorld, levelCoins, totalCoins, time = 0, par = 0, bonus = 0, secrets = null }) {
       $('worldDoneName').textContent = worldName;
       $('worldDoneUnlocked').textContent = `${nextWorld} unlocked!`;
-      showPar('worldDone', time, par, bonus);
+      showPar('worldDone', time, par, bonus, secrets);
       $('worldDoneLevelCoins').textContent = String(levelCoins);
       $('worldDoneTotalCoins').textContent = String(totalCoins);
       showPanel(worldDonePanel);
       menu.classList.remove('hidden');
     },
     showWorlds,
-    showWin({ totalCoins, time = 0, par = 0, bonus = 0 }) {
-      showPar('win', time, par, bonus);
+    showWin({ totalCoins, time = 0, par = 0, bonus = 0, secrets = null }) {
+      showPar('win', time, par, bonus, secrets);
       $('winTotalCoins').textContent = String(totalCoins);
       showPanel(winPanel);
       menu.classList.remove('hidden');

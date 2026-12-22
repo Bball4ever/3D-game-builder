@@ -6,7 +6,7 @@ import { CUSTOM_LEVELS } from '../levels/index.js';
 import { HEIGHT_NAMES, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from '../levels/parseLevel.js';
 import { checkModel, levelFromText } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
-import { MapTextError, cloneModel, modelToText, resizeModel, safeFileName, starterModel, textToModel } from './mapText.js';
+import { MapTextError, cloneModel, modelToText, resizeModel, safeFileName, secretsInMap, starterModel, textToModel } from './mapText.js';
 import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
 import { createPreview } from './preview3d.js';
 
@@ -41,6 +41,17 @@ const LOOK = {
   J: { fill: '#ec2a38', text: 'J' },
   N: { fill: '#337af8', text: 'N' },
   Q: { fill: '#ffcc1f', text: 'Q', textColor: '#5a3d00' },
+  // Secret walls (a shade off from the walls) and the Secret Stash.
+  '1': { fill: '#8f6e52', text: '1', textColor: '#ffe9c7' },
+  '2': { fill: '#8f6e52', text: '2', textColor: '#ffe9c7' },
+  '3': { fill: '#8f6e52', text: '3', textColor: '#ffe9c7' },
+  '4': { fill: '#8f6e52', text: '4', textColor: '#ffe9c7' },
+  '5': { fill: '#8f6e52', text: '5', textColor: '#ffe9c7' },
+  '6': { fill: '#8f6e52', text: '6', textColor: '#ffe9c7' },
+  '7': { fill: '#8f6e52', text: '7', textColor: '#ffe9c7' },
+  '8': { fill: '#8f6e52', text: '8', textColor: '#ffe9c7' },
+  '9': { fill: '#8f6e52', text: '9', textColor: '#ffe9c7' },
+  $: { dot: '#ffd24a', text: '$', textColor: '#5a3d00' },
   '=': { box: '#f7e08a' },
   f: { box: '#f2ede2' },
   O: { box: '#b7bcc4' },
@@ -66,8 +77,10 @@ function floorColor(h) {
 
 const canRaise = (sym) => {
   const cell = SYMBOLS[sym].cell;
-  return (SURFACES.includes(cell) || OBSTACLES.includes(cell)) && cell !== 'ramp' && cell !== 'stairs';
+  return (SURFACES.includes(cell) || OBSTACLES.includes(cell) || cell === 'secret') && cell !== 'ramp' && cell !== 'stairs';
 };
+/** The palette piece for a map symbol (every secret digit is the Secret wall). */
+const pieceOf = (sym) => (/[1-9]/.test(sym) ? { ...PIECES.find((p) => p.sym === '1'), name: `Secret wall ${sym}` } : PIECES.find((p) => p.sym === sym));
 
 export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   const root = $('builder');
@@ -84,6 +97,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   let tab = 'pieces';
   const picked = { pieces: '#', heights: 3, looks: 's' };
   let deleting = false; // the Delete tool: clears cells back to plain floor
+  let secretNum = 1; // which secret the Secret wall piece paints
+  let placingSwitch = false; // the next click places the switch for secretNum
   const view = { zoom: B.cellPixels, ox: 0, oy: 0 };
   let result = { level: null, problems: [], enemies: 0 };
   let checkTimer = null;
@@ -300,6 +315,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   function changed() {
     save();
     updateDoorFields();
+    updateSecrets();
     nameWarning();
     updateUndoButtons();
     scheduleChecks();
@@ -389,6 +405,63 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       $('bDoorClose').value = close;
       changed();
     });
+  }
+
+  // Secrets: which digit the Secret wall paints, how each one opens, and its switch.
+  $('bSecretNum').replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
+  function updateSecrets() {
+    const inMap = secretsInMap(model);
+    $('bSecrets').hidden = !(inMap.length || (tab === 'pieces' && ['1', '$'].includes(picked.pieces) && !deleting));
+    const n = inMap.length;
+    $('bSecretCount').textContent = n ? `This level has ${n} secret${n > 1 ? 's' : ''} (${inMap.join(', ')}).` : 'No secrets yet: paint a Secret wall.';
+    $('bSecretNum').value = secretNum;
+    const s = model.secrets[secretNum] ?? { ways: ['walk'], switch: null };
+    for (const box of document.querySelectorAll('#bSecrets [data-way]')) box.checked = s.ways.includes(box.dataset.way);
+    const useSwitch = s.ways.includes('switch');
+    $('bSwitchBtn').hidden = !useSwitch;
+    $('bSwitchBtn').classList.toggle('on', placingSwitch);
+    $('bSwitchBtn').textContent = placingSwitch ? 'Click a floor cell…' : s.switch ? 'Move switch' : 'Place switch';
+    $('bSwitchAt').textContent = !useSwitch ? '' : s.switch ? `Secret ${secretNum}'s switch: column ${s.switch.col + 1}, row ${s.switch.row + 1}.` : `Secret ${secretNum} needs its switch placed.`;
+  }
+  $('bSecretNum').addEventListener('change', () => {
+    secretNum = Number($('bSecretNum').value);
+    placingSwitch = false;
+    updateSecrets();
+  });
+  for (const box of document.querySelectorAll('#bSecrets [data-way]')) {
+    box.addEventListener('change', () => {
+      const s = model.secrets[secretNum] ?? { ways: ['walk'], switch: null };
+      const ways = new Set(s.ways);
+      if (box.checked) ways.add(box.dataset.way);
+      else ways.delete(box.dataset.way);
+      if (!ways.size) {
+        message('A secret needs at least one way to open.');
+        box.checked = true;
+        return;
+      }
+      remember();
+      model.secrets[secretNum] = { ways: [...ways], switch: ways.has('switch') ? s.switch : null };
+      if (!ways.has('switch')) placingSwitch = false;
+      changed();
+    });
+  }
+  $('bSwitchBtn').addEventListener('click', () => {
+    placingSwitch = !placingSwitch;
+    if (placingSwitch) message(`Click the floor cell for secret ${secretNum}'s switch.`);
+    updateSecrets();
+  });
+  function placeSwitch({ col, row }) {
+    placingSwitch = false;
+    if (row < 0 || col < 0 || row >= model.height || col >= model.width || SYMBOLS[model.map[row][col]].cell !== 'floor' || SYMBOLS[model.map[row][col]].thing) {
+      message('A switch goes on a plain floor cell.');
+      updateSecrets();
+      return;
+    }
+    remember();
+    const s = model.secrets[secretNum] ?? { ways: ['switch'], switch: null };
+    model.secrets[secretNum] = { ways: [...new Set([...s.ways, 'switch'])], switch: { col, row } };
+    message(`Secret ${secretNum}'s switch is at column ${col + 1}, row ${row + 1}.`);
+    changed();
   }
 
   $('bResizeBtn').addEventListener('click', () => {
@@ -484,6 +557,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bPaletteList').replaceChildren(...list);
     $('bDeleteTool').classList.toggle('on', deleting);
     $('bDeleteTool').setAttribute('aria-pressed', String(deleting));
+    if (model) updateSecrets();
     $('bTip').textContent = deleting ? 'Delete: click or drag to clear cells back to plain floor (piece, height and look). Pick anything in the palette to stop.' : tip;
   }
 
@@ -502,7 +576,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       model.heights[r][c] = 0;
       model.looks[r][c] = '.';
     } else if (tab === 'pieces') {
-      const sym = erase ? '.' : picked.pieces;
+      const sym = erase ? '.' : picked.pieces === '1' ? String(secretNum) : picked.pieces;
+      if (/[1-9]/.test(sym)) model.secrets[sym] ??= { ways: ['walk'], switch: null };
       // One start, exit, recipe and boss: placing another moves it.
       if ('PERG'.includes(sym)) {
         for (let rr = 0; rr < model.height; rr++) {
@@ -519,7 +594,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     } else if (tab === 'heights') {
       const h = erase ? 0 : picked.heights;
       if (h > 0 && !canRaise(model.map[r][c])) {
-        message(`${PIECES.find((p) => p.sym === model.map[r][c]).name} cells can't be raised.`);
+        message(`${pieceOf(model.map[r][c]).name} cells can't be raised.`);
         return false;
       }
       model.heights[r][c] = h;
@@ -559,6 +634,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     if (e.button !== 0 && e.button !== 2) return;
     message('');
     const at = cellAt(e);
+    if (placingSwitch && e.button === 0) {
+      placeSwitch(at);
+      return;
+    }
     stroke = { erase: e.button === 2, before: cloneModel(model), changed: false, last: at };
     if (paintLine(at, at, stroke.erase)) stroke.changed = true;
     draw();
@@ -650,7 +729,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       return;
     }
     const { row: r, col: c } = hover;
-    const piece = PIECES.find((p) => p.sym === model.map[r][c]);
+    const piece = pieceOf(model.map[r][c]);
     const h = model.heights[r][c];
     const look = LOOK_PIECES.find((p) => p.sym === model.looks[r][c]);
     el.textContent =
@@ -712,6 +791,22 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
         ctx.lineTo(view.ox + (c1 + 1) * z, view.oy + r * z + 0.5);
       }
       ctx.stroke();
+    }
+    // Secret switches: a bottle cap with its secret's number.
+    for (const [n, s] of Object.entries(model.secrets ?? {})) {
+      if (!s.switch || !s.ways.includes('switch') || !secretsInMap(model).includes(Number(n))) continue;
+      const x = view.ox + (s.switch.col + 0.5) * z;
+      const y = view.oy + (s.switch.row + 0.5) * z;
+      ctx.fillStyle = '#c9ccd2';
+      ctx.strokeStyle = '#ffd24a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, z * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2a1d00';
+      ctx.font = `bold ${Math.max(8, z * 0.45)}px sans-serif`;
+      ctx.fillText(n, x, y + 1);
     }
     // Problems: a red outline and a pulsing ring on each problem cell.
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);

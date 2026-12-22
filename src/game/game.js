@@ -18,9 +18,10 @@ import { createCrumbs } from './projectiles.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
+import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
-import { enterWorld, getBombs, getLoadout, playerStats, resetShop, setBombs } from './shop.js';
+import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLoadout, playerStats, resetShop, secretClaimed, setBombs } from './shop.js';
 import { getScopeMode } from '../input/settings.js';
 
 /**
@@ -43,7 +44,29 @@ export function createGame({ scene, input, hud, menu }) {
   const guns = createGuns(scene, player.camera);
   const crumbs = createCrumbs(scene);
   const pickups = createPickups(scene);
-  const rockets = createRockets(scene, { onExplode: (point, stats) => explode(point, stats) });
+  const rockets = createRockets(scene, {
+    onExplode: (point, stats) => {
+      secrets.shotAt(point); // a rocket counts as a shot
+      explode(point, stats);
+    },
+  });
+  const SE = CONFIG.secrets;
+  const secrets = createSecrets({
+    onOpen(n) {
+      lvl.secretsOpen.add(n);
+      lvl.built.openSecretForNav(n);
+      lvl.flow.reset();
+      const s = lvl.built.secrets.find((x) => x.n === n);
+      for (const c of s?.cells ?? []) particles.burst('bit_flour', [c.pos[0], c.pos[1] + 1, c.pos[2]], 14, { speed: 4, up: 3, gravity: 2, size: 1.2 });
+      hud.showBanner('Secret found!');
+      // Its stash appears now (and every life after this, from placeThings).
+      for (const t of level().things) {
+        if (t.type !== 'stash' || t.secret !== n) continue;
+        const [x, , z] = cellCenter(t.col, t.row);
+        placeStash(t, [x, lvl.built.cellHeight(t.col, t.row) + 0.4, z]);
+      }
+    },
+  });
   const BOMB = CONFIG.bomb;
   const bombs = createBombs(scene, {
     onPop: (point) => bombPop(point),
@@ -75,6 +98,7 @@ export function createGame({ scene, input, hud, menu }) {
     savedDeadIds: new Set(), // ...as they were at the last checkpoint: these stay dead
     takenIds: new Set(), // map donuts picked up
     bombRegrow: new Map(), // map Cherry Bombs picked up: id -> seconds until it grows back
+    secretsOpen: new Set(), // secret numbers opened in this level (they stay open after a death)
     keys: new Set(), // key colors you hold in this level (cookie cutters: 'red', 'blue', 'yellow')
     savedKeys: new Set(), // ...as they were at the last checkpoint: these stay yours
     customBombs: 0, // bombs you carry in a custom level (they don't touch your saved count)
@@ -200,6 +224,7 @@ export function createGame({ scene, input, hud, menu }) {
       }
     },
     onHitSurface(shot, point, normal) {
+      secrets.shotAt(point, normal);
       const id = shot.stats.id;
       if (id === 'pistol') splats.onSurface('splat_dough', point, normal);
       else if (id === 'whisk') splats.onSurface('splat_cream', point, normal);
@@ -312,10 +337,58 @@ export function createGame({ scene, input, hud, menu }) {
         pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
       } else if (t.type === 'bomb' && !lvl.bombRegrow.has(t.id)) {
         pickups.spawn('bomb', [x, y + 0.3, z], { pop: false, id: t.id });
+      } else if (t.type === 'stash' && lvl.secretsOpen.has(t.secret)) {
+        placeStash(t, [x, y + 0.4, z]); // (out of sight until its secret opens)
       } else if (t.type === 'key' && !lvl.keys.has(t.color)) {
         pickups.spawn(`key_${t.color}`, [x, y + 0.3, z], { pop: false, id: t.id });
       }
     }
+  }
+
+  /**
+   * A Secret Stash: supplies that come back every life, plus (main levels only)
+   * a coin pile and a gift you can take once ever. Their ids are the claim keys.
+   */
+  function placeStash(t, pos) {
+    const S = SE.stash;
+    const spread = SE.spread;
+    for (let i = 0; i < S.bombs; i++) pickups.spawn('bomb', pos, { spread });
+    for (let i = 0; i < S.ammo; i++) pickups.spawn('ammo', pos, { spread });
+    for (let i = 0; i < S.donuts; i++) pickups.spawn('donut', pos, { spread }); // (no id: doesn't count as the level's donut)
+    if (lvl.custom) return;
+    for (const kind of ['coinPile', 'gift']) {
+      const id = `${level().file}|${t.id}|${kind}`;
+      if (!secretClaimed(id)) pickups.spawn(kind, pos, { id, spread: 0.2 });
+    }
+  }
+
+  /** The free upgrade from a Secret Stash's gift: pick one now (the game pauses), or coins if you're maxed out. */
+  function openGift() {
+    const items = freeUpgradeItems();
+    if (!items.length) {
+      lvl.coins += SE.maxedCoins;
+      addCoins(SE.maxedCoins);
+      hud.showBanner(`Everything's maxed: +${SE.maxedCoins} coins`);
+      return;
+    }
+    run.screen = 'gift';
+    menu.showGift(items);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  /** You picked `item` from the gift: raise it and play on with the new numbers. */
+  function claimGift(item) {
+    if (run.screen !== 'gift' || !freeUpgrade(item)) return false;
+    const stats = playerStats();
+    player.setWalkSpeed(stats.walkSpeed);
+    player.setDashCooldown(stats.dashCooldown);
+    run.health += Math.max(0, stats.maxHealth - run.maxHealth);
+    run.maxHealth = stats.maxHealth;
+    run.maxArmor = stats.armor; // more armor from your next life on
+    guns.refreshStats();
+    run.screen = null;
+    hud.showBanner('Free upgrade!');
+    return true;
   }
 
   /** Remember the current checkpoint: enemies killed so far stay dead from now on. */
@@ -448,6 +521,8 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.takenIds.clear();
     lvl.bombRegrow.clear();
     lvl.keys.clear();
+    lvl.secretsOpen.clear();
+    secrets.setLevel(built, lvl.secretsOpen);
     lvl.coins = 0;
     lvl.time = 0;
     saveCheckpoint(built.start.pos, built.start.yaw);
@@ -601,7 +676,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (lvl.custom) {
       // No coins, no par bonus and no progress for custom levels.
       run.screen = 'customDone';
-      menu.showCustomDone({ levelName: level().name, time: lvl.time, par: level().par.seconds, source: lvl.custom.source });
+      menu.showCustomDone({ levelName: level().name, time: lvl.time, par: level().par.seconds, source: lvl.custom.source, secrets: { found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 } });
       if (document.pointerLockElement) document.exitPointerLock();
       return;
     }
@@ -616,7 +691,7 @@ export function createGame({ scene, input, hud, menu }) {
       lvl.coins += bonus;
       addCoins(bonus);
     }
-    const timing = { time: lvl.time, par: par.seconds, bonus };
+    const timing = { time: lvl.time, par: par.seconds, bonus, secrets: { found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 } };
     if (worldDone) {
       // Beaten worlds start over from their first level if you play them again.
       progress.cleared[world] = true;
@@ -681,6 +756,7 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** A Cherry Bomb pops: a big blast, crumbs and jam splats. */
   function bombPop(point) {
+    secrets.blastAt(point, BOMB.splashRadius);
     particles.burst('bit_jam', point, 20, { speed: 7, up: 5 });
     const below = raycast(point, [0, -1, 0], lvl.built.colliders);
     if (below < 2) {
@@ -720,6 +796,7 @@ export function createGame({ scene, input, hud, menu }) {
     }
     checkToasters(dt);
     if (doors.tick(dt, player, enemies.list, (color) => lvl.keys.has(color))) lvl.flow.reset(); // enemies only path through open doors
+    secrets.tick(dt, player);
     if (doors.lockedNear) hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} cutter`);
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
@@ -754,6 +831,7 @@ export function createGame({ scene, input, hud, menu }) {
     for (let i = 0; i < got.donut; i++) heal(CONFIG.donut.heal);
     for (const id of got.ids) {
       if (id.startsWith('bomb@')) lvl.bombRegrow.set(id, BOMB.regrow);
+      else if (id.includes('|')) claimSecret(id); // a Secret Stash's coins or gift: once ever
       else if (id.startsWith('key@')) {
         const t = level().things.find((x) => x.id === id);
         lvl.keys.add(t.color);
@@ -761,6 +839,12 @@ export function createGame({ scene, input, hud, menu }) {
         hud.showBanner(`${name[0].toUpperCase()}${name.slice(1)} cutter: opens the ${t.color} doors`);
       } else lvl.takenIds.add(id);
     }
+    if (got.coinPile) {
+      lvl.coins += SE.coins;
+      addCoins(SE.coins);
+      hud.showBanner(`Secret Stash: +${SE.coins} coins`);
+    }
+    if (got.gift) openGift();
     if (got.bomb) {
       setBombCount(bombCount() + got.bomb);
       hud.showBanner(`Cherry Bomb +${got.bomb}`);
@@ -902,6 +986,10 @@ export function createGame({ scene, input, hud, menu }) {
     bombCount,
     /** For tests: the key colors you hold. */
     heldKeys: () => [...lvl.keys],
+    secrets,
+    claimGift,
+    /** Secrets opened this level, of how many. */
+    secretsFound: () => ({ found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 }),
     setBombCount,
     shots,
     splats,

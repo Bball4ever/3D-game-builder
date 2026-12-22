@@ -36,6 +36,7 @@ const playCustom = (level, info) => menu.startCustom(() => game.startCustom(leve
 const menu = createMenu(canvas, {
   getScreen: () => game.run.screen,
   onTryAgain: () => game.respawn(),
+  onGiftPick: (item) => game.claimGift(item),
   onNextLevel: () => game.nextLevel(),
   onPlayAgain: () => game.startLevel(0),
   onRestart: () => game.restartWorld(),

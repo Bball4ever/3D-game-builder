@@ -120,7 +120,7 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     for (let i = 1; i < n; i++) {
       const c = Math.floor(c0 + 0.5 + ((c1 - c0) * i) / n);
       const r = Math.floor(r0 + 0.5 + ((r1 - r0) * i) / n);
-      if (['wall', 'void', 'shelf', 'door'].includes(cell(c, r))) return false; // a door has wall above it
+      if (['wall', 'void', 'shelf', 'door', 'secret'].includes(cell(c, r))) return false; // a door has wall above it
     }
     return true;
   }
@@ -150,7 +150,7 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
       const mid = cell(nc, nr);
       // The middle can't be taller than where you jump from (no jumping through blocks).
       const midLow = inside(nc, nr) && h(nc, nr) <= hA + step;
-      if (isSurface(gc, gr) && !['wall', 'void', 'shelf'].includes(mid) && !lockedDoor(nc, nr) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
+      if (isSurface(gc, gr) && !['wall', 'void', 'shelf', 'secret'].includes(mid) && !lockedDoor(nc, nr) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
     }
     return out;
   }

@@ -282,6 +282,15 @@ export function createGuns(scene, camera) {
       reset();
       showActive();
     },
+    /** After a free upgrade mid-level: new numbers for the guns you carry (a bigger magazine tops up by the difference). */
+    refreshStats() {
+      for (const g of carried) {
+        const stats = gunStats(g.id);
+        g.mag += Math.max(0, stats.mag - g.stats.mag);
+        g.stats = stats;
+      }
+      showActive();
+    },
     select,
     /** Next (+1) or previous (-1) carried gun. */
     cycle(step) {

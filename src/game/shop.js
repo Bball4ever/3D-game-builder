@@ -1,6 +1,7 @@
 // Everything bought in the shop, saved in the browser until Reset Progress:
 // guns owned, gun and player upgrades, armor level, the gun you last picked, and
-// the Cherry Bombs you carry (with the world they were carried in).
+// the Cherry Bombs you carry (with the world they were carried in), and which
+// Secret Stash coins and free upgrades you've already taken.
 import { CONFIG } from '../config.js';
 import { getCoins, spendCoins } from './wallet.js';
 
@@ -17,7 +18,7 @@ export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
 function fresh() {
-  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null, bombs: 0, bombWorld: null };
+  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null, bombs: 0, bombWorld: null, secretClaims: [] };
 }
 
 function load() {
@@ -39,6 +40,7 @@ function load() {
       state.armor = lvl(saved.armor, A.levels.length);
       state.bombs = lvl(saved.bombs, BOMB.carry);
       state.bombWorld = Number.isInteger(saved.bombWorld) ? saved.bombWorld : null;
+      if (Array.isArray(saved.secretClaims)) state.secretClaims = saved.secretClaims.filter((x) => typeof x === 'string');
       if (state.guns.includes(saved.loadout) && saved.loadout !== 'pistol') state.loadout = saved.loadout;
     }
   } catch {
@@ -194,6 +196,39 @@ export function enterWorld(w, first = false) {
   if (state.bombWorld === w && !first) return;
   state.bombWorld = w;
   state.bombs = Math.max(state.bombs, BOMB.startCount);
+  save();
+}
+
+/**
+ * Upgrades a Secret Stash's gift can raise for free: every gun upgrade of a gun
+ * you own, health, speed, Dash and armor, if they aren't maxed yet.
+ */
+export function freeUpgradeItems() {
+  const items = [];
+  for (const id of state.guns) for (const stat of GUN_STATS) items.push(`up:${id}:${stat}`);
+  items.push('health', 'speed', 'dash', 'armor');
+  return items.filter((item) => itemLevel(item) < itemMaxLevel(item));
+}
+
+/** Raise an upgrade one level for free (a Secret Stash's gift). */
+export function freeUpgrade(item) {
+  if (!freeUpgradeItems().includes(item)) return false;
+  const [kind, a, b] = item.split(':');
+  if (kind === 'up') {
+    state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, ...state.gunUpgrades[a] };
+    state.gunUpgrades[a][b]++;
+  } else {
+    state[kind]++;
+  }
+  save();
+  return true;
+}
+
+/** Secret Stash coins and gifts are taken once ever: `key` is like 'level2.txt:1:coins'. */
+export const secretClaimed = (key) => state.secretClaims.includes(key);
+export function claimSecret(key) {
+  if (secretClaimed(key)) return;
+  state.secretClaims.push(key);
   save();
 }
 

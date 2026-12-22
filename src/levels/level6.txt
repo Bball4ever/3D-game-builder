@@ -30,9 +30,17 @@
 //      you have the matching key (j, n or q). Enemies only get through while it's open.
 //   V  frost vent (puffs freezing air on a timer; anyone in the puff slows right down)
 //   I  icicle (hangs from the ceiling; shakes when you come near, then drops and hurts; grows back)
+//   1-9  secret wall: looks like the wall around it, a shade off, with a crack. Same digit = one
+//      secret (its cells open together). Put it in a wall line like a door. It sinks into the floor
+//      when it opens and stays open for the rest of the level. Each secret needs a 'secret' line.
+//   $  Secret Stash (exactly 1 in each secret's room): 3 Cherry Bombs, 5 ammo and 5 donuts each
+//      life, plus coins and a free upgrade you can take once ever (main levels only).
 // par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
 // doors: optional, custom levels only, e.g. 'doors: open 4, close 3' (meters, seconds).
 // theme: optional, 'theme: freezer' for the freezer look (kitchen is the default).
+// secret: one line per secret wall digit, how it opens: any of walk (walk into it), shoot,
+//   bomb (a Cherry Bomb popping close by) and switch col,row (a bottle cap to step on, 1-based),
+//   e.g. 'secret 1: walk, shoot' or 'secret 2: switch 12,5'.
 // heights: an optional second grid after the map, the same size. Each digit is how high that
 //   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
 //   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
@@ -48,6 +56,8 @@
 name: The Deep Freeze
 par: 270, bonus 25
 theme: freezer
+secret 1: walk, bomb
+secret 2: switch 10,22
 
 ########################################
 #.......m........................m.....#
@@ -55,11 +65,11 @@ theme: freezer
 #.m.C...............................z..#
 #s...u.............K................a..#
 #.....m....L................L........m.#
-#.y................................l...#
-#.../............................../...#
-#.../............................../...#
-#.../.........T.u..B...u..m......../.I.#
-#.../........l.....B..m.......m..../...#
+#.y................................l...#####
+#.../............................../...#...#
+#.../............................../...1.$.#
+#.../.........T.u..B...u..m......../.I.#...#
+#.../........l.....B..m.......m..../...#####
 #.......a.m...I..V.B.V..I.........m....#
 #.I.............y..B....z........U...m.#
 #..................B.*.................#
@@ -71,11 +81,11 @@ theme: freezer
 #.m.U...#....#.........m....V...l......#
 #.......D.am.D.I.m......I............m.#
 #.......#.m..#..........m..y...O.......#
-#..m....######..l..V.V.................#
-#.....y.......m..................m.....#
-#........m............U.....u.V........#
-#..............X....C...m..............#
-#.........O.z....==...........m......a.#
+#..m....######..l..V.V.................#####
+#.....y.......m..................m.....#...#
+#........m............U.....u.V........2.$.#
+#..............X....C...m..............#...#
+#.........O.z....==...........m......a.#####
 #.d....................................#
 #...................P..................#
 ####################E###################
@@ -88,9 +98,9 @@ heights:
 .22222222...4444444444444444....2222222
 .22222222...4444444444444444....2222222
 .22222222...4444444444444444....2222222
-............4444444444444444
-............4444444444444444
-.
+............4444444444444444...............
+............4444444444444444...............
+...........................................
 .
 .
 .
@@ -104,9 +114,9 @@ heights:
 .
 .
 .
-.
-.
-.
+...........................................
+...........................................
+...........................................
 .
 .
 .
