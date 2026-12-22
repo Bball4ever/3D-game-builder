@@ -37,6 +37,9 @@ export function createHud() {
   const bossBar = $('bossBar');
   const bossName = $('bossName');
   const bossFill = $('bossFill');
+  const dashBox = $('dashBox');
+  const dashRing = $('dashRing');
+  const dashText = $('dashText');
 
   // Damage-direction markers: created once, reused oldest-first.
   const markerLayer = $('damageMarkers');
@@ -65,7 +68,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -100,6 +103,18 @@ export function createHud() {
       if (shown.reloadK !== reloadK) {
         shown.reloadK = reloadK;
         if (gun.reload !== null) reloadRing.style.setProperty('--k', reloadK);
+      }
+      // Dash: fills while cooling down; 'used' after your air dash until you land.
+      if (dash) {
+        const k = Math.min(1, Math.max(0, dash.charge)).toFixed(2);
+        if (shown.dashK !== k) {
+          shown.dashK = k;
+          dashRing.style.setProperty('--k', k);
+        }
+        const used = dash.ready && !dash.usable;
+        dashBox.classList.toggle('ready', dash.usable);
+        dashBox.classList.toggle('used', used);
+        set(dashText, 'dashText', dash.usable ? 'Ready' : used ? 'Used' : `${dash.left.toFixed(1)} s`);
       }
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);

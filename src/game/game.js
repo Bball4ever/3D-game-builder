@@ -323,6 +323,7 @@ export function createGame({ scene, input, hud, menu }) {
     boss.reset(); // a boss you haven't beaten is back to full health
     const stats = playerStats();
     player.setWalkSpeed(stats.walkSpeed);
+    player.setDashCooldown(stats.dashCooldown);
     player.reset(lvl.checkpoint.pos, lvl.checkpoint.yaw);
     lvl.flow.reset();
     lvl.nearExit = false;
@@ -605,8 +606,15 @@ export function createGame({ scene, input, hud, menu }) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  let dashesSeen = 0;
   function step() {
     player.step(dt);
+    if (player.state.dashes !== dashesSeen) {
+      // A puff of flour where the dash started.
+      dashesSeen = player.state.dashes;
+      const p = player.state.position;
+      particles.burst('bit_flour', [p[0], player.feetY + 0.3, p[2]], CONFIG.move.dash.puffs, { speed: 2, up: 1.5, gravity: 2, size: 0.8 });
+    }
     checkToasters(dt);
     if (doors.tick(dt, player, enemies.list)) lvl.flow.reset(); // enemies only path through open doors
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
@@ -681,7 +689,9 @@ export function createGame({ scene, input, hud, menu }) {
     }
     scope.slot = gun.slot;
     scope.zoom = 1 + ((stats.scopeZoom ?? 1) - 1) * scope.k;
-    player.camera.fov = SC.baseFov / scope.zoom;
+    // Dash: the view widens a little during the burst.
+    const dashK = player.state.dashTime > 0 ? player.state.dashTime / CONFIG.move.dash.time : 0;
+    player.camera.fov = SC.baseFov / scope.zoom + CONFIG.move.dash.fovKick * Math.sin(Math.PI * (1 - dashK)) * (dashK > 0 ? 1 : 0);
     player.state.lookScale = 1 / scope.zoom;
     guns.setScope(scope.k);
   }
@@ -720,6 +730,7 @@ export function createGame({ scene, input, hud, menu }) {
       playing: playing(),
       boss: boss.bar(),
       scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
+      dash: player.dashInfo(),
     });
   }
 

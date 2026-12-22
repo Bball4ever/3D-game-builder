@@ -203,7 +203,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · Mouse to look · Esc to pause`;
   }
 
   // --- Reset Progress -----------------------------------------------------
@@ -303,6 +303,7 @@ export function createMenu(
       const stats = playerStats();
       rows.push(shopRow({ name: 'Max health', desc: `${levelText('health')} · now ${stats.maxHealth}, +${U.maxHealth.step} per level`, item: 'health' }));
       rows.push(shopRow({ name: 'Move speed', desc: `${levelText('speed')} · now ${stats.walkSpeed} m/s, +${U.moveSpeed.step} per level`, item: 'speed' }));
+      rows.push(shopRow({ name: 'Dash cooldown', desc: `${levelText('dash')} · ready every ${stats.dashCooldown} s, ${U.dashCooldown.step} s sooner per level`, item: 'dash' }));
       if (ownedGuns().length === 1) {
         const p = document.createElement('p');
         p.className = 'shop-empty';

@@ -37,7 +37,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - Once the Level Builder Help exists (Step 18), every step that adds a map piece also adds it to the Help pages, and to Templates where it fits.
 
 ## Controls
-WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings). Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
+WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings), R to reload, Tab to dash. Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
 
 ## Enemies
 - Moldy Dough (melee): chases you and hits you up close. Sometimes drops a donut that heals.
@@ -68,6 +68,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 11, Reloading: every gun has a magazine and spare ammo with a reload time (the pistol's spare ammo is unlimited). R reloads (rebindable); an empty magazine, or Shoot on one, reloads on its own; switching guns cancels it. The HUD shows magazine / spare ammo and a reload circle around the crosshair. The shop adds Reload Speed per gun, and Ammo capacity now grows the magazine too (pistol included). Guns were retuned so each clears a charging horde in about the same time as before.
 - Step 12, Enemies climb too: every walking enemy now climbs ladders (1.5 m/s, no attacking on one; a blast or mixer knocks it off) and rides toaster pads (one at a time per pad). Pathfinding times every move, so they take stairs when that's quicker. The checker counts enemy reach with climbing.
 - Step 12 fix: enemies below you no longer sit at the foot of your counter. They take the way up wherever it is, keep to the cell they picked so they can't get stuck between two, and with no way up they wait spread out where they can see you (Crumb Spitters back up so the ledge doesn't block their crumbs). Level 5 lost 2 Moldy Doughs near the exit, since every enemy now reaches the escape run.
+- Step 13: Dash (Tab, rebindable): a 5 m burst the way you move, every 2 s, once per jump in the air. The HUD shows when it's ready, and the shop sells a 3-level Dash cooldown upgrade (down to 1.1 s).
 
 ## Steps
 
@@ -187,7 +188,7 @@ Ask me to confirm the names first.
 - Enemies can use ladders and toaster pads, as well as ramps and stairs. Update pathfinding, the level checker and the decisions in PLAN.md.
 - Put which climbing each enemy type can do in the config. Ask me whether some types should skip some of it, like the Stale Loaf being too heavy for ladders, with options.
 
-### Step 13: Dash move
+### Step 13: Dash move (done)
 - A Dash key that gives a quick burst of speed in the direction I'm moving, with a cooldown. Rebindable in Settings.
 - The HUD shows when Dash is ready again.
 - Ask me whether it works in the air and whether the shop gets a Dash upgrade, with options.

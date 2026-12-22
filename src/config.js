@@ -18,6 +18,15 @@ export const CONFIG = {
     eyeHeight: 1.6, // above the feet
     mouseRadiansPerPixel: 0.002, // at sensitivity 1
     maxPitch: (89 * Math.PI) / 180,
+    // Dash (Tab by default): a quick burst the way you're moving (or facing, with no move keys held).
+    dash: {
+      distance: 5, // meters on flat floor (slows like frost shorten it, like they slow your walking)
+      time: 0.2, // seconds the burst lasts
+      cooldown: 2, // seconds until it's ready again (the shop's Dash cooldown upgrade lowers it)
+      airDashes: 1, // dashes per jump (or fall); landing gives them back
+      fovKick: 0.12, // radians the view widens for a moment while dashing
+      puffs: 6, // small flour puffs left behind when you dash
+    },
   },
 
   player: {
@@ -402,6 +411,7 @@ export const CONFIG = {
     reloadStep: 0.15, // reloads 15% faster per level
     maxHealth: { step: 25, prices: [15, 30, 50] },
     moveSpeed: { step: 0.5, prices: [15, 30, 50] }, // m/s per level
+    dashCooldown: { step: 0.3, prices: [15, 30, 50] }, // seconds off the Dash cooldown per level
   },
 
   armor: {
