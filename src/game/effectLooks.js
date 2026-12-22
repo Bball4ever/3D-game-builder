@@ -85,7 +85,7 @@ export function createLooks(scene) {
   disc('splat_bigDough', 1.1, 'dough');
   disc('splat_bigCream', 1.4, 'cream', 11);
   disc('splat_flour', 1.8, 'flour', 12);
-  disc('splat_jam', 0.7, 'jam', 10); // Cherry Bomb blasts
+  disc('splat_jam', 1, 'jam', 10); // Cherry Bomb blasts
   for (const c of SPRINKLE_COLORS) {
     const stick = MeshBuilder.CreateBox('s', { width: 0.05, height: 0.03, depth: 0.2 }, scene);
     add(`splat_${c}`, stick, c);

@@ -428,12 +428,12 @@ export const CONFIG = {
     selfDamageScale: 0.5, // your own bomb hurts you this much
     fuse: 2, // seconds from its first landing to the pop
     maxFlight: 6, // pops anyway if it hasn't landed after this long
-    throwSpeed: [12, 25], // m/s for a quick tap .. a full wind-up
+    throwSpeed: [10, 21], // m/s for a quick tap .. a full wind-up
     holdTime: 1, // seconds of holding for a full-power throw
     lift: 0.35, // extra upward aim so a level throw arcs
     gravity: 18,
     bounce: 0.35, // share of the falling speed kept on a bounce
-    friction: 0.55, // share of the sideways speed kept on each landing
+    friction: 0.35, // share of the sideways speed kept on each landing
     throwWait: 0.5, // seconds between throws
     carry: 3, // most bombs you can hold
     startCount: 1, // each world starts you with at least this many

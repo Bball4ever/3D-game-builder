@@ -90,10 +90,10 @@ export function createBombs(scene, { onPop, touches = () => false }) {
         if (b.vel[1] < 0) {
           // Hit the floor: bounce a little, lose sideways speed.
           land(b);
+          if (Math.abs(b.vel[1]) > 2.5) b.bounces++;
           b.vel[1] = Math.abs(b.vel[1]) > 2.5 ? -b.vel[1] * B.bounce : 0;
           b.vel[0] *= B.friction;
           b.vel[2] *= B.friction;
-          b.bounces++;
         } else {
           b.vel[1] = 0; // hit a ceiling
         }

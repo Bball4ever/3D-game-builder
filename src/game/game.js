@@ -673,7 +673,7 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** A Cherry Bomb pops: a big blast, crumbs and jam splats. */
   function bombPop(point) {
-    particles.burst('bit_jam', point, 12, { speed: 6, up: 4 });
+    particles.burst('bit_jam', point, 20, { speed: 7, up: 5 });
     const below = raycast(point, [0, -1, 0], lvl.built.colliders);
     if (below < 2) {
       // Jam splats on the floor around it.
