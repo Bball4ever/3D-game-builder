@@ -221,13 +221,31 @@ Ask me to confirm the names first.
 - Add at least one secret to every main level.
 - New map symbols in the legend, the checker and the builder palette.
 
+### Step 16b: Center hits
+- Direct hits do more damage the closer they land to the center of an enemy or boss, and less toward the edges.
+- Ask me for the numbers first, with options, like 125% at the center down to 75% at the edge.
+- Applies to every gun's direct hits. Explosions keep their own distance falloff.
+- The hit marker looks different for a center hit, so I can tell.
+- All numbers in the config. Retune.
+
+### Step 16c: Stats
+- A "Show stats" toggle in Settings. When it's on, enemies and bosses show a health bar above them, and hits show damage numbers.
+- The main menu gets a Stats page that always works, even with the toggle off. It lists every gun (damage, fire rate, magazine, reserve, reload time, range), armor and Cherry Bombs, with my current upgrades applied.
+
+### Step 16d: Floating shelves and layers
+- A cell can hold more than one thing at different heights: a floor, plus one or more floating platforms above it, like a floating shelf I can walk under and reach with a toaster pad or a ladder.
+- Update the map format, the parser, the level checker and trap check, pathfinding (enemies too), level building, the 3D preview and the Level Builder. In the builder I pick which layer I'm editing and can see what's stacked in a cell.
+- Make sure there's enough headroom to walk under a floating platform, and the checker flags spots where there isn't.
+- Old maps keep working without changes.
+- This is a big change, so split it into two PRs if needed and only mark it done in the last one.
+
 ### Step 17: Coins from custom levels
 - Custom levels can give coins.
 - Since enemy limits are gone, someone could build a level full of enemies just to farm coins. Ask me which rule to use to stop that, with options like: only Zane's Levels give coins, each custom level can only pay out a set number of coins ever, or only the first clear of a level pays.
 
 ### Step 18: Level Builder help and templates
-- A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
-- A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, and a boss arena.
+- A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, floating shelves and layers, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
+- A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, a floating shelf, and a boss arena.
 
 ### Step 19: More enemies
 - Add new enemy types. Ask me for names and ideas first, with options.
@@ -252,7 +270,21 @@ Ask me to confirm the names first.
 - A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
 - Sliders for things like damage, fire rate, spread, magazine size, reload time, speed, health, size and color, plus a base type.
 - Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
+- I can edit every number for guns, enemies, hazards and doors, including damage, speed, health, awareness (how close I have to be before an enemy notices me), how close I have to be before a door opens, and hazard damage and timing. Edits only apply in Sandbox and custom levels, never in the main game or the shop. I can save sets of edits, and there's a Reset to defaults button.
 - Ask me for any details first, with options.
+
+### Step 24: Holiday skins
+- A skin system so guns, enemies, bosses, hazards and props can have different looks without changing how they play.
+- Make Christmas and New Year's skins for all of them.
+- Ask me whether skins can also be bought in the shop or used outside the holiday worlds, with options.
+
+### Step 25: Christmas world
+- A Christmas themed world with 3 levels and its own boss. Ask me for ideas first, with options.
+- Everything in it wears the Christmas skins.
+
+### Step 26: New Year's world
+- A New Year's themed world with 3 levels and its own boss. Ask me for ideas first, with options.
+- Everything in it wears the New Year's skins.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.
