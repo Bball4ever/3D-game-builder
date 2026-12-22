@@ -291,7 +291,7 @@ export function createMenu(
       rows.push(
         shopRow({
           name: 'Cherry Bomb',
-          desc: `You have ${itemLevel('bomb')} of ${B.carry}. Hold ${bindingLabel(getBinding('bomb'))} to throw farther; it pops ${B.fuse} s after landing. You keep them through a world.`,
+          desc: `You have ${itemLevel('bomb')} of ${B.carry}. Hold ${bindingLabel(getBinding('bomb'))} to throw farther; it pops ${B.fuse} s after you throw it. You keep them through a world.`,
           item: 'bomb',
         }),
       );

@@ -9,7 +9,7 @@ const HALF = [B.size / 2, B.size / 2, B.size / 2];
 
 /**
  * Thrown Cherry Bombs: a glazed cherry that flies in an arc, bounces, and
- * pops `B.fuse` seconds after it first lands (its stem sparks once it's lit).
+ * pops `B.fuse` seconds after it leaves your hand, landed or not (its stem sparks the whole time).
  * Meshes are pooled. `touches(pos)` says if a spot is inside an enemy or the
  * boss (a bomb that hits one drops there); `onPop(point)` does the blast.
  */
@@ -53,9 +53,9 @@ export function createBombs(scene, { onPop, touches = () => false }) {
   function spawn(origin, vel) {
     const mesh = pool.pop() ?? makeCherry();
     mesh.body.setEnabled(true);
-    mesh.spark.setEnabled(false);
+    mesh.spark.setEnabled(true); // lit as it leaves your hand
     mesh.body.position.set(...origin);
-    live.push({ mesh, pos: [...origin], vel: [...vel], fuse: null, time: 0, bounces: 0 });
+    live.push({ mesh, pos: [...origin], vel: [...vel], fuse: B.fuse, landed: false, time: 0, bounces: 0 });
   }
 
   function free(i) {
@@ -64,12 +64,9 @@ export function createBombs(scene, { onPop, touches = () => false }) {
     pool.push(b.mesh);
   }
 
-  /** Light the fuse at the first landing. */
+  /** It has touched something (the fuse doesn't care; this only stops it rolling forever). */
   function land(b) {
-    if (b.fuse === null) {
-      b.fuse = B.fuse;
-      b.mesh.spark.setEnabled(true);
-    }
+    b.landed = true;
   }
 
   function tick(dt) {
@@ -99,25 +96,23 @@ export function createBombs(scene, { onPop, touches = () => false }) {
         }
       }
       // An enemy or the boss in the way: it drops right there.
-      if (b.fuse === null && touches(b.pos)) {
+      if (!b.landed && touches(b.pos)) {
         b.vel[0] = 0;
         b.vel[2] = 0;
         land(b);
       }
       // Rolling to a stop.
-      if (b.fuse !== null && b.vel[1] === 0 && Math.hypot(b.vel[0], b.vel[2]) < 0.3) {
+      if (b.landed && b.vel[1] === 0 && Math.hypot(b.vel[0], b.vel[2]) < 0.3) {
         b.vel[0] = 0;
         b.vel[2] = 0;
       }
       b.mesh.body.position.set(...b.pos);
       if (b.vel[0] || b.vel[2]) b.mesh.body.rotation.y += dt * 8;
-      if (b.fuse !== null) {
-        b.fuse -= dt;
-        // The spark flickers faster as the fuse runs down.
-        const k = 1 - Math.max(0, b.fuse) / B.fuse;
-        b.mesh.spark.scaling.setAll(0.7 + 0.5 * Math.abs(Math.sin(b.time * (12 + 30 * k))));
-      }
-      if (b.fuse === null ? b.time > B.maxFlight : b.fuse <= 0) {
+      b.fuse -= dt;
+      // The spark flickers faster as the fuse runs down.
+      const k = 1 - Math.max(0, b.fuse) / B.fuse;
+      b.mesh.spark.scaling.setAll(0.7 + 0.5 * Math.abs(Math.sin(b.time * (12 + 30 * k))));
+      if (b.fuse <= 0) {
         const point = [b.pos[0], b.pos[1] + HALF[1], b.pos[2]];
         free(i);
         onPop(point);

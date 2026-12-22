@@ -426,8 +426,7 @@ export const CONFIG = {
     splashRadius: 4.5, // meters
     splashMin: 0.25, // share of the damage at the edge
     selfDamageScale: 0.5, // your own bomb hurts you this much
-    fuse: 2, // seconds from its first landing to the pop
-    maxFlight: 6, // pops anyway if it hasn't landed after this long
+    fuse: 3, // seconds from leaving your hand to the pop (landed or not)
     throwSpeed: [10, 21], // m/s for a quick tap .. a full wind-up
     holdTime: 1, // seconds of holding for a full-power throw
     lift: 0.35, // extra upward aim so a level throw arcs
