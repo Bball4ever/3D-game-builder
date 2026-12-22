@@ -66,7 +66,7 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `w` | **plays:** walk-in fridge floor (floor cells only). The longer you stay, the slower you get; enemies too | `g` | **plays:** grease spill (floor cells only). You barely grip and keep sliding |
 | `e` | **plays:** ice (floor cells only). Even slicker than grease, and enemies slide too: they speed up and turn slowly | | |
 
-**Floating shelves.** After the looks grid you can add a `layer:` block: a grid the same size as the map, then a `heights:` line and its own heights grid. Each cell that isn't a space is a floating shelf above the map, with its top at that height (in 2 m steps). You can walk under it and stand on it. Another `layer:` block stacks shelves above that one. In these grids every line is a row, so leave blank lines for rows with no shelf. For now shelves can hold floor `.`, enemies, pickups, clutter, checkpoints `C`, ladders `L` and toaster pads `T`. A shelf's top has to be at least 4 m above what's under it, and it can't sit over a wall, a door, a toaster pad, an icicle or the boss platform. The walls grow tall enough for a toaster pad on the highest shelf. Example (a 3-cell shelf 8 m up, with a Cherry Bomb on it, over map row 6):
+**Floating shelves.** After the looks grid you can add a `layer:` block: a grid the same size as the map, then a `heights:` line and its own heights grid. Each cell that isn't a space is a floating shelf above the map, with its top at that height (in 2 m steps). You can walk under it and stand on it. Another `layer:` block stacks shelves above that one. In these grids every line is a row, so leave blank lines for rows with no shelf. A shelf can hold everything except the bosses (`G` `K`): floor `.`, enemies, pickups, clutter, checkpoints `C`, ladders `L`, toaster pads `T`, walls `#`, doors `D` `J` `N` `Q`, secret walls `1`–`9` with their stash `$`, the start `P`, the exit `E`, ramps `/`, stairs `B`, mixers `X`, pressure cookers `U`, frost vents `V` and icicles `I`. A shelf's top has to be at least 4 m above what's under it, and it can't sit over a wall, a door, a toaster pad, an icicle or the boss platform. The walls grow tall enough for a toaster pad on the highest shelf. Example (a 3-cell shelf 8 m up, with a Cherry Bomb on it, over map row 6):
 
 ```
 layer:
@@ -83,6 +83,48 @@ heights:
 
 
    444
+```
+
+How the new pieces work on a shelf:
+- **Walls** on a shelf go from the shelf top up to the ceiling. You can still walk under them on the floor.
+- **Doors, locked doors and secret walls** follow the usual rules, within the shelf: walls on two sides, shelf floor at the same height on the other two. A shelf secret wall rises into the ceiling when it opens. To put a secret's switch on a shelf, add the layer number: `secret 1: switch 12,5,1` (column, row, layer 1 = the first `layer:` block).
+- **The exit** on a shelf goes in a shelf wall line, like on the floor.
+- **Ramps and stairs on the map** can go up to a shelf. An end uses the floor of its own cell first, and only uses a shelf above it when that isn't higher.
+- **Ramps and stairs on a layer** float between shelves at different heights. Their lowest point must be 4 m above what's under them, so you can walk under every part.
+- **Hazards** work at the shelf's height and don't touch anyone below. Icicles hang from the ceiling over the shelf.
+- **Looks:** a layer block can end with its own `looks:` grid with `s` stove, `w` fridge floor, `g` grease or `e` ice. A stove on a shelf gets burners but no oven (a thin shelf has no front for an oven door).
+- **Comments:** inside a layer's grids, only a line that starts with `//` right at the left edge is a comment, so a row of ramps that starts with spaces and then `//` is a real row.
+
+Example (a shelf 8 m up over map rows 5 to 8, with a wall line and a door across it and a stove at one end; stairs `B` on map row 8, columns 5 to 9, lead up to its left end):
+
+```
+layer:
+
+
+
+
+         .........
+         ####D####
+         .........
+         .........
+heights:
+
+
+
+
+         444444444
+         444444444
+         444444444
+         444444444
+looks:
+
+
+
+
+
+
+
+                ss
 ```
 
 **Slows don't stack.** The fridge, frost vents and anything else that slows you each count on their own, and only the strongest one applies.
