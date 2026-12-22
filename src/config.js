@@ -274,8 +274,8 @@ export const CONFIG = {
   // the gun) and less near its edges. Explosions use their own distance falloff.
   centerHits: {
     centerDamage: 1.25, // times the gun's damage for a hit inside the center
-    edgeDamage: 0.75, // times the gun's damage for a hit right at the edge
-    centerSize: 0.25, // the center is the inner quarter (0 = the middle, 1 = the edge); damage drops in a straight line from there to the edge
+    edgeDamage: 0.6, // times the gun's damage for a hit right at the edge
+    centerSize: 0.33, // the center is the inner third (0 = the middle, 1 = the edge); damage drops in a straight line from there to the edge
   },
 
   hud: {
