@@ -73,11 +73,13 @@ export const CONFIG = {
   },
   // Secret walls ('1'-'9') and the Secret Stash ('$') behind each one.
   secrets: {
-    ways: ['walk', 'shoot', 'bomb', 'switch'], // how a secret wall can open (a level's 'secret' lines pick)
+    // Every secret wall opens by walking into it, a second shot (the first only
+    // shows the crack) or a Cherry Bomb popping close by; or its switch, if it has one.
     maxPerLevel: 9,
-    walkPush: 0.25, // seconds of walking into a 'walk' secret wall before it gives
+    walkPush: 0.25, // seconds of walking into a secret wall before it gives
+    shotGap: 0.2, // seconds between the shot that cracks it and the one that opens it (one shotgun blast only cracks it)
     sinkTime: 0.7, // seconds for an opened wall to sink into the floor
-    tint: 0.9, // the hint: a secret wall is this much of the normal wall's brightness
+    crackColor: [0.22, 0.15, 0.1], // the crack that shows after the first shot
     switchSize: 0.7, // meters across, the bottle-cap pressure plate
     capColor: [0.85, 0.14, 0.12], // the bottle cap's red
     // What a Secret Stash puts in its room.

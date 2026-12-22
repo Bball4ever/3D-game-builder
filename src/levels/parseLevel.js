@@ -76,7 +76,7 @@ export const PIECES = [
   { sym: 'N', group: 'Keys and locks', name: 'Blue star door', tip: "A locked door. Same rules as a door 'D', but it only opens once you have the blue star cutter 'n'. Enemies only get through while it's open." },
   { sym: 'q', group: 'Keys and locks', name: 'Yellow gingerbread cutter', tip: "A key: pick it up to open every yellow gingerbread door 'Q'." },
   { sym: 'Q', group: 'Keys and locks', name: 'Yellow gingerbread door', tip: "A locked door. Same rules as a door 'D', but it only opens once you have the yellow gingerbread cutter 'q'. Enemies only get through while it's open." },
-  { sym: '1', group: 'Secrets', name: 'Secret wall', tip: "A wall that opens. The digit (1-9) is which secret; cells with the same digit open together. Put it in a wall line like a door, with floor on both open sides. Pick how it opens in the Secrets panel." },
+  { sym: '1', group: 'Secrets', name: 'Secret wall', tip: "A wall that opens. The digit (1-9) is which secret; cells with the same digit open together. Put it in a wall line like a door, with floor on both open sides. It looks exactly like the wall; it opens when you walk into it, shoot it twice (the first shot shows a crack) or pop a Cherry Bomb next to it. Give it a switch too in the Secrets panel." },
   { sym: '$', group: 'Secrets', name: 'Secret Stash', tip: 'Goes in the room behind a secret wall: 3 Cherry Bombs, 5 ammo and 5 donuts every life, plus coins and a free upgrade once ever (main levels only).' },
   { sym: '=', group: 'Obstacles', name: 'Butter block', tip: '1 m tall: jump onto it.' },
   { sym: 'f', group: 'Obstacles', name: 'Flour bag', tip: '0.7 m tall: jump onto it.' },
@@ -234,29 +234,28 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       return;
     }
     if (/^secret\b/.test(trimmed) && gridLines.length === 0) {
+      // Every secret wall opens by walking into it, two shots or a Cherry Bomb. A
+      // 'secret' line is only needed to give it a switch too. (Older lines that
+      // list walk, shoot or bomb still read; those words change nothing.)
       const m = /^secret\s+([1-9])\s*:\s*(.*)$/.exec(trimmed);
-      const how = "write a secret line like 'secret 1: walk, shoot, bomb, switch 12,5' (the secret's digit, then any of walk, shoot, bomb and switch with its column,row)";
+      const how = "write a secret line like 'secret 1: switch 12,5' (the secret's digit, then its switch's column,row)";
       if (!m) throw new LevelError(`${file}, line ${i + 1}: ${how}.`);
       const n = Number(m[1]);
       if (secretLines.has(n)) throw new LevelError(`${file}, line ${i + 1}: secret ${n} already has a line.`);
-      const ways = new Set();
       let sw = null;
-      if (m[2].split(',').some((x) => x.trim() === 'switch')) {
-        throw new LevelError(`${file}, line ${i + 1}: secret ${n} opens by a switch, so it needs the switch's spot: write its column and row, like 'switch 12,5' (in the builder, use Place switch).`);
+      const parts = m[2].split(',').map((x) => x.trim()).filter(Boolean);
+      if (parts.includes('switch')) {
+        throw new LevelError(`${file}, line ${i + 1}: secret ${n}'s switch needs its spot: write its column and row, like 'switch 12,5' (in the builder, use Place switch).`);
       }
-      for (const part of m[2].split(',').map((x) => x.trim())) {
-        const w = /^(walk|shoot|bomb)$/.exec(part);
+      for (const part of parts) {
         const sm = /^switch\s+(\d+)$/.exec(part);
-        if (w) ways.add(w[1]);
-        else if (sm && !sw) {
-          sw = { col: Number(sm[1]) - 1, row: null }; // the row comes next, after the comma
-          ways.add('switch');
-        } else if (sw && sw.row === null && /^\d+$/.test(part)) sw.row = Number(part) - 1;
-        else throw new LevelError(`${file}, line ${i + 1}: '${part}' isn't a way to open a secret: ${how}.`);
+        if (/^(walk|shoot|bomb)$/.test(part)) continue;
+        if (sm && !sw) sw = { col: Number(sm[1]) - 1, row: null }; // the row comes next, after the comma
+        else if (sw && sw.row === null && /^\d+$/.test(part)) sw.row = Number(part) - 1;
+        else throw new LevelError(`${file}, line ${i + 1}: '${part}' isn't something a secret line takes: ${how}.`);
       }
       if (sw && sw.row === null) throw new LevelError(`${file}, line ${i + 1}: give the switch's column and row, like 'switch 12,5'.`);
-      if (!ways.size) throw new LevelError(`${file}, line ${i + 1}: secret ${n} needs at least one way to open: ${how}.`);
-      secretLines.set(n, { ways, switch: sw, lineNo: i + 1 });
+      secretLines.set(n, { switch: sw, lineNo: i + 1 });
       return;
     }
     if (/^heights:\s*$/.test(trimmed)) {
@@ -563,9 +562,11 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         `${where(row, col)}: a secret wall '${n}' goes in a wall line, like a door: wall (or more secret wall) on two opposite sides, and plain floor at its height on the other two.`,
       );
     }
-    if (!secretLines.has(n)) throw new LevelError(`${where(row, col)}: secret ${n} needs a line above the map saying how it opens, like 'secret ${n}: walk, shoot'.`);
     let s = secrets.find((x) => x.n === n);
-    if (!s) secrets.push((s = { n, cells: [], ways: [...secretLines.get(n).ways], switch: secretLines.get(n).switch }));
+    if (!s) {
+      const sw = secretLines.get(n)?.switch ?? null;
+      secrets.push((s = { n, cells: [], ways: ['walk', 'shoot', 'bomb', ...(sw ? ['switch'] : [])], switch: sw }));
+    }
     s.cells.push({ col, row, axis: lr ? 'x' : 'z' });
   }
   for (const [n, line] of secretLines) {
@@ -796,13 +797,7 @@ export function checkLevel(level, limits, moves = {}) {
     held.clear();
   }
   if (goalsReachable) {
-    traps(navWith(allSecrets), open);
-    const switchOnly = secrets.filter((sc) => sc.ways.length === 1 && sc.ways[0] === 'switch').map((sc) => sc.n);
-    if (switchOnly.length) {
-      const nav = navWith(allSecrets.filter((n) => !switchOnly.includes(n)));
-      const list = switchOnly.map((n) => `secret ${n}'s`).join(' or ');
-      traps(nav, keyStages(nav), ` before you step on ${list} switch`);
-    }
+    traps(navWith(allSecrets), open); // (any secret wall opens by walking into it, from either side)
   }
 
   const bosses = level.things.filter((t) => t.type === 'boss');

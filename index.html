@@ -279,13 +279,9 @@
             <div id="bSecrets" class="b-secrets" hidden>
               <p id="bSecretCount" class="b-secret-count"></p>
               <label>Paint secret <select id="bSecretNum"></select></label>
-              <div class="b-secret-ways">Opens by:
-                <label><input type="checkbox" data-way="walk" /> walking into it</label>
-                <label><input type="checkbox" data-way="shoot" /> shooting it</label>
-                <label><input type="checkbox" data-way="bomb" /> a Cherry Bomb</label>
-                <label><input type="checkbox" data-way="switch" /> a switch</label>
-              </div>
+              <p class="hint">Every secret wall opens by walking into it, shooting it twice (the first shot shows a crack) or a Cherry Bomb. A switch is optional, an extra way in.</p>
               <button id="bSwitchBtn">Place switch</button>
+              <button id="bSwitchRemoveBtn" hidden>Remove switch</button>
               <p id="bSwitchAt" class="hint"></p>
             </div>
             <div id="bPaletteList" class="b-palette-list"></div>

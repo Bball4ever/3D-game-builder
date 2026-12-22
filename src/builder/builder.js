@@ -415,36 +415,24 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const n = inMap.length;
     $('bSecretCount').textContent = n ? `This level has ${n} secret${n > 1 ? 's' : ''} (${inMap.join(', ')}).` : 'No secrets yet: paint a Secret wall.';
     $('bSecretNum').value = secretNum;
-    const s = model.secrets[secretNum] ?? { ways: ['walk'], switch: null };
-    for (const box of document.querySelectorAll('#bSecrets [data-way]')) box.checked = s.ways.includes(box.dataset.way);
-    const useSwitch = s.ways.includes('switch');
-    $('bSwitchBtn').hidden = !useSwitch;
+    const sw = model.secrets[secretNum]?.switch ?? null;
     $('bSwitchBtn').classList.toggle('on', placingSwitch);
-    $('bSwitchBtn').textContent = placingSwitch ? 'Click a floor cell…' : s.switch ? 'Move switch' : 'Place switch';
-    $('bSwitchAt').textContent = !useSwitch ? '' : s.switch ? `Secret ${secretNum}'s switch: column ${s.switch.col + 1}, row ${s.switch.row + 1}.` : `Secret ${secretNum} needs its switch placed.`;
+    $('bSwitchBtn').textContent = placingSwitch ? 'Click a floor cell…' : sw ? 'Move switch' : 'Place switch';
+    $('bSwitchRemoveBtn').hidden = !sw || placingSwitch;
+    $('bSwitchAt').textContent = sw ? `Secret ${secretNum}'s switch: column ${sw.col + 1}, row ${sw.row + 1}.` : `Secret ${secretNum} has no switch (optional).`;
   }
   $('bSecretNum').addEventListener('change', () => {
     secretNum = Number($('bSecretNum').value);
     placingSwitch = false;
     updateSecrets();
   });
-  for (const box of document.querySelectorAll('#bSecrets [data-way]')) {
-    box.addEventListener('change', () => {
-      const s = model.secrets[secretNum] ?? { ways: ['walk'], switch: null };
-      const ways = new Set(s.ways);
-      if (box.checked) ways.add(box.dataset.way);
-      else ways.delete(box.dataset.way);
-      if (!ways.size) {
-        message('A secret needs at least one way to open.');
-        box.checked = true;
-        return;
-      }
-      remember();
-      model.secrets[secretNum] = { ways: [...ways], switch: ways.has('switch') ? s.switch : null };
-      if (!ways.has('switch')) placingSwitch = false;
-      changed();
-    });
-  }
+  $('bSwitchRemoveBtn').addEventListener('click', () => {
+    if (!model.secrets[secretNum]?.switch) return;
+    remember();
+    model.secrets[secretNum] = { switch: null };
+    message(`Secret ${secretNum}'s switch is gone; it still opens the other ways.`);
+    changed();
+  });
   $('bSwitchBtn').addEventListener('click', () => {
     placingSwitch = !placingSwitch;
     if (placingSwitch) message(`Click the floor cell for secret ${secretNum}'s switch.`);
@@ -458,8 +446,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       return;
     }
     remember();
-    const s = model.secrets[secretNum] ?? { ways: ['switch'], switch: null };
-    model.secrets[secretNum] = { ways: [...new Set([...s.ways, 'switch'])], switch: { col, row } };
+    model.secrets[secretNum] = { switch: { col, row } };
     message(`Secret ${secretNum}'s switch is at column ${col + 1}, row ${row + 1}.`);
     changed();
   }
@@ -577,7 +564,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       model.looks[r][c] = '.';
     } else if (tab === 'pieces') {
       const sym = erase ? '.' : picked.pieces === '1' ? String(secretNum) : picked.pieces;
-      if (/[1-9]/.test(sym)) model.secrets[sym] ??= { ways: ['walk'], switch: null };
+      if (/[1-9]/.test(sym)) model.secrets[sym] ??= { switch: null };
       // One start, exit, recipe and boss: placing another moves it.
       if ('PERG'.includes(sym)) {
         for (let rr = 0; rr < model.height; rr++) {
@@ -794,7 +781,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
     // Secret switches: a bottle cap with its secret's number.
     for (const [n, s] of Object.entries(model.secrets ?? {})) {
-      if (!s.switch || !s.ways.includes('switch') || !secretsInMap(model).includes(Number(n))) continue;
+      if (!s.switch || !secretsInMap(model).includes(Number(n))) continue;
       const x = view.ox + (s.switch.col + 0.5) * z;
       const y = view.oy + (s.switch.row + 0.5) * z;
       ctx.fillStyle = '#c9ccd2';

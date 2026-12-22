@@ -945,18 +945,10 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   // floor when its secret opens. The hint: it's a shade off from the walls
   // around it and has a thin crack low down on each open face.
   const SE = CONFIG.secrets;
-  // (Made once and kept with the shared materials.)
-  M.secretWall ??= Object.assign(M.wall.clone('secretWallMat'), { diffuseColor: M.wall.diffuseColor.scale(SE.tint) });
-  M.secretDoor ??= Object.assign(M.cabinetDoor.clone('secretDoorMat'), { diffuseColor: M.cabinetDoor.diffuseColor.scale(SE.tint) });
-  M.secretCrack ??= Object.assign(new StandardMaterial('secretCrackMat', scene), { diffuseColor: new Color3(0.22, 0.15, 0.1), specularColor: new Color3(0, 0, 0) });
-  const shade = (m, name) => (M[name] ??= Object.assign(m.clone(`${name}Mat`), { diffuseColor: m.diffuseColor.scale(SE.tint) }));
-  const secretMats = {
-    wall: M.secretWall,
-    door: M.secretDoor,
-    crack: M.secretCrack,
-    stone: shade(M.stone, 'secretStone'),
-    backsplash: shade(M.backsplash, 'secretBacksplash'),
-  };
+  // The same materials as the walls, so a shut secret wall can't be told apart.
+  // Only the crack (hidden until the first shot) is its own.
+  M.secretCrack ??= Object.assign(new StandardMaterial('secretCrackMat', scene), { diffuseColor: new Color3(...SE.crackColor), specularColor: new Color3(0, 0, 0) });
+  const secretMats = { wall: M.wall, door: M.cabinetDoor, crack: M.secretCrack, stone: M.stone, backsplash: M.backsplash };
   const secrets = (level.secrets ?? []).map((sc) => {
     const cells = sc.cells.map(({ col, row, axis }) => {
       const [x, , z] = cellCenter(col, row);
@@ -1009,15 +1001,18 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       // One mesh per material, so a secret wall costs a handful of draw calls.
       const byMat = new Map();
       for (const m of node.getChildMeshes()) byMat.set(m.material, [...(byMat.get(m.material) ?? []), m]);
-      for (const group of byMat.values()) {
+      let crack = null;
+      for (const [material, group] of byMat) {
         const merged = group.length > 1 ? Mesh.MergeMeshes(group, true, true) : group[0];
         merged.parent = node;
         merged.isPickable = false;
+        if (material === secretMats.crack) crack = merged;
       }
+      crack?.setEnabled(false);
       node.position.set(x, y0, z);
       const box = makeBox([x - CS / 2, y0, z - CS / 2], [x + CS / 2, wallHeight, z + CS / 2]);
       colliders.push(box);
-      return { col, row, node, box, y0, tall, pos: [x, y0, z] };
+      return { col, row, node, box, y0, tall, crack, pos: [x, y0, z] };
     });
     // The switch: a bottle cap set into the floor that sinks when you step on it.
     let sw = null;
@@ -1056,6 +1051,10 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       ways: sc.ways,
       cells,
       switch: sw,
+      /** Show (or hide) the crack, after the first shot. */
+      setCracked(on) {
+        for (const c of cells) c.crack?.setEnabled(on);
+      },
       /** 0 = shut, 1 = sunk all the way into the floor. */
       get amount() {
         return amount;
