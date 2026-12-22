@@ -802,6 +802,7 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   function update(frameSeconds) {
+    if (!playing()) throwState.hold = null; // pausing cancels a wind-up instead of throwing on return
     if (playing()) {
       player.look();
       accumulator += Math.min(frameSeconds, 0.25); // avoid a spiral after a long pause
