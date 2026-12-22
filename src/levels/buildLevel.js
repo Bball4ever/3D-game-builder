@@ -963,8 +963,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       const y0 = cellHeight(col, row);
       const tall = wallHeight - y0;
       const node = new TransformNode(`secret${sc.n}@${col},${row}`, scene);
-      node.parent = root;
-      node.position.set(x, y0, z);
+      node.parent = root; // (built at the origin, then merged and moved into place)
       const part = (size, pos, material, rotZ = 0) => {
         const m = MeshBuilder.CreateBox('secretPart', size, scene);
         m.material = material;
@@ -1007,6 +1006,15 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         stroke(-0.2, 1.25, 0.55, -0.45);
         stroke(-0.3, 1.7, 0.45, 0.35);
       }
+      // One mesh per material, so a secret wall costs a handful of draw calls.
+      const byMat = new Map();
+      for (const m of node.getChildMeshes()) byMat.set(m.material, [...(byMat.get(m.material) ?? []), m]);
+      for (const group of byMat.values()) {
+        const merged = group.length > 1 ? Mesh.MergeMeshes(group, true, true) : group[0];
+        merged.parent = node;
+        merged.isPickable = false;
+      }
+      node.position.set(x, y0, z);
       const box = makeBox([x - CS / 2, y0, z - CS / 2], [x + CS / 2, wallHeight, z + CS / 2]);
       colliders.push(box);
       return { col, row, node, box, y0, tall, pos: [x, y0, z] };
@@ -1029,15 +1037,16 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         tooth.rotation.y = -a;
         tooth.isPickable = false;
       }
-      cap.parent = root;
-      cap.position.set(x, y + 0.04, z);
-      cap.isPickable = false;
+      const capMesh = Mesh.MergeMeshes([cap, ...cap.getChildMeshes()], true, true);
+      capMesh.parent = root;
+      capMesh.position.set(x, y + 0.04, z);
+      capMesh.isPickable = false;
       sw = {
         col: sc.switch.col,
         row: sc.switch.row,
         pos: [x, y, z],
         setPressed(on) {
-          cap.position.y = y + (on ? -0.02 : 0.04);
+          capMesh.position.y = y + (on ? -0.02 : 0.04);
         },
       };
     }

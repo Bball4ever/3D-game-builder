@@ -59,6 +59,12 @@ export function createGame({ scene, input, hud, menu }) {
       const s = lvl.built.secrets.find((x) => x.n === n);
       for (const c of s?.cells ?? []) particles.burst('bit_flour', [c.pos[0], c.pos[1] + 1, c.pos[2]], 14, { speed: 4, up: 3, gravity: 2, size: 1.2 });
       hud.showBanner('Secret found!');
+      // Its stash appears now (and every life after this, from placeThings).
+      for (const t of level().things) {
+        if (t.type !== 'stash' || t.secret !== n) continue;
+        const [x, , z] = cellCenter(t.col, t.row);
+        placeStash(t, [x, lvl.built.cellHeight(t.col, t.row) + 0.4, z]);
+      }
     },
   });
   const BOMB = CONFIG.bomb;
@@ -331,8 +337,8 @@ export function createGame({ scene, input, hud, menu }) {
         pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
       } else if (t.type === 'bomb' && !lvl.bombRegrow.has(t.id)) {
         pickups.spawn('bomb', [x, y + 0.3, z], { pop: false, id: t.id });
-      } else if (t.type === 'stash') {
-        placeStash(t, [x, y + 0.4, z]);
+      } else if (t.type === 'stash' && lvl.secretsOpen.has(t.secret)) {
+        placeStash(t, [x, y + 0.4, z]); // (out of sight until its secret opens)
       } else if (t.type === 'key' && !lvl.keys.has(t.color)) {
         pickups.spawn(`key_${t.color}`, [x, y + 0.3, z], { pop: false, id: t.id });
       }

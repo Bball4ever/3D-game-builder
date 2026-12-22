@@ -576,6 +576,26 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
   }
   secrets.sort((a, b) => a.n - b.n);
+  // Which secret each Secret Stash is behind: the secret walls its room touches
+  // (walking the room's cells, ignoring heights). The checker makes sure it's exactly one.
+  for (const t of things.filter((x) => x.type === 'stash')) {
+    const seen = new Set([`${t.col},${t.row}`]);
+    const todo = [[t.col, t.row]];
+    const touches = new Set();
+    while (todo.length) {
+      const [c, r] = todo.pop();
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nc = c + dc;
+        const nr = r + dr;
+        const k = `${nc},${nr}`;
+        if (seen.has(k) || nr < 0 || nc < 0 || nr >= height || nc >= width) continue;
+        seen.add(k);
+        if (secretCells.has(k)) touches.add(secretCells.get(k));
+        else if (!['wall', 'void', 'door'].includes(cells[nr][nc])) todo.push([nc, nr]);
+      }
+    }
+    if (touches.size === 1) t.secret = [...touches][0];
+  }
   for (const s of secrets) {
     if (s.switch) things.push({ type: 'switch', col: s.switch.col, row: s.switch.row, id: `switch@${s.n}`, secret: s.n });
   }
