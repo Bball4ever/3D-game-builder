@@ -40,6 +40,9 @@ export function createHud() {
   const dashBox = $('dashBox');
   const dashRing = $('dashRing');
   const dashText = $('dashText');
+  const bombBox = $('bombBox');
+  const bombText = $('bombText');
+  const throwArc = $('throwArc');
 
   // Damage-direction markers: created once, reused oldest-first.
   const markerLayer = $('damageMarkers');
@@ -68,7 +71,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -115,6 +118,22 @@ export function createHud() {
         dashBox.classList.toggle('ready', dash.usable);
         dashBox.classList.toggle('used', used);
         set(dashText, 'dashText', dash.usable ? 'Ready' : used ? 'Used' : `${dash.left.toFixed(1)} s`);
+      }
+      // Cherry Bombs: the count, a flash when you try to throw with none, and the throw-power arc while you hold.
+      if (bombs) {
+        set(bombText, 'bombs', `× ${bombs.count}`);
+        bombBox.classList.toggle('none', bombs.count === 0);
+        if (bombs.empty && !bombBox.classList.contains('flash')) {
+          bombBox.classList.add('flash');
+          setTimeout(() => bombBox.classList.remove('flash'), 600);
+        }
+        throwArc.hidden = bombs.charge === null;
+        const k = bombs.charge === null ? '' : bombs.charge.toFixed(2);
+        if (shown.throwK !== k) {
+          shown.throwK = k;
+          if (bombs.charge !== null) throwArc.style.setProperty('--k', k);
+          throwArc.classList.toggle('full', bombs.charge === 1);
+        }
       }
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);

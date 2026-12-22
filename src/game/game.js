@@ -8,6 +8,7 @@ import { createFlowFields } from './pathfinding.js';
 import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
+import { createBombs } from './bombs.js';
 import { createLooks, randomSprinkle } from './effectLooks.js';
 import { createShots } from './shots.js';
 import { createSplats } from './splats.js';
@@ -19,7 +20,7 @@ import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
-import { getLoadout, playerStats, resetShop } from './shop.js';
+import { enterWorld, getBombs, getLoadout, playerStats, resetShop, setBombs } from './shop.js';
 import { getScopeMode } from '../input/settings.js';
 
 /**
@@ -43,6 +44,15 @@ export function createGame({ scene, input, hud, menu }) {
   const crumbs = createCrumbs(scene);
   const pickups = createPickups(scene);
   const rockets = createRockets(scene, { onExplode: (point, stats) => explode(point, stats) });
+  const BOMB = CONFIG.bomb;
+  const bombs = createBombs(scene, {
+    onPop: (point) => bombPop(point),
+    // A thrown bomb drops when it reaches an enemy or the boss.
+    touches: (pos) =>
+      enemies.list.some((e) => distToBox(pos, e.pos, e.half) < 0.1) || (boss.alive() && distToBox(pos, boss.boss.pos, boss.boss.half) < 0.1),
+  });
+  // Throwing: hold the key to wind up (`hold` seconds), let go to throw.
+  const throwState = { hold: null, wait: 0, wasDown: false, emptyFlash: 0 };
 
   const run = {
     health: CONFIG.player.maxHealth,
@@ -64,6 +74,8 @@ export function createGame({ scene, input, hud, menu }) {
     deadIds: new Set(), // enemies killed in this level (by map id)
     savedDeadIds: new Set(), // ...as they were at the last checkpoint: these stay dead
     takenIds: new Set(), // map donuts picked up
+    bombRegrow: new Map(), // map Cherry Bombs picked up: id -> seconds until it grows back
+    customBombs: 0, // bombs you carry in a custom level (they don't touch your saved count)
     coins: 0, // coins picked up in this level
     nearExit: false,
     time: 0, // seconds played on this level (only while playing, across deaths), for the par time
@@ -241,6 +253,9 @@ export function createGame({ scene, input, hud, menu }) {
         const r = 0.2 + Math.random() * 1;
         splats.onFloor('splat_cookie', [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
       }
+    } else if (gunId === 'bomb') {
+      splats.onFloor('splat_jam', feet, 1.6);
+      particles.burst('bit_jam', e.pos, 8, { speed: 5, up: 4 });
     } else if (gunId === 'baguette') {
       splats.onFloor('splat_flour', feet);
       for (let i = 0; i < 4; i++) {
@@ -293,6 +308,8 @@ export function createGame({ scene, input, hud, menu }) {
         pickups.spawn('donut', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'ammo') {
         pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
+      } else if (t.type === 'bomb' && !lvl.bombRegrow.has(t.id)) {
+        pickups.spawn('bomb', [x, y + 0.3, z], { pop: false, id: t.id });
       }
     }
   }
@@ -311,6 +328,9 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds = new Set(lvl.savedDeadIds);
     crumbs.clear();
     rockets.clear();
+    bombs.clear();
+    throwState.hold = null;
+    throwState.wait = 0;
     shots.clear();
     splats.clear();
     particles.clear();
@@ -340,6 +360,7 @@ export function createGame({ scene, input, hud, menu }) {
     progress.last = world;
     progress.at[world] = place;
     saveProgress(progress);
+    enterWorld(world, place === 0); // a new world starts you with at least one Cherry Bomb
     setupLevel();
     hud.showBanner(`${where()}: ${level().name}`);
     menu.setLevelInfo({ world: world + 1, number: place + 1, name: level().name });
@@ -370,6 +391,7 @@ export function createGame({ scene, input, hud, menu }) {
    */
   function startCustom(customLevel, info = {}) {
     lvl.custom = { level: customLevel, ...info };
+    lvl.customBombs = BOMB.startCount;
     setupLevel();
     hud.showBanner(`Custom level: ${customLevel.name}`);
     menu.setLevelInfo({ custom: true, name: customLevel.name });
@@ -410,12 +432,14 @@ export function createGame({ scene, input, hud, menu }) {
     enemies.setLevel(built.colliders, lvl.flow, built.wallHeight, built);
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
+    bombs.setColliders(built.colliders);
     shots.setColliders(built.colliders);
     pickups.setColliders(built.colliders);
     lvl.hasRecipe = false;
     lvl.usedCheckpoints.clear();
     lvl.deadIds.clear();
     lvl.takenIds.clear();
+    lvl.bombRegrow.clear();
     lvl.coins = 0;
     lvl.time = 0;
     saveCheckpoint(built.start.pos, built.start.yaw);
@@ -490,7 +514,9 @@ export function createGame({ scene, input, hud, menu }) {
       const dist = distToBox(point, e.pos, e.half);
       if (dist > R || !clearLine(point, e.pos)) continue;
       hit = true;
-      if (damageEnemy(e, amountAt(dist), 'baguette')) killed = true;
+      // A Cherry Bomb always pops a Yeast Bomb it reaches.
+      const amount = stats.popsYeast && e.type === 'yeastBomb' ? Math.max(amountAt(dist), e.health) : amountAt(dist);
+      if (damageEnemy(e, amount, stats.splatId ?? 'baguette')) killed = true;
       else enemies.knockOff(e); // off a ladder, if it was on one
     }
     if (boss.alive()) {
@@ -606,6 +632,75 @@ export function createGame({ scene, input, hud, menu }) {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  /** Cherry Bombs you carry: saved in the main game, separate in a custom level. */
+  const bombCount = () => (lvl.custom ? lvl.customBombs : getBombs());
+  function setBombCount(n) {
+    if (lvl.custom) lvl.customBombs = Math.max(0, Math.min(BOMB.carry, n));
+    else setBombs(n);
+  }
+
+  /** Hold the Throw bomb key to wind up; let go to throw where you're looking. */
+  function throwBombs(dt) {
+    const t = throwState;
+    const down = input.isDown('bomb');
+    t.wait = Math.max(0, t.wait - dt);
+    t.emptyFlash = Math.max(0, t.emptyFlash - dt);
+    if (down) {
+      if (t.hold !== null) t.hold += dt;
+      else if (bombCount() > 0 && t.wait <= 0) t.hold = 0;
+      else if (!t.wasDown && bombCount() <= 0) t.emptyFlash = 0.6; // none left: the HUD count flashes
+    } else if (t.hold !== null) {
+      throwBomb(Math.min(1, t.hold / BOMB.holdTime));
+      t.hold = null;
+    }
+    t.wasDown = down;
+  }
+
+  /** Throw one bomb at power k (0 = a quick tap, 1 = a full wind-up). */
+  function throwBomb(k) {
+    if (bombCount() <= 0) return;
+    const { origin, dir } = player.aim();
+    // Start it just in front of you, but never inside a wall.
+    const ahead = Math.max(0, Math.min(0.4, raycast(origin, dir, lvl.built.colliders) - 0.3));
+    const start = origin.map((o, i) => o + dir[i] * ahead);
+    const up = [dir[0], dir[1] + BOMB.lift, dir[2]];
+    const len = Math.hypot(...up);
+    const speed = BOMB.throwSpeed[0] + (BOMB.throwSpeed[1] - BOMB.throwSpeed[0]) * k;
+    bombs.spawn(start, up.map((v) => (v / len) * speed));
+    setBombCount(bombCount() - 1);
+    throwState.wait = BOMB.throwWait;
+  }
+
+  /** A Cherry Bomb pops: a big blast, crumbs and jam splats. */
+  function bombPop(point) {
+    particles.burst('bit_jam', point, 12, { speed: 6, up: 4 });
+    const below = raycast(point, [0, -1, 0], lvl.built.colliders);
+    if (below < 2) {
+      // Jam splats on the floor around it.
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * BOMB.splashRadius * 0.5;
+        splats.onFloor('splat_jam', [point[0] + Math.sin(a) * r, point[1] - below, point[2] + Math.cos(a) * r]);
+      }
+    }
+    explode(point, { damage: BOMB.damage, splashRadius: BOMB.splashRadius, splashMin: BOMB.splashMin, selfDamageScale: BOMB.selfDamageScale, popsYeast: true, splatId: 'bomb' });
+  }
+
+  /** Map Cherry Bombs you took grow back in the same spot. */
+  function regrowBombs(dt) {
+    for (const [id, left] of lvl.bombRegrow) {
+      if (left - dt > 0) {
+        lvl.bombRegrow.set(id, left - dt);
+        continue;
+      }
+      lvl.bombRegrow.delete(id);
+      const t = level().things.find((x) => x.id === id);
+      if (!t) continue;
+      const [x, , z] = cellCenter(t.col, t.row);
+      pickups.spawn('bomb', [x, lvl.built.cellHeight(t.col, t.row) + 0.3, z], { pop: false, id });
+    }
+  }
+
   let dashesSeen = 0;
   function step() {
     player.step(dt);
@@ -625,6 +720,8 @@ export function createGame({ scene, input, hud, menu }) {
     const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'), input.pressed('reload'));
     if (fired) shoot(fired);
     rockets.tick(dt, enemyHitT);
+    throwBombs(dt);
+    bombs.tick(dt);
     lvl.time += dt;
     if (run.screen) return; // your own blast can kill you
     stepHits.hit = stepHits.killed = false;
@@ -639,14 +736,22 @@ export function createGame({ scene, input, hud, menu }) {
     hazards.tick(dt, player, enemies);
     if (run.screen) return;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
-      kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : true,
+      kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
     if (got.coin && !lvl.custom) {
       lvl.coins += got.coin;
       addCoins(got.coin);
     }
     for (let i = 0; i < got.donut; i++) heal(CONFIG.donut.heal);
-    for (const id of got.ids) lvl.takenIds.add(id);
+    for (const id of got.ids) {
+      if (id.startsWith('bomb@')) lvl.bombRegrow.set(id, BOMB.regrow);
+      else lvl.takenIds.add(id);
+    }
+    if (got.bomb) {
+      setBombCount(bombCount() + got.bomb);
+      hud.showBanner(`Cherry Bomb +${got.bomb}`);
+    }
+    regrowBombs(dt);
     for (let i = 0; i < got.ammo; i++) {
       const { name, added } = guns.addAmmo(CONFIG.ammoPickup.share);
       hud.showBanner(`${name} ammo +${added}`);
@@ -731,6 +836,12 @@ export function createGame({ scene, input, hud, menu }) {
       boss: boss.bar(),
       scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
       dash: player.dashInfo(),
+      bombs: {
+        count: bombCount(),
+        carry: BOMB.carry,
+        charge: throwState.hold === null ? null : Math.min(1, throwState.hold / BOMB.holdTime),
+        empty: throwState.emptyFlash > 0,
+      },
     });
   }
 
@@ -770,6 +881,10 @@ export function createGame({ scene, input, hud, menu }) {
     pickups,
     guns,
     rockets,
+    bombs,
+    throwState,
+    bombCount,
+    setBombCount,
     shots,
     splats,
     particles,

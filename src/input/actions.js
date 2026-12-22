@@ -21,6 +21,7 @@ export const ACTIONS = [
   { id: 'scope', label: 'Scope (zoom)', default: 'ShiftLeft' },
   { id: 'reload', label: 'Reload', default: 'KeyR' },
   { id: 'dash', label: 'Dash', default: 'Tab' },
+  { id: 'bomb', label: 'Throw bomb', default: 'KeyG' },
 ];
 
 // Scope: 'hold' zooms while the key is held, 'toggle' switches it on and off.

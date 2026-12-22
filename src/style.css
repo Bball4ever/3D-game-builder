@@ -93,6 +93,20 @@ button.primary:hover { background: #3d8cf0; }
   background: conic-gradient(rgba(255, 245, 225, 0.9) calc(var(--k, 0) * 360deg), rgba(255, 255, 255, 0.15) 0);
   -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); pointer-events: none; }
 #hud:not(.playing) #reloadRing { display: none; }
+/* Cherry Bombs: the count above the gun box, and the throw-power arc left of the crosshair (fills bottom to top as --k goes 0 -> 1). */
+#hud .bomb-box { bottom: 100px; right: 16px; padding: 6px 12px; gap: 8px; }
+.cherry-icon { position: relative; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff6b78, #b0101e);
+  box-shadow: 0 0 0 1px #6e0a12 inset; }
+.cherry-icon::after { content: ''; position: absolute; left: 9px; top: -7px; width: 2px; height: 9px; background: #6f8a2a; transform: rotate(20deg); border-radius: 1px; }
+#bombText { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 34px; }
+#bombBox.none #bombText { color: rgba(255, 255, 255, 0.45); }
+#bombBox.flash { animation: bombFlash 0.6s; }
+@keyframes bombFlash { 0%, 50% { background: rgba(190, 30, 40, 0.8); } 100% { background: rgba(0, 0, 0, 0.45); } }
+#throwArc { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 210deg, #ff5a68 calc(var(--k, 0) * 120deg), rgba(255, 255, 255, 0.22) 0 120deg, transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 32px, #000 33px); mask: radial-gradient(circle, transparent 32px, #000 33px); }
+#throwArc.full { filter: drop-shadow(0 0 4px rgba(255, 90, 104, 0.9)); }
+#hud:not(.playing) #throwArc { display: none; }
 #healthText { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-size: 20px; }
 #coinText { font-variant-numeric: tabular-nums; }
 .coin-icon {

@@ -420,6 +420,29 @@ export const CONFIG = {
     absorb: 2 / 3, // armor takes this share of incoming damage until it runs out
   },
 
+  // Cherry Bombs: hold the Throw bomb key to wind up, let go to throw.
+  bomb: {
+    damage: 120, // at the middle of the blast
+    splashRadius: 4.5, // meters
+    splashMin: 0.25, // share of the damage at the edge
+    selfDamageScale: 0.5, // your own bomb hurts you this much
+    fuse: 2, // seconds from its first landing to the pop
+    maxFlight: 6, // pops anyway if it hasn't landed after this long
+    throwSpeed: [12, 25], // m/s for a quick tap .. a full wind-up
+    holdTime: 1, // seconds of holding for a full-power throw
+    lift: 0.35, // extra upward aim so a level throw arcs
+    gravity: 18,
+    bounce: 0.35, // share of the falling speed kept on a bounce
+    friction: 0.55, // share of the sideways speed kept on each landing
+    throwWait: 0.5, // seconds between throws
+    carry: 3, // most bombs you can hold
+    startCount: 1, // each world starts you with at least this many
+    price: 10, // coins for one bomb in the shop
+    regrow: 45, // seconds until a picked-up map bomb grows back
+    pickupRadius: 1.2,
+    size: 0.32, // cherry diameter
+  },
+
   ammoPickup: {
     share: 1 / 3, // refills this share of your second gun's capacity
     pickupRadius: 1.2,

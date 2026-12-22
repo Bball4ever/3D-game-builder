@@ -33,6 +33,7 @@ const LOOK = {
   G: { dot: '#2b1a10', text: 'G', textColor: '#ff9a3c', big: true },
   d: { dot: '#ff8fc7', text: 'd' },
   a: { dot: '#9aa3b5', text: 'a' },
+  '*': { dot: '#d7263d', text: '*' },
   '=': { box: '#f7e08a' },
   f: { box: '#f2ede2' },
   O: { box: '#b7bcc4' },

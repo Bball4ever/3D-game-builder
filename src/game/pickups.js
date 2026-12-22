@@ -8,7 +8,7 @@ const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the leve
 const GRAVITY = 20;
 
 /**
- * Things you walk over to collect: coins, healing donuts and ammo. They pop out of a
+ * Things you walk over to collect: coins, healing donuts, ammo and Cherry Bombs. They pop out of a
  * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
  */
 export function createPickups(scene) {
@@ -26,6 +26,13 @@ export function createPickups(scene) {
   const lid = new StandardMaterial('ammoLidMat', scene);
   lid.diffuseColor = new Color3(1, 0.85, 0.3);
   lid.emissiveColor = new Color3(0.35, 0.25, 0.05);
+  const cherry = new StandardMaterial('cherryPickupMat', scene);
+  cherry.diffuseColor = new Color3(0.82, 0.06, 0.12);
+  cherry.emissiveColor = new Color3(0.32, 0.02, 0.05);
+  cherry.specularColor = new Color3(1, 0.85, 0.85);
+  const stem = new StandardMaterial('cherryPickupStemMat', scene);
+  stem.diffuseColor = new Color3(0.35, 0.45, 0.15);
+  stem.emissiveColor = new Color3(0.1, 0.15, 0.03);
 
   const kinds = {
     coin: {
@@ -62,8 +69,24 @@ export function createPickups(scene) {
         return can;
       },
     },
+    bomb: {
+      radius: CONFIG.bomb.pickupRadius,
+      make() {
+        // A Cherry Bomb: a glazed cherry with its stem fuse (a bit bigger than a thrown one, so it stands out).
+        const size = CONFIG.bomb.size * 1.25;
+        const body = MeshBuilder.CreateSphere('bombPickup', { diameter: size, segments: 10 }, scene);
+        body.material = cherry;
+        const fuse = MeshBuilder.CreateCylinder('bombPickupStem', { diameter: size * 0.09, height: size * 0.75, tessellation: 6 }, scene);
+        fuse.position.set(size * 0.08, size * 0.75, 0);
+        fuse.rotation.z = -0.35;
+        fuse.material = stem;
+        fuse.parent = body;
+        fuse.isPickable = false;
+        return body;
+      },
+    },
   };
-  const pools = { coin: [], donut: [], ammo: [] };
+  const pools = { coin: [], donut: [], ammo: [], bomb: [] };
   const live = [];
 
   /**
@@ -96,11 +119,11 @@ export function createPickups(scene) {
   /**
    * Move pickups and collect the ones the player touches.
    * `canCollect(kind)` lets the game refuse (e.g. donuts at full health).
-   * Returns what was collected this step: { coin, donut, ammo, ids } where ids are
+   * Returns what was collected this step: { coin, donut, ammo, bomb, ids } where ids are
    * the map ids of placed pickups taken.
    */
   function tick(dt, playerPos, playerHalf, canCollect) {
-    const got = { coin: 0, donut: 0, ammo: 0, ids: [] };
+    const got = { coin: 0, donut: 0, ammo: 0, bomb: 0, ids: [] };
     for (let i = live.length - 1; i >= 0; i--) {
       const p = live[i];
       p.time += dt;
