@@ -1,4 +1,4 @@
-// Which cells you can move between on a level grid with heights. Plain
+// Which spots you can move between on a level grid with heights. Plain
 // JavaScript (no Babylon), shared by enemy pathfinding and `npm run check-levels`.
 //
 // Everyone can walk between cells at the same height, go up and down ramps
@@ -6,6 +6,14 @@
 // Enemies can also climb ladders and ride toaster pads, if their type's
 // `climbs` in the config says so. Only the player can jump up or jump a
 // one-cell gap.
+//
+// Floating shelves: a cell can have its floor plus shelves above it (the
+// level's `layers`). Each of those is a "spot". A spot's row is
+// layer * rows + row, where rows is the map's height, so on a map with no
+// shelves a spot is just a cell and its key is row * width + col as always.
+// Walking into a neighbor cell lands you on the highest spot there that's no
+// more than a step above you (dropping off a shelf edge, like off a counter),
+// as long as no shelf above is in the way of your head.
 
 const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door'];
 const RAMPISH = ['ramp', 'stairs'];
@@ -17,19 +25,47 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  *   jumpUp         how high the player can jump onto something (default 2)
  *   toasterHeight  how high a toaster pad launches you (default 6)
  *   toasterCells   how far (in cells) you can steer during a launch (default 3)
+ *   shelfThickness how thick a floating shelf is (default 0.4)
+ *   clearance      room you need over your feet (default 1.8)
  *   doorOpen       (col, row) => is that door open right now? Enemies can't
  *                  open doors, so they only go through open ones. The player
  *                  always can (doors open for you). Default: all closed.
  *   locked         (col, row) => is that a locked door you don't have the key
  *                  for? The player can't go through those. Default: none.
  */
-export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, doorOpen = () => false, locked = () => false } = {}) {
-  const { width, height, cells, heights, links } = level;
+export function createNav(
+  level,
+  { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, shelfThickness = 0.4, clearance = 1.8, doorOpen = () => false, locked = () => false } = {},
+) {
+  const { width, links } = level;
+  const rows = level.height;
+  const layers = level.layers ?? [];
+  // Every spot row: the map's rows, then each shelf layer's rows.
+  const cells = [...level.cells, ...layers.flatMap((l) => l.cells)];
+  const heights = [...level.heights, ...layers.flatMap((l) => l.heights)];
+  const height = cells.length;
+  const jumpHeight = jumpUp + 0.4; // how high your feet get in a jump
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const cell = (c, r) => (inside(c, r) ? cells[r][c] : 'void');
   const isSurface = (c, r) => SURFACES.includes(cell(c, r));
   const h = (c, r) => heights[r][c];
   const link = (c, r) => links.get(`${c},${r}`);
+  /** The spot rows of the cell at (c, row) on the map, floor first: [spot row, ...]. */
+  const column = (c, row) => {
+    const out = [];
+    for (let k = 0; k <= layers.length; k++) if (cell(c, k * rows + row) !== 'void') out.push(k * rows + row);
+    return out;
+  };
+  /** Is a shelf board in cell (c, row) in the way of anyone between heights y0 and y1? */
+  function shelfBetween(c, row, y0, y1) {
+    for (let k = 1; k <= layers.length; k++) {
+      const v = k * rows + row;
+      if (cell(c, v) === 'void') continue;
+      const top = h(c, v);
+      if (top > y0 + 1e-6 && top - shelfThickness < y1 - 1e-6) return true;
+    }
+    return false;
+  }
 
   /**
    * Heights along the side of (c, r) that faces (dc, dr), as [low, high].
@@ -46,58 +82,90 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   }
 
   /**
-   * Can anyone walk (or drop) from (c, r) to the neighbor (c + dc, r + dr)?
-   * Yes if the lowest point of the neighbor's near side is at most a step
-   * above the highest point of this cell's side facing it.
+   * The spot you get to walking (or dropping) from (c, r) into the neighbor
+   * cell that way, or -1 if you can't. It's the highest spot there whose near
+   * side is at most a step above the side of this one facing it, if that's
+   * somewhere you can stand and no shelf is in the way of your head.
    */
-  function canWalk(c, r, dc, dr, who = 'enemy') {
+  function walkTarget(c, r, dc, dr, who = 'enemy') {
+    if (!isSurface(c, r)) return -1;
+    const row = r % rows;
     const nc = c + dc;
-    const nr = r + dr;
-    if (!isSurface(c, r) || !isSurface(nc, nr)) return false;
-    if (who !== 'player' && ((cell(c, r) === 'door' && !doorOpen(c, r)) || (cell(nc, nr) === 'door' && !doorOpen(nc, nr)))) return false;
-    return edge(nc, nr, -dc, -dr)[0] <= edge(c, r, dc, dr)[1] + step;
+    const nrow = row + dr;
+    if (nc < 0 || nc >= width || nrow < 0 || nrow >= rows) return -1;
+    const mine = edge(c, r, dc, dr)[1];
+    let best = -1;
+    let bestH = -Infinity;
+    for (const v of column(nc, nrow)) {
+      const low = SURFACES.includes(cell(nc, v)) ? edge(nc, v, -dc, -dr)[0] : h(nc, v);
+      if (v < rows && ['wall', 'secret'].includes(cell(nc, v))) return -1; // walls go all the way up
+      if (low <= mine + step && low > bestH) {
+        best = v;
+        bestH = low;
+      }
+    }
+    if (best < 0 || !isSurface(nc, best)) return -1;
+    if (who !== 'player' && ((cell(c, r) === 'door' && !doorOpen(c, row)) || (cell(nc, best) === 'door' && !doorOpen(nc, nrow)))) return -1;
+    if (shelfBetween(nc, nrow, Math.max(bestH, h(nc, best)), Math.max(mine, bestH) + clearance)) return -1;
+    return best;
+  }
+
+  /** Can anyone walk (or drop) from (c, r) to the neighbor cell that way? */
+  function canWalk(c, r, dc, dr, who = 'enemy') {
+    return walkTarget(c, r, dc, dr, who) >= 0;
   }
 
   /** Where you stand to jump from (c, r): the low edge on a ramp or stairs, to be safe. */
   const standHeight = (c, r) => (RAMPISH.includes(cell(c, r)) ? link(c, r).base : h(c, r));
 
-  /** The cell a ladder at (c, r) leans on (where climbing it gets you), or null. */
+  /** The spot a ladder at (c, r) leans on (where climbing it gets you), or null. */
   function ladderTop(c, r) {
     const l = link(c, r);
-    return cell(c, r) === 'ladder' && l ? [c + l.dc, r + l.dr] : null;
+    return cell(c, r) === 'ladder' && l ? [c + l.dc, l.toRow ?? r + l.dr] : null;
   }
 
   /**
-   * Cells a toaster pad at (c, r) can land you on: anything within
-   * `toasterCells` that isn't too high and has a clear line through the air.
+   * Spots a toaster pad at (c, r) can land you on: in each cell within
+   * `toasterCells` with a clear line through the air, the highest spot that
+   * isn't too high, if nothing hangs over it lower than you fly.
    */
   function toasterLandings(c, r) {
     if (cell(c, r) !== 'toaster') return [];
     const out = [];
     const hA = standHeight(c, r);
+    const apex = hA + toasterHeight;
+    const row = r % rows;
+    if (shelfBetween(c, row, hA, apex + clearance)) return []; // it would launch you into a shelf
     const R = Math.floor(toasterCells);
     for (let dr = -R; dr <= R; dr++) {
       for (let dc = -R; dc <= R; dc++) {
         const nc = c + dc;
-        const nr = r + dr;
-        if ((dc === 0 && dr === 0) || Math.hypot(dc, dr) > toasterCells || !isSurface(nc, nr)) continue;
-        if (h(nc, nr) <= hA + toasterHeight - 0.5 && clearFlight(c, r, nc, nr)) out.push([nc, nr]);
+        const nrow = row + dr;
+        if ((dc === 0 && dr === 0) || Math.hypot(dc, dr) > toasterCells || nc < 0 || nc >= width || nrow < 0 || nrow >= rows) continue;
+        let best = -1;
+        for (const v of column(nc, nrow)) if (h(nc, v) <= apex - 0.5 && (best < 0 || h(nc, v) > h(nc, best))) best = v;
+        if (best < 0 || !isSurface(nc, best)) continue;
+        if (shelfBetween(nc, nrow, h(nc, best), apex + 0.5)) continue;
+        if (clearFlight(c, row, nc, nrow)) out.push([nc, best]);
       }
     }
     return out;
   }
 
   /**
-   * Moves an enemy can make from (c, r), as [col, row, kind] with kind
+   * Moves an enemy can make from (c, r), as [col, spot row, kind] with kind
    * 'walk' (walking, ramps, stairs and drops), 'ladder' or 'toaster'. Ladders
    * and toaster pads only when `climbs` allows them.
    */
   function enemyMoveList(c, r, who = 'enemy', climbs = {}) {
     const out = [];
-    for (const [dc, dr] of ORTHO) if (canWalk(c, r, dc, dr, who)) out.push([c + dc, r + dr, 'walk']);
+    for (const [dc, dr] of ORTHO) {
+      const v = walkTarget(c, r, dc, dr, who);
+      if (v >= 0) out.push([c + dc, v, 'walk']);
+    }
     if (!isSurface(c, r)) return out;
     // A closed door: enemies can't go through those.
-    const shut = (nc, nr) => who !== 'player' && cell(nc, nr) === 'door' && !doorOpen(nc, nr);
+    const shut = (nc, nr) => who !== 'player' && cell(nc, nr) === 'door' && !doorOpen(nc, nr % rows);
     const add = (nc, nr, kind) => {
       if (!shut(nc, nr) && !out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr, kind]);
     };
@@ -109,12 +177,12 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return out;
   }
 
-  /** Cells an enemy can move to in one move from (c, r) (see enemyMoveList). */
+  /** Spots an enemy can move to in one move from (c, r) (see enemyMoveList). */
   function enemyMoves(c, r, who = 'enemy', climbs = {}) {
     return enemyMoveList(c, r, who, climbs).map(([nc, nr]) => [nc, nr]);
   }
 
-  /** Does a straight line between two cell centers stay clear of walls? */
+  /** Does a straight line between two cell centers (map rows) stay clear of walls? */
   function clearFlight(c0, r0, c1, r1) {
     const n = Math.ceil(Math.hypot(c1 - c0, r1 - r0) * 3);
     for (let i = 1; i < n; i++) {
@@ -128,35 +196,52 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   /** A locked door you don't have the key for: the player can't get into (or over) it. */
   const lockedDoor = (c, r) => cell(c, r) === 'door' && locked(c, r);
 
-  /** Cells the player can reach in one move from (c, r). */
+  /** Spots the player can reach in one move from (c, r). */
   function playerMoves(c, r) {
     if (lockedDoor(c, r)) return [];
     // Walking, ladders and toaster pads, like a climbing enemy...
     const out = enemyMoves(c, r, 'player', { ladders: true, toasters: true }).filter(([nc, nr]) => !lockedDoor(nc, nr));
     if (!isSurface(c, r)) return out;
     const hA = standHeight(c, r);
+    const row = r % rows;
     const add = (nc, nr) => {
       if (!lockedDoor(nc, nr) && !out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr]);
     };
+    /** The highest spot in cell (nc, nrow) at most `top` high, or -1. */
+    const highest = (nc, nrow, top) => {
+      let best = -1;
+      for (const v of column(nc, nrow)) if (h(nc, v) <= top && (best < 0 || h(nc, v) > h(nc, best))) best = v;
+      return best;
+    };
+    const inMap = (nc, nrow) => nc >= 0 && nc < width && nrow >= 0 && nrow < rows;
     // ...plus jumps.
     for (const [dc, dr] of ORTHO) {
       const nc = c + dc;
-      const nr = r + dr;
-      // Jump up onto a neighbor.
-      if (isSurface(nc, nr) && !RAMPISH.includes(cell(nc, nr)) && h(nc, nr) <= hA + jumpUp) add(nc, nr);
+      const nrow = row + dr;
+      if (!inMap(nc, nrow)) continue;
+      // Jump up onto a neighbor (no shelf over either cell in the way of your head).
+      const up = highest(nc, nrow, hA + jumpUp);
+      if (up >= 0 && isSurface(nc, up) && !RAMPISH.includes(cell(nc, up))) {
+        const land = Math.max(hA, h(nc, up));
+        if (!shelfBetween(c, row, land, land + clearance) && !shelfBetween(nc, nrow, land, land + clearance)) add(nc, up);
+      }
       // Jump a one-cell gap to the same height or lower.
       const gc = c + 2 * dc;
-      const gr = r + 2 * dr;
-      const mid = cell(nc, nr);
+      const grow = row + 2 * dr;
+      if (!inMap(gc, grow)) continue;
+      const far = highest(gc, grow, hA + step);
+      const mid = cell(nc, nrow);
       // The middle can't be taller than where you jump from (no jumping through blocks).
-      const midLow = inside(nc, nr) && h(nc, nr) <= hA + step;
-      if (isSurface(gc, gr) && !['wall', 'void', 'shelf', 'secret'].includes(mid) && !lockedDoor(nc, nr) && midLow && h(gc, gr) <= hA + step) add(gc, gr);
+      const midLow = h(nc, nrow) <= hA + step;
+      const arc = hA + jumpHeight + clearance;
+      const clear = ![[c, row], [nc, nrow], [gc, grow]].some(([x, y]) => shelfBetween(x, y, hA + step, arc));
+      if (far >= 0 && isSurface(gc, far) && !['wall', 'void', 'shelf', 'secret'].includes(mid) && !lockedDoor(nc, nrow) && midLow && clear) add(gc, far);
     }
     return out;
   }
 
   /**
-   * Every cell reachable from (c, r) as a Set of keys (row * width + col).
+   * Every spot reachable from (c, r) as a Set of keys (spot row * width + col).
    * For an enemy, `climbs` says whether it can use ladders and toaster pads.
    */
   function reachable(c, r, who = 'player', climbs = {}) {
@@ -176,8 +261,8 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
   }
 
   /**
-   * Every cell (as row * width + col) from which the player can get to (c, r):
-   * a backwards search over the player's moves.
+   * Every spot (as spot row * width + col) from which the player can get to
+   * (c, r): a backwards search over the player's moves.
    */
   function canReachTo(c, r) {
     const into = new Map(); // target key -> list of source keys
@@ -210,5 +295,50 @@ export function createNav(level, { step = 0.3, jumpUp = 2, toasterHeight = 6, to
     return isSurface(c, r) && !RAMPISH.includes(cell(c, r)) && Math.abs(h(c, r) - hRef) <= step;
   }
 
-  return { width, height, inside, isSurface, h, link, edge, canWalk, ladderTop, toasterLandings, enemyMoveList, enemyMoves, playerMoves, reachable, canReachTo, flatWith };
+  /**
+   * The spot row you're on in the cell at (c, row) with your feet at `feet`:
+   * the highest spot there you could be standing on. On a map without
+   * shelves it's always `row`.
+   */
+  function spotAt(c, row, feet) {
+    let best = row;
+    for (const v of column(c, row)) if (v >= rows && isSurface(c, v) && h(c, v) <= feet + 0.6) best = v;
+    return best;
+  }
+
+  /** How high the underside of the lowest shelf over (c, row) above `feet` is (Infinity if none). */
+  function ceilingAt(c, row, feet) {
+    let best = Infinity;
+    for (let k = 1; k <= layers.length; k++) {
+      const v = k * rows + row;
+      if (cell(c, v) === 'void') continue;
+      const under = h(c, v) - shelfThickness;
+      if (under > feet && under < best) best = under;
+    }
+    return best;
+  }
+
+  return {
+    width,
+    height,
+    rows,
+    layers: layers.length,
+    inside,
+    isSurface,
+    h,
+    link,
+    edge,
+    canWalk,
+    walkTarget,
+    ladderTop,
+    toasterLandings,
+    enemyMoveList,
+    enemyMoves,
+    playerMoves,
+    reachable,
+    canReachTo,
+    flatWith,
+    spotAt,
+    ceilingAt,
+  };
 }

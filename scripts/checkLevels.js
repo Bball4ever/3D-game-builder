@@ -17,7 +17,9 @@ for (const file of files) {
   try {
     const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, PARSE_OPTIONS);
     const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
-    const count = (type) => level.things.filter((t) => t.type === type).length + level.cells.flat().filter((c) => c === type).length;
+    const layers = level.layers ?? [];
+    const allCells = [...level.cells.flat(), ...layers.flatMap((l) => l.cells.flat())];
+    const count = (type) => level.things.filter((t) => t.type === type).length + allCells.filter((c) => c === type).length;
     const swarmSize = CONFIG.sprinkle.groupSize;
     const n = (type, one, many = `${one}s`) => `${count(type)} ${count(type) === 1 ? one : many}`;
     // Each Sprinkle Swarm is groupSize enemies.
@@ -47,7 +49,7 @@ for (const file of files) {
         for (const k of nav.reachable(t.col, t.row, 'enemy', CONFIG[t.type]?.climbs ?? {})) theirs.add(k);
       }
       const safe = [...you].filter((k) => !theirs.has(k)).length;
-      const climbers = ['ladder', 'toaster'].map((c) => `${level.cells.flat().filter((x) => x === c).length} ${c}`);
+      const climbers = ['ladder', 'toaster'].map((c) => `${allCells.filter((x) => x === c).length} ${c}`);
       const runs = level.runs.map((r) => `${r.kind} ${r.cells.length} cells ${r.h1 - r.h0} m up (${Math.round(r.angle)}°)`);
       const looks = {};
       level.looks.forEach((r, row) => r.forEach((l, col) => {
@@ -86,6 +88,15 @@ for (const file of files) {
         );
       }
       console.log(`    raised cells: ${Object.entries(looks).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
+      if (layers.length) {
+        const shelfCells = layers.map((l) => l.cells.flat().filter((c) => c !== 'void').length);
+        const shelfHeights = [...new Set(layers.flatMap((l) => l.cells.flatMap((r, row) => r.map((c, col) => (c === 'void' ? null : l.heights[row][col])))).filter((h) => h !== null))].sort((a, b) => a - b);
+        const onShelves = level.things.filter((t) => t.layer).map((t) => t.type);
+        console.log(
+          `    floating shelves: ${layers.length} layer${layers.length > 1 ? 's' : ''}, ${shelfCells.join(' + ')} cells at ${shelfHeights.join(', ')} m; ` +
+            `on them: ${onShelves.length ? onShelves.join(', ') : 'nothing'}`,
+        );
+      }
     }
   } catch (err) {
     failed = true;

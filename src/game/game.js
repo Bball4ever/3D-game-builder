@@ -67,7 +67,7 @@ export function createGame({ scene, input, hud, menu }) {
       for (const t of level().things) {
         if (t.type !== 'stash' || t.secret !== n) continue;
         const [x, , z] = cellCenter(t.col, t.row);
-        placeStash(t, [x, lvl.built.cellHeight(t.col, t.row) + 0.4, z]);
+        placeStash(t, [x, lvl.built.cellHeight(t.col, t.row, t.layer) + 0.4, z]);
       }
     },
   });
@@ -371,7 +371,7 @@ export function createGame({ scene, input, hud, menu }) {
     pickups.clear();
     for (const t of level().things) {
       const [x, , z] = cellCenter(t.col, t.row);
-      const y = lvl.built.cellHeight(t.col, t.row);
+      const y = lvl.built.cellHeight(t.col, t.row, t.layer);
       if (t.type === 'sprinkleSwarm') {
         // One 'z' is a whole swarm, spread around the cell. Each sprinkle has
         // its own id, so the death rule brings back only the ones you killed.
@@ -926,7 +926,7 @@ export function createGame({ scene, input, hud, menu }) {
       const t = level().things.find((x) => x.id === id);
       if (!t) continue;
       const [x, , z] = cellCenter(t.col, t.row);
-      pickups.spawn('bomb', [x, lvl.built.cellHeight(t.col, t.row) + 0.3, z], { pop: false, id });
+      pickups.spawn('bomb', [x, lvl.built.cellHeight(t.col, t.row, t.layer) + 0.3, z], { pop: false, id });
     }
   }
 

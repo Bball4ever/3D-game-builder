@@ -54,6 +54,9 @@ export const CONFIG = {
     toasterSteer: 2.5, // cells you can steer sideways during a launch from a standing start (for the level checker)
     toasterCooldown: 0.6, // seconds before a pad can launch you again
     wallMargin: 2, // walls are this much taller than the highest point you can reach
+    // Floating shelves ('layer:' blocks in a map): boards you can walk under.
+    shelfThickness: 0.4, // m: how thick a shelf board is
+    shelfGap: 2, // height steps (2 m each) a shelf's top must be above whatever is under it: 4 m leaves 3.6 m to walk under
   },
 
   // Doors ('D'): slide up when you get close, close again after you leave.
@@ -735,6 +738,9 @@ export const NAV_OPTIONS = {
   jumpUp: CONFIG.move.jumpHeight - 0.4, // with a little margin so the checker never asks for a perfect jump
   toasterHeight: CONFIG.level.toasterHeight,
   toasterCells: CONFIG.level.toasterSteer,
+  shelfThickness: CONFIG.level.shelfThickness,
+  clearance: CONFIG.move.height, // room you need over your feet to stand somewhere
+  shelfGap: CONFIG.level.shelfGap * CONFIG.level.heightUnit, // m from what's under a shelf to its top
 };
 
 /** Options for parseLevel. */

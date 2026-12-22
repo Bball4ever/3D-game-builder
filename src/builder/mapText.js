@@ -16,7 +16,9 @@ export const LEGEND = level1
  *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
  *   looks[row][col] (a looks letter or '.'),
  *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing,
- *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too }.
+ *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too,
+ *   layers: [{ map[row][col], heights[row][col] }] floating shelf layers (a space is no shelf),
+ *     kept as they are until the builder can edit them }.
  */
 export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
   const map = [];
@@ -25,7 +27,7 @@ export function blankModel(width, height, { name = 'My Level', par = CONFIG.buil
     for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
     map.push(row);
   }
-  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors, secrets: cloneSecrets(secrets) };
+  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors, secrets: cloneSecrets(secrets), layers: [] };
 }
 
 /** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
@@ -45,7 +47,14 @@ function grid(width, height, value) {
 const cloneSecrets = (s) => Object.fromEntries(Object.entries(s ?? {}).map(([n, x]) => [n, { switch: x.switch ? { ...x.switch } : null }]));
 
 export function cloneModel(m) {
-  return { ...m, map: m.map.map((r) => [...r]), heights: m.heights.map((r) => [...r]), looks: m.looks.map((r) => [...r]), secrets: cloneSecrets(m.secrets) };
+  return {
+    ...m,
+    map: m.map.map((r) => [...r]),
+    heights: m.heights.map((r) => [...r]),
+    looks: m.looks.map((r) => [...r]),
+    secrets: cloneSecrets(m.secrets),
+    layers: (m.layers ?? []).map((l) => ({ map: l.map.map((r) => [...r]), heights: l.heights.map((r) => [...r]) })),
+  };
 }
 
 /** The first map row written to the file (rows that are all outside at the top are left out). */
@@ -118,6 +127,22 @@ export function modelToText(m, { legend = true } = {}) {
     lines.push('', 'looks:');
     section((r) => trim(m.looks[r].join('')));
   }
+  // Floating shelf layers: in these grids every line is a row (a blank line is a row with no shelves).
+  // (Blank rows at the end are left out: the parser fills them in.)
+  const trimEnd = () => {
+    while (lines[lines.length - 1] === '') {
+      lines.pop();
+      rowLines.delete(lines.length + 1);
+    }
+  };
+  for (const l of m.layers ?? []) {
+    lines.push('', 'layer:');
+    section((r) => l.map[r].join('').replace(/\s+$/, ''));
+    trimEnd();
+    lines.push('heights:');
+    section((r) => l.heights[r].map((h) => (h > 0 ? String(h) : ' ')).join('').replace(/\s+$/, ''));
+    trimEnd();
+  }
   return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n) ?? null };
 }
 
@@ -136,7 +161,7 @@ export function textToModel(text) {
   let doors = null;
   let theme = 'kitchen';
   const secrets = {};
-  const parts = { map: [], heights: null, looks: null };
+  const parts = { map: [], heights: null, looks: null, layers: [] };
   let target = parts.map;
   lines.forEach((line, i) => {
     const t = line.trim();
@@ -181,18 +206,28 @@ export function textToModel(text) {
       secrets[sm[1]] = s;
       return;
     }
+    if (/^layer:\s*$/.test(t)) {
+      const l = { map: [], heights: null };
+      parts.layers.push(l);
+      target = l.map;
+      return;
+    }
+    const layer = parts.layers[parts.layers.length - 1];
     if (/^heights:\s*$/.test(t)) {
-      target = parts.heights = [];
+      if (layer) target = layer.heights = [];
+      else target = parts.heights = [];
       return;
     }
     if (/^looks:\s*$/.test(t)) {
+      if (layer) throw new MapTextError(`Line ${i + 1}: floating shelves can't have a looks grid yet; put the map's 'looks:' before the first 'layer:'.`);
       target = parts.looks = [];
       return;
     }
-    if (target.length === 0 && t === '') return;
+    // (In a layer's grids every line is a row, blank ones too.)
+    if (!layer && target.length === 0 && t === '') return;
     target.push({ text: line.replace(/\s+$/, ''), lineNo: i + 1 });
   });
-  for (const list of [parts.map, parts.heights ?? [], parts.looks ?? []]) {
+  for (const list of [parts.map, parts.heights ?? [], parts.looks ?? [], ...parts.layers.flatMap((l) => [l.map, l.heights ?? []])]) {
     while (list.length && list[list.length - 1].text === '') list.pop();
   }
   if (parts.map.length === 0) throw new MapTextError('No map grid found. Paste a whole level file, from its name line to the end of its map.');
@@ -229,6 +264,27 @@ export function textToModel(text) {
       if (!LOOKS[ch]) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: unknown look '${ch}'.`);
       return ch;
     }) ?? m.looks;
+  m.layers = parts.layers.map((l, k) => {
+    const rowsOf = (list, what, read, blank) => {
+      if (list.length > height) throw new MapTextError(`Shelf layer ${k + 1}'s ${what} has ${list.length} rows; the map has ${height}.`);
+      return Array.from({ length: height }, (_, r) => {
+        const { text: t = '', lineNo = 0 } = list[r] ?? {};
+        if (t.length > width) throw new MapTextError(`Line ${lineNo}: shelf layer ${k + 1}'s ${what} is wider than the map (${width} columns).`);
+        return t.padEnd(width, blank).split('').map((ch, c) => read(ch, lineNo, c));
+      });
+    };
+    return {
+      map: rowsOf(l.map, 'grid', (ch, lineNo, c) => {
+        if (!SYMBOLS[ch]) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: unknown symbol '${ch}'.`);
+        return ch;
+      }, ' '),
+      heights: rowsOf(l.heights ?? [], 'heights grid', (ch, lineNo, c) => {
+        if (ch === ' ' || ch === '.') return 0;
+        if (!/[0-9]/.test(ch)) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: heights must be digits 0-9 (or '.'), not '${ch}'.`);
+        return Number(ch);
+      }, ' '),
+    };
+  });
   // Small maps grow to the smallest size the builder allows, with outside around them.
   if (width < minSize || height < minSize) return resizeModel(m, Math.max(width, minSize), Math.max(height, minSize), { wallEdges: false });
   return m;
@@ -241,6 +297,11 @@ export function textToModel(text) {
  */
 export function resizeModel(m, width, height, { wallEdges = true } = {}) {
   const out = blankModel(width, height, m);
+  // Floating shelf layers keep their top-left too; new cells have no shelf.
+  out.layers = (m.layers ?? []).map((l) => ({
+    map: Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => (r < m.height && c < m.width ? l.map[r][c] : ' '))),
+    heights: Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => (r < m.height && c < m.width ? l.heights[r][c] : 0))),
+  }));
   for (const s of Object.values(out.secrets)) if (s.switch && (s.switch.col >= width || s.switch.row >= height)) s.switch = null;
   for (let r = 0; r < height; r++) {
     for (let c = 0; c < width; c++) {
