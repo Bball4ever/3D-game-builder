@@ -90,11 +90,18 @@ for (const file of files) {
       console.log(`    raised cells: ${Object.entries(looks).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`);
       if (layers.length) {
         const shelfCells = layers.map((l) => l.cells.flat().filter((c) => c !== 'void').length);
-        const shelfHeights = [...new Set(layers.flatMap((l) => l.cells.flatMap((r, row) => r.map((c, col) => (c === 'void' ? null : l.heights[row][col])))).filter((h) => h !== null))].sort((a, b) => a - b);
+        const flatCell = (c) => !['void', 'ramp', 'stairs'].includes(c);
+        const shelfHeights = [...new Set(layers.flatMap((l) => l.cells.flatMap((r, row) => r.map((c, col) => (flatCell(c) ? l.heights[row][col] : null)))).filter((h) => h !== null))].sort((a, b) => a - b);
         const onShelves = level.things.filter((t) => t.layer).map((t) => t.type);
+        // Pieces built into the shelves (walls, doors, ramps, hazards...) and their looks.
+        const tally = (list) => Object.entries(list.reduce((o, x) => ({ ...o, [x]: (o[x] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`);
+        const pieces = tally(layers.flatMap((l) => l.cells.flat()).filter((c) => !['void', 'floor'].includes(c)));
+        const looks = tally(layers.flatMap((l) => (l.looks ?? []).flat()).filter(Boolean));
         console.log(
           `    floating shelves: ${layers.length} layer${layers.length > 1 ? 's' : ''}, ${shelfCells.join(' + ')} cells at ${shelfHeights.join(', ')} m; ` +
-            `on them: ${onShelves.length ? onShelves.join(', ') : 'nothing'}`,
+            `on them: ${onShelves.length ? onShelves.join(', ') : 'nothing'}` +
+            (pieces.length ? `; built in: ${pieces.join(', ')}` : '') +
+            (looks.length ? `; looks: ${looks.join(', ')}` : ''),
         );
       }
     }

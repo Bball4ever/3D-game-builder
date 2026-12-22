@@ -13,7 +13,9 @@
 // shelves a spot is just a cell and its key is row * width + col as always.
 // Walking into a neighbor cell lands you on the highest spot there that's no
 // more than a step above you (dropping off a shelf edge, like off a counter),
-// as long as no shelf above is in the way of your head.
+// as long as no shelf above is in the way of your head. A wall (or secret
+// wall) on a shelf goes from the shelf up to the ceiling, so it blocks the
+// shelf but you can still walk under it.
 
 const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door'];
 const RAMPISH = ['ramp', 'stairs'];
@@ -27,10 +29,10 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  *   toasterCells   how far (in cells) you can steer during a launch (default 3)
  *   shelfThickness how thick a floating shelf is (default 0.4)
  *   clearance      room you need over your feet (default 1.8)
- *   doorOpen       (col, row) => is that door open right now? Enemies can't
+ *   doorOpen       (col, spot row) => is that door open right now? Enemies can't
  *                  open doors, so they only go through open ones. The player
  *                  always can (doors open for you). Default: all closed.
- *   locked         (col, row) => is that a locked door you don't have the key
+ *   locked         (col, spot row) => is that a locked door you don't have the key
  *                  for? The player can't go through those. Default: none.
  */
 export function createNav(
@@ -56,13 +58,15 @@ export function createNav(
     for (let k = 0; k <= layers.length; k++) if (cell(c, k * rows + row) !== 'void') out.push(k * rows + row);
     return out;
   };
-  /** Is a shelf board in cell (c, row) in the way of anyone between heights y0 and y1? */
+  /** Walls on a shelf go from the shelf up to the ceiling. */
+  const tallOnShelf = (c, v) => v >= rows && ['wall', 'secret'].includes(cell(c, v));
+  /** Is a shelf board (or a wall standing on a shelf) in cell (c, row) in the way of anyone between heights y0 and y1? */
   function shelfBetween(c, row, y0, y1) {
     for (let k = 1; k <= layers.length; k++) {
       const v = k * rows + row;
       if (cell(c, v) === 'void') continue;
       const top = h(c, v);
-      if (top > y0 + 1e-6 && top - shelfThickness < y1 - 1e-6) return true;
+      if ((top > y0 + 1e-6 || tallOnShelf(c, v)) && top - shelfThickness < y1 - 1e-6) return true;
     }
     return false;
   }
@@ -105,7 +109,7 @@ export function createNav(
       }
     }
     if (best < 0 || !isSurface(nc, best)) return -1;
-    if (who !== 'player' && ((cell(c, r) === 'door' && !doorOpen(c, row)) || (cell(nc, best) === 'door' && !doorOpen(nc, nrow)))) return -1;
+    if (who !== 'player' && ((cell(c, r) === 'door' && !doorOpen(c, r)) || (cell(nc, best) === 'door' && !doorOpen(nc, best)))) return -1;
     if (shelfBetween(nc, nrow, Math.max(bestH, h(nc, best)), Math.max(mine, bestH) + clearance)) return -1;
     return best;
   }
@@ -146,7 +150,7 @@ export function createNav(
         for (const v of column(nc, nrow)) if (h(nc, v) <= apex - 0.5 && (best < 0 || h(nc, v) > h(nc, best))) best = v;
         if (best < 0 || !isSurface(nc, best)) continue;
         if (shelfBetween(nc, nrow, h(nc, best), apex + 0.5)) continue;
-        if (clearFlight(c, row, nc, nrow)) out.push([nc, best]);
+        if (clearFlight(c, row, nc, nrow, apex)) out.push([nc, best]);
       }
     }
     return out;
@@ -165,7 +169,7 @@ export function createNav(
     }
     if (!isSurface(c, r)) return out;
     // A closed door: enemies can't go through those.
-    const shut = (nc, nr) => who !== 'player' && cell(nc, nr) === 'door' && !doorOpen(nc, nr % rows);
+    const shut = (nc, nr) => who !== 'player' && cell(nc, nr) === 'door' && !doorOpen(nc, nr);
     const add = (nc, nr, kind) => {
       if (!shut(nc, nr) && !out.some(([x, y]) => x === nc && y === nr)) out.push([nc, nr, kind]);
     };
@@ -182,13 +186,21 @@ export function createNav(
     return enemyMoveList(c, r, who, climbs).map(([nc, nr]) => [nc, nr]);
   }
 
-  /** Does a straight line between two cell centers (map rows) stay clear of walls? */
-  function clearFlight(c0, r0, c1, r1) {
+  /**
+   * Does a straight line between two cell centers (map rows) stay clear of
+   * walls? Walls, doors and secret walls on a shelf count too, if you'd fly
+   * up past the shelf (they go up to the ceiling).
+   */
+  function clearFlight(c0, r0, c1, r1, apex = Infinity) {
     const n = Math.ceil(Math.hypot(c1 - c0, r1 - r0) * 3);
     for (let i = 1; i < n; i++) {
       const c = Math.floor(c0 + 0.5 + ((c1 - c0) * i) / n);
       const r = Math.floor(r0 + 0.5 + ((r1 - r0) * i) / n);
       if (['wall', 'void', 'shelf', 'door', 'secret'].includes(cell(c, r))) return false; // a door has wall above it
+      for (let k = 1; k <= layers.length; k++) {
+        const v = k * rows + r;
+        if (['wall', 'door', 'secret'].includes(cell(c, v)) && h(c, v) - shelfThickness < apex) return false;
+      }
     }
     return true;
   }
@@ -230,12 +242,14 @@ export function createNav(
       const grow = row + 2 * dr;
       if (!inMap(gc, grow)) continue;
       const far = highest(gc, grow, hA + step);
-      const mid = cell(nc, nrow);
-      // The middle can't be taller than where you jump from (no jumping through blocks).
-      const midLow = h(nc, nrow) <= hA + step;
+      // What you jump over: the highest spot in the middle cell that isn't
+      // taller than where you jump from (no jumping through blocks), on the
+      // map or a floating shelf. Not a wall, outside or a tall cereal box.
+      const midV = highest(nc, nrow, hA + step);
+      const midOk = midV >= 0 && !['wall', 'void', 'shelf', 'secret'].includes(cell(nc, midV)) && !lockedDoor(nc, midV);
       const arc = hA + jumpHeight + clearance;
       const clear = ![[c, row], [nc, nrow], [gc, grow]].some(([x, y]) => shelfBetween(x, y, hA + step, arc));
-      if (far >= 0 && isSurface(gc, far) && !['wall', 'void', 'shelf', 'secret'].includes(mid) && !lockedDoor(nc, nrow) && midLow && clear) add(gc, far);
+      if (far >= 0 && isSurface(gc, far) && midOk && clear) add(gc, far);
     }
     return out;
   }
