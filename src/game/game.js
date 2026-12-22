@@ -583,6 +583,25 @@ export function createGame({ scene, input, hud, menu }) {
     return { k: CH.centerDamage + (CH.edgeDamage - CH.centerDamage) * t, center: false, edge };
   }
 
+  /**
+   * Is your aim on the center of an enemy or boss right now? Only for guns with
+   * direct hits, within the gun's range, and not through a wall or closed door.
+   * Uses the same test as the damage, so gold always means a center hit.
+   */
+  function aimOnCenter() {
+    if (!playing() || !lvl.built) return false;
+    const stats = guns.carried[guns.active.slot]?.stats;
+    if (!stats || stats.splashRadius || !stats.range) return false;
+    const { origin, dir } = player.aim();
+    const e = enemies.raycastEnemies(origin, dir);
+    const bb = boss.alive() ? boss.raycastBoss(origin, dir) : null;
+    const hit = (bb?.t ?? Infinity) < (e?.t ?? Infinity) ? bb : e;
+    if (!hit || hit.t > stats.range) return false;
+    if (raycast(origin, dir, lvl.built.colliders) < hit.t) return false;
+    const point = origin.map((o, i) => o + dir[i] * hit.t);
+    return centerFactor(point, dir, hit.enemy.pos, hit.enemy.half).center;
+  }
+
   /** Fire the gun in hand: flying shots (pellets, sprinkles, cream), or a baguette. */
   function shoot(stats) {
     const { origin, dir } = player.aim();
@@ -964,6 +983,7 @@ export function createGame({ scene, input, hud, menu }) {
       scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
       dash: player.dashInfo(),
       keys: [...lvl.keys],
+      aimCenter: aimOnCenter(),
       bombs: {
         count: bombCount(),
         carry: BOMB.carry,

@@ -75,6 +75,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16 fix: secret walls now look exactly like the wall around them; every one opens by walking into it, two shots (the first shows a crack) or a Cherry Bomb, and a switch is an optional extra; `secret` lines are only for switches.
 - Step 16b: Center hits: direct hits do 125% in the inner quarter of an enemy or boss (gold hit marker), down to 75% at the edge; explosions are unchanged.
 - Step 16b fix: the center is now the inner third (easier to hit), and damage drops further, to 60% at the edge.
+- Step 16b fix 2: the crosshair (and the sniper scope) turns gold while you're aimed at an enemy's or boss's center, within the gun's range and not through walls.
 
 ## Steps
 
