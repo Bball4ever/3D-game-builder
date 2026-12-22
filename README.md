@@ -66,6 +66,25 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `w` | **plays:** walk-in fridge floor (floor cells only). The longer you stay, the slower you get; enemies too | `g` | **plays:** grease spill (floor cells only). You barely grip and keep sliding |
 | `e` | **plays:** ice (floor cells only). Even slicker than grease, and enemies slide too: they speed up and turn slowly | | |
 
+**Floating shelves.** After the looks grid you can add a `layer:` block: a grid the same size as the map, then a `heights:` line and its own heights grid. Each cell that isn't a space is a floating shelf above the map, with its top at that height (in 2 m steps). You can walk under it and stand on it. Another `layer:` block stacks shelves above that one. In these grids every line is a row, so leave blank lines for rows with no shelf. For now shelves can hold floor `.`, enemies, pickups, clutter, checkpoints `C`, ladders `L` and toaster pads `T`. A shelf's top has to be at least 4 m above what's under it, and it can't sit over a wall, a door, a toaster pad, an icicle or the boss platform. The walls grow tall enough for a toaster pad on the highest shelf. Example (a 3-cell shelf 8 m up, with a Cherry Bomb on it, over map row 6):
+
+```
+layer:
+
+
+
+
+
+   .*.
+heights:
+
+
+
+
+
+   444
+```
+
 **Slows don't stack.** The fridge, frost vents and anything else that slows you each count on their own, and only the strongest one applies.
 
 **Keys and locked doors.** A locked door (`J` red heart, `N` blue star, `Q` yellow gingerbread man) is placed like a `D` and has its cookie-cutter shape on both faces. Until you pick up the matching key (`j`, `n` or `q`, a spinning cookie cutter), it stays shut for everyone and a banner tells you which cutter to find; after that it works like a normal door, opening for you while enemies only get through while it's open. One key opens every door of its color, and keys only last for the level. If you die, keys you held at your last checkpoint stay yours; ones picked up since then go back to their spots and their doors lock again. The Keys box under the par timer shows the cutters you hold. The checker works out what you can reach one key at a time: it fails a key that's behind its own door (or behind doors whose keys you can't get), a locked door with no key of its color, a key with no door, and any trap at each key stage, such as a pit you can drop into before you have a key whose only way out is that key's door. Settings are in the `keys` section of `src/config.js`.

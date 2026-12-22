@@ -128,11 +128,20 @@ export function modelToText(m, { legend = true } = {}) {
     section((r) => trim(m.looks[r].join('')));
   }
   // Floating shelf layers: in these grids every line is a row (a blank line is a row with no shelves).
+  // (Blank rows at the end are left out: the parser fills them in.)
+  const trimEnd = () => {
+    while (lines[lines.length - 1] === '') {
+      lines.pop();
+      rowLines.delete(lines.length + 1);
+    }
+  };
   for (const l of m.layers ?? []) {
     lines.push('', 'layer:');
     section((r) => l.map[r].join('').replace(/\s+$/, ''));
+    trimEnd();
     lines.push('heights:');
     section((r) => l.heights[r].map((h) => (h > 0 ? String(h) : ' ')).join('').replace(/\s+$/, ''));
+    trimEnd();
   }
   return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n) ?? null };
 }

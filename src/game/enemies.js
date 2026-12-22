@@ -603,7 +603,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const [lx, , lz] = flows.centerOf(land[0], land[1]);
     const rise = flows.heightOf(land[0], land[1]) - (e.pos[1] - e.half[1]);
     const time = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * rise))) / g;
-    e.flight = { v: [(lx - e.pos[0]) / time, (lz - e.pos[2]) / time], time: 0 };
+    e.flight = { v: [(lx - e.pos[0]) / time, (lz - e.pos[2]) / time], time: 0, land: [lx, lz], landY: flows.heightOf(land[0], land[1]), up: rise > 0.5 };
     e.vy = vy;
     e.grounded = false;
     t.pop();
@@ -615,6 +615,19 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function flightStep(e, dt) {
     const f = e.flight;
     f.time += dt;
+    // Going up to somewhere higher: rise clear of its edge first (so it can't
+    // clip the side of a counter or a floating shelf), then drift over and
+    // come down right on it.
+    const feet = e.pos[1] - e.half[1];
+    if (f.up) {
+      if (e.vy > 0 && feet < f.landY + 0.3) return;
+      const g = CONFIG.move.gravity;
+      const left = (e.vy + Math.sqrt(Math.max(0, e.vy * e.vy + 2 * g * (feet - f.landY)))) / g; // seconds until it's back down to the landing
+      const k = Math.min(1, dt / Math.max(left, dt));
+      moveAxis(e.pos, e.half, 0, (f.land[0] - e.pos[0]) * k, colliders);
+      moveAxis(e.pos, e.half, 2, (f.land[1] - e.pos[2]) * k, colliders);
+      return;
+    }
     if (moveAxis(e.pos, e.half, 0, f.v[0] * dt, colliders)) f.v[0] = 0;
     if (moveAxis(e.pos, e.half, 2, f.v[1] * dt, colliders)) f.v[1] = 0;
   }
