@@ -57,6 +57,7 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   await p.waitForTimeout(300);
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
+    window.game.input._setEnabled(true); // (mouse lock comes and goes headless)
   });
   const run = await p.evaluate(() => {
     const g = window.game;
