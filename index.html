@@ -276,6 +276,18 @@
               <button class="tab" data-btab="looks">Looks</button>
             </div>
             <p id="bTip" class="b-tip"></p>
+            <div id="bSecrets" class="b-secrets" hidden>
+              <p id="bSecretCount" class="b-secret-count"></p>
+              <label>Paint secret <select id="bSecretNum"></select></label>
+              <div class="b-secret-ways">Opens by:
+                <label><input type="checkbox" data-way="walk" /> walking into it</label>
+                <label><input type="checkbox" data-way="shoot" /> shooting it</label>
+                <label><input type="checkbox" data-way="bomb" /> a Cherry Bomb</label>
+                <label><input type="checkbox" data-way="switch" /> a switch</label>
+              </div>
+              <button id="bSwitchBtn">Place switch</button>
+              <p id="bSwitchAt" class="hint"></p>
+            </div>
             <div id="bPaletteList" class="b-palette-list"></div>
             <p class="hint">Left click or drag to paint. Right click to erase. Wheel to zoom; hold Space or the middle button and drag to move.</p>
           </div>

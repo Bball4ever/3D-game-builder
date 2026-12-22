@@ -241,6 +241,9 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       if (secretLines.has(n)) throw new LevelError(`${file}, line ${i + 1}: secret ${n} already has a line.`);
       const ways = new Set();
       let sw = null;
+      if (m[2].split(',').some((x) => x.trim() === 'switch')) {
+        throw new LevelError(`${file}, line ${i + 1}: secret ${n} opens by a switch, so it needs the switch's spot: write its column and row, like 'switch 12,5' (in the builder, use Place switch).`);
+      }
       for (const part of m[2].split(',').map((x) => x.trim())) {
         const w = /^(walk|shoot|bomb)$/.exec(part);
         const sm = /^switch\s+(\d+)$/.exec(part);
@@ -679,10 +682,16 @@ export function checkLevel(level, limits, moves = {}) {
   const without = new Map(secrets.map((sc) => [sc.n, keyStages(navWith(allSecrets.filter((n) => n !== sc.n))).reach]));
   const stashes = level.things.filter((t) => t.type === 'stash');
   const owners = new Map(stashes.map((t) => [t, secrets.filter((sc) => !without.get(sc.n).has(at(t))).map((sc) => sc.n)]));
+  const shared = new Set(); // secrets that lead into a room with another secret's way in
   for (const t of stashes) {
     const o = owners.get(t);
     if (!reach.has(at(t))) problems.push(`${level.where(t.row, t.col)}: the Secret Stash can't be reached, even with every secret wall open.`);
-    else if (o.length === 0) problems.push(`${level.where(t.row, t.col)}: this Secret Stash isn't behind a secret wall. Put it in the room behind one.`);
+    else if (o.length === 0 && !shut.reach.has(at(t))) {
+      // Behind secret walls, but more than one of them leads into its room.
+      const ways = secrets.filter((sc) => keyStages(navWith([sc.n])).reach.has(at(t))).map((sc) => sc.n);
+      ways.forEach((n) => shared.add(n));
+      problems.push(`${level.where(t.row, t.col)}: this Secret Stash's room has more than one secret wall into it (${ways.join(' and ')}). Give each secret its own room with its own stash.`);
+    } else if (o.length === 0) problems.push(`${level.where(t.row, t.col)}: this Secret Stash isn't behind a secret wall. Put it in the room behind one.`);
     else if (o.length > 1) problems.push(`${level.where(t.row, t.col)}: this Secret Stash is behind ${o.length} secret walls (${o.join(' and ')}). Put each stash behind just one.`);
   }
   for (const sc of secrets) {
@@ -696,7 +705,7 @@ export function checkLevel(level, limits, moves = {}) {
       problems.push(`${level.where(sc.switch.row, sc.switch.col)}: secret ${sc.n}'s switch can't be reached without opening secret ${sc.n} first.`);
     }
     const mine = stashes.filter((t) => owners.get(t).length === 1 && owners.get(t)[0] === sc.n).length;
-    if (mine === 0) problems.push(`${level.where(first.row, first.col)}: secret ${sc.n} needs a Secret Stash '$' in the room behind it.`);
+    if (mine === 0 && !shared.has(sc.n)) problems.push(`${level.where(first.row, first.col)}: secret ${sc.n} needs a Secret Stash '$' in the room behind it.`);
     if (mine > 1) problems.push(`${level.where(first.row, first.col)}: secret ${sc.n} has ${mine} Secret Stashes; put just one in its room.`);
   }
   if (secrets.length > (limits.maxSecrets ?? 9)) problems.push(`${level.file}: ${secrets.length} secrets; the limit is ${limits.maxSecrets ?? 9} per level.`);

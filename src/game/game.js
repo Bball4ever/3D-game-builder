@@ -345,13 +345,14 @@ export function createGame({ scene, input, hud, menu }) {
    */
   function placeStash(t, pos) {
     const S = SE.stash;
-    for (let i = 0; i < S.bombs; i++) pickups.spawn('bomb', pos);
-    for (let i = 0; i < S.ammo; i++) pickups.spawn('ammo', pos);
-    for (let i = 0; i < S.donuts; i++) pickups.spawn('donut', pos); // (no id: doesn't count as the level's donut)
+    const spread = SE.spread;
+    for (let i = 0; i < S.bombs; i++) pickups.spawn('bomb', pos, { spread });
+    for (let i = 0; i < S.ammo; i++) pickups.spawn('ammo', pos, { spread });
+    for (let i = 0; i < S.donuts; i++) pickups.spawn('donut', pos, { spread }); // (no id: doesn't count as the level's donut)
     if (lvl.custom) return;
     for (const kind of ['coinPile', 'gift']) {
       const id = `${level().file}|${t.id}|${kind}`;
-      if (!secretClaimed(id)) pickups.spawn(kind, pos, { id });
+      if (!secretClaimed(id)) pickups.spawn(kind, pos, { id, spread: 0.2 });
     }
   }
 

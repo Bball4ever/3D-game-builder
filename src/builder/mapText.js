@@ -15,16 +15,17 @@ export const LEGEND = level1
  * The editor's level: { name, par, bonus, theme, width, height,
  *   map[row][col] (a map symbol), heights[row][col] (digit 0-9),
  *   looks[row][col] (a looks letter or '.'),
- *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing }.
+ *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing,
+ *   secrets: { [n]: { ways: ['walk', ...], switch: { col, row } | null } } (0-based), how each secret wall opens }.
  */
-export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen' } = {}) {
+export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
   const map = [];
   for (let r = 0; r < height; r++) {
     const row = [];
     for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
     map.push(row);
   }
-  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors };
+  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors, secrets: cloneSecrets(secrets) };
 }
 
 /** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
@@ -41,8 +42,24 @@ function grid(width, height, value) {
   return Array.from({ length: height }, () => Array.from({ length: width }, () => value));
 }
 
+const cloneSecrets = (s) => Object.fromEntries(Object.entries(s ?? {}).map(([n, x]) => [n, { ways: [...x.ways], switch: x.switch ? { ...x.switch } : null }]));
+
 export function cloneModel(m) {
-  return { ...m, map: m.map.map((r) => [...r]), heights: m.heights.map((r) => [...r]), looks: m.looks.map((r) => [...r]) };
+  return { ...m, map: m.map.map((r) => [...r]), heights: m.heights.map((r) => [...r]), looks: m.looks.map((r) => [...r]), secrets: cloneSecrets(m.secrets) };
+}
+
+/** The first map row written to the file (rows that are all outside at the top are left out). */
+function firstRow(m) {
+  let r = 0;
+  while (r < m.height - 1 && m.map[r].every((ch) => ch === ' ')) r++;
+  return r;
+}
+
+/** The secret numbers that have wall cells in the map. */
+export function secretsInMap(m) {
+  const found = new Set();
+  for (const row of m.map) for (const ch of row) if (/[1-9]/.test(ch)) found.add(Number(ch));
+  return [...found].sort((a, b) => a - b);
 }
 
 /** A safe download name: 'Boss Rush #2!' -> 'boss-rush-2.txt'. */
@@ -69,13 +86,19 @@ export function modelToText(m, { legend = true } = {}) {
   lines.push(`par: ${m.par}, bonus ${m.bonus}`);
   if (m.theme && m.theme !== 'kitchen') lines.push(`theme: ${m.theme}`);
   if (m.doors) lines.push(`doors: open ${m.doors.open}, close ${m.doors.close}`);
+  // A 'secret' line for each secret wall in the map (a switch is written 1-based, like the parser reads it).
+  const top = firstRow(m);
+  for (const n of secretsInMap(m)) {
+    const s = m.secrets?.[n] ?? { ways: ['walk'], switch: null };
+    const ways = CONFIG.secrets.ways.filter((w) => s.ways.includes(w)).map((w) => (w === 'switch' && s.switch ? `switch ${s.switch.col + 1},${s.switch.row + 1 - top}` : w));
+    lines.push(`secret ${n}: ${ways.join(', ')}`);
+  }
   lines.push('');
   // Rows that are all outside at the top or bottom would be read as blank
   // lines, so leave them out of the file.
   const blank = (r) => m.map[r].every((ch) => ch === ' ');
-  let first = 0;
+  const first = top;
   let last = m.height - 1;
-  while (first < last && blank(first)) first++;
   while (last > first && blank(last)) last--;
   const rowLines = new Map(); // line number -> row
   const section = (rows) => {
@@ -113,6 +136,7 @@ export function textToModel(text) {
   let bonus = 0;
   let doors = null;
   let theme = 'kitchen';
+  const secrets = {};
   const parts = { map: [], heights: null, looks: null };
   let target = parts.map;
   lines.forEach((line, i) => {
@@ -142,6 +166,24 @@ export function textToModel(text) {
       theme = tm[1];
       return;
     }
+    if (/^secret\b/.test(t) && parts.map.length === 0) {
+      const how = "write a secret line like 'secret 1: walk, shoot, bomb, switch 12,5'";
+      const sm = /^secret\s+([1-9])\s*:\s*(.*)$/.exec(t);
+      if (!sm) throw new MapTextError(`Line ${i + 1}: ${how}.`);
+      const s = { ways: [], switch: null };
+      for (const part of sm[2].split(',').map((x) => x.trim()).filter(Boolean)) {
+        const sw = /^switch\s+(\d+)$/.exec(part);
+        if (sw) {
+          s.ways.push('switch');
+          s.switch = { col: Number(sw[1]) - 1, row: null };
+        } else if (/^\d+$/.test(part) && s.switch && s.switch.row === null) s.switch.row = Number(part) - 1;
+        else if (CONFIG.secrets.ways.includes(part)) s.ways.push(part);
+        else throw new MapTextError(`Line ${i + 1}: '${part}' isn't a way to open a secret: ${how}.`);
+      }
+      if (s.switch && s.switch.row === null) throw new MapTextError(`Line ${i + 1}: ${how}.`);
+      secrets[sm[1]] = s;
+      return;
+    }
     if (/^heights:\s*$/.test(t)) {
       target = parts.heights = [];
       return;
@@ -160,7 +202,7 @@ export function textToModel(text) {
   const height = parts.map.length;
   const width = Math.max(...parts.map.map((l) => l.text.length));
   if (width > maxSize || height > maxSize) throw new MapTextError(`This map is ${width}×${height} cells; the most is ${maxSize}×${maxSize}.`);
-  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors, theme });
+  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors, theme, secrets });
   m.map = parts.map.map(({ text: t, lineNo }) => {
     const row = t.padEnd(width, ' ').split('');
     row.forEach((ch, c) => {
@@ -202,6 +244,7 @@ export function textToModel(text) {
  */
 export function resizeModel(m, width, height, { wallEdges = true } = {}) {
   const out = blankModel(width, height, m);
+  for (const s of Object.values(out.secrets)) if (s.switch && (s.switch.col >= width || s.switch.row >= height)) s.switch = null;
   for (let r = 0; r < height; r++) {
     for (let c = 0; c < width; c++) {
       const inside = r < m.height && c < m.width;

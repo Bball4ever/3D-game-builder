@@ -39,6 +39,8 @@ const MARKERS = {
   key_red: '#ec2a38',
   key_blue: '#337af8',
   key_yellow: '#ffcc1f',
+  stash: '#ffd24a',
+  switch: '#c9ccd2',
 };
 
 /**

@@ -84,6 +84,7 @@ export const CONFIG = {
     coins: 30, // once per secret, ever (main levels only)
     maxedCoins: 30, // coins instead of the free upgrade when everything is maxed
     pileRadius: 1.2, // meters: walk this close to take the coin pile or the gift
+    spread: 0.5, // how far the stash's pile scatters, compared with coins popping out of an enemy
   },
   // Keys for locked doors: cookie cutters ('j' 'n' 'q' open 'J' 'N' 'Q').
   keys: {

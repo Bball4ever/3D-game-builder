@@ -147,12 +147,12 @@ export function createPickups(scene) {
    * Add a pickup. Drops pop out (`pop: true`); placed ones from the map sit
    * still and carry the map `id` so the game can remember they were taken.
    */
-  function spawn(kind, [x, y, z], { pop = true, id = null } = {}) {
+  function spawn(kind, [x, y, z], { pop = true, id = null, spread = 1 } = {}) {
     const mesh = pools[kind].pop() ?? kinds[kind].make();
     mesh.isPickable = false;
     mesh.setEnabled(true);
     const a = Math.random() * Math.PI * 2;
-    const s = pop ? CONFIG.coins.popSpeed * (0.4 + Math.random() * 0.6) : 0;
+    const s = pop ? CONFIG.coins.popSpeed * spread * (0.4 + Math.random() * 0.6) : 0;
     live.push({
       kind,
       id,
