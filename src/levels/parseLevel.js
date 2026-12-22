@@ -121,11 +121,13 @@ export const LOOK_PIECES = [
 ];
 
 /**
- * Symbols that can go in a floating shelf's grid (a 'layer:' block): shelf
- * floor, enemies, pickups, clutter, checkpoints, ladders and toaster pads.
- * A space is no shelf there.
+ * Symbols that can go in a floating shelf's grid (a 'layer:' block): all of
+ * them except the bosses (a boss fights on its platform on the floor). A
+ * space is no shelf there.
  */
-export const LAYER_SYMBOLS = ['.', ' ', 'm', 's', 'y', 'l', 'z', 'u', 'd', 'a', '*', 'j', 'n', 'q', 'R', '$', '=', 'f', 'O', 'H', 'C', 'L', 'T'];
+export const LAYER_SYMBOLS = Object.keys(SYMBOLS).filter((ch) => !SYMBOLS[ch].boss);
+/** Looks a floating shelf can have (its 'looks:' grid): stove burners, walk-in fridge floor, grease and ice. */
+export const LAYER_LOOKS = ['s', 'w', 'g', 'e'];
 
 /** Level themes: how a level looks ('theme:' line; kitchen is the default). */
 export const THEMES = ['kitchen', 'freezer'];
@@ -205,7 +207,11 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   let target = gridLines;
   lines.forEach((line, i) => {
     const trimmed = line.trim();
-    if (trimmed.startsWith('//')) return;
+    // (In a floating shelf's grids a row can start with a ramp, '//', after
+    // spaces, so only a line that starts with '//' is a comment there.)
+    const cur = layerBlocks[layerBlocks.length - 1];
+    const inLayerGrid = cur && [cur.gridLines, cur.heightLines, cur.lookLines].includes(target);
+    if (inLayerGrid ? line.startsWith('//') : trimmed.startsWith('//')) return;
     const nameMatch = /^name:\s*(.+)$/.exec(trimmed);
     if (nameMatch && gridLines.length === 0) {
       name = nameMatch[1].trim();
@@ -246,7 +252,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       // 'secret' line is only needed to give it a switch too. (Older lines that
       // list walk, shoot or bomb still read; those words change nothing.)
       const m = /^secret\s+([1-9])\s*:\s*(.*)$/.exec(trimmed);
-      const how = "write a secret line like 'secret 1: switch 12,5' (the secret's digit, then its switch's column,row)";
+      const how = "write a secret line like 'secret 1: switch 12,5' (the secret's digit, then its switch's column,row, and its shelf layer if it's on one: 'switch 12,5,1')";
       if (!m) throw new LevelError(`${file}, line ${i + 1}: ${how}.`);
       const n = Number(m[1]);
       if (secretLines.has(n)) throw new LevelError(`${file}, line ${i + 1}: secret ${n} already has a line.`);
@@ -258,8 +264,9 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       for (const part of parts) {
         const sm = /^switch\s+(\d+)$/.exec(part);
         if (/^(walk|shoot|bomb)$/.test(part)) continue;
-        if (sm && !sw) sw = { col: Number(sm[1]) - 1, row: null }; // the row comes next, after the comma
+        if (sm && !sw) sw = { col: Number(sm[1]) - 1, row: null, layer: 0 }; // the row comes next, after the comma
         else if (sw && sw.row === null && /^\d+$/.test(part)) sw.row = Number(part) - 1;
+        else if (sw && sw.row !== null && sw.layer === 0 && /^\d+$/.test(part)) sw.layer = Number(part); // on a floating shelf layer
         else throw new LevelError(`${file}, line ${i + 1}: '${part}' isn't something a secret line takes: ${how}.`);
       }
       if (sw && sw.row === null) throw new LevelError(`${file}, line ${i + 1}: give the switch's column and row, like 'switch 12,5'.`);
@@ -268,7 +275,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
     if (/^layer:\s*$/.test(trimmed)) {
       // A floating shelf layer: its grid starts on the very next line (blank lines are empty rows).
-      const b = { gridLines: [], heightLines: null, lineNo: i + 1 };
+      const b = { gridLines: [], heightLines: null, lookLines: null, lineNo: i + 1 };
       layerBlocks.push(b);
       target = b.gridLines;
       return;
@@ -283,15 +290,17 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       return;
     }
     if (/^looks:\s*$/.test(trimmed)) {
-      if (layer) throw new LevelError(`${file}, line ${i + 1}: floating shelves can't have a looks grid yet; put the map's 'looks:' before the first 'layer:'.`);
-      target = lookLines = [];
+      if (layer) {
+        if (layer.lookLines) throw new LevelError(`${file}, line ${i + 1}: this layer already has a looks grid. Start another one with 'layer:'.`);
+        target = layer.lookLines = [];
+      } else target = lookLines = [];
       return;
     }
-    const inLayer = layer && (target === layer.gridLines || target === layer.heightLines);
+    const inLayer = layer && (target === layer.gridLines || target === layer.heightLines || target === layer.lookLines);
     if (!inLayer && target.length === 0 && trimmed === '') return; // blank lines before a grid
     target.push({ text: line.replace(/\s+$/, ''), lineNo: i + 1 });
   });
-  for (const list of [gridLines, heightLines ?? [], lookLines ?? [], ...layerBlocks.flatMap((b) => [b.gridLines, b.heightLines ?? []])]) {
+  for (const list of [gridLines, heightLines ?? [], lookLines ?? [], ...layerBlocks.flatMap((b) => [b.gridLines, b.heightLines ?? [], b.lookLines ?? []])]) {
     while (list.length && list[list.length - 1].text === '') list.pop();
   }
   if (gridLines.length === 0) throw new LevelError(`${file}: no map grid found`);
@@ -412,6 +421,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   // that layer (a space is no shelf), with a heights grid for each shelf's top.
   // Layer k stacks above layer k - 1, cell by cell. A spot row (for navigation
   // and messages) on layer k is k * height + row.
+  const layersSoFar = [];
   const layers = layerBlocks.map((b, i) => {
     const k = i + 1;
     if (b.gridLines.length > height) {
@@ -427,18 +437,24 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         const sym = SYMBOLS[ch];
         if (!sym) throw new LevelError(`${where(k * height + row, col)}: unknown symbol '${ch}'. See the legend at the top of the file.`);
         if (!LAYER_SYMBOLS.includes(ch)) {
-          const name = PIECES.find((p) => p.sym === ch)?.name ?? `'${ch}'`;
-          throw new LevelError(`${where(k * height + row, col)}: ${name} ('${ch}') can't go on a floating shelf yet. Shelves can hold floor, enemies, pickups, clutter, checkpoints, ladders and toaster pads.`);
+          throw new LevelError(`${where(k * height + row, col)}: a boss ('${ch}') can't go on a floating shelf. Bosses fight on their platform on the floor.`);
         }
         rowCells.push(sym.cell);
+        const vrow = k * height + row;
+        if (sym.lock) locks.set(`${col},${vrow}`, sym.lock);
+        if (sym.secret) secretCells.set(`${col},${vrow}`, sym.secret);
         if (sym.thing) {
-          things.push({ type: sym.thing, col, row, layer: k, vrow: k * height + row, id: `${sym.thing}@${col},${row},${k}`, ...(sym.color && { color: sym.color }) });
+          things.push({ type: sym.thing, col, row, layer: k, vrow, id: `${sym.thing}@${col},${row},${k}`, ...(sym.color && { color: sym.color }) });
         }
-        // What's under a shelf has to hold it up from below: no outside, walls or doors.
-        const under = cells[row][col];
-        if (sym.cell !== 'void' && ['void', 'wall', 'door', 'secret'].includes(under)) {
-          const what = { void: 'outside the level', wall: 'a wall', door: 'a door', secret: 'a secret wall' }[under];
-          throw new LevelError(`${where(k * height + row, col)}: a floating shelf can't be over ${what}. Put it over floor.`);
+        // What's under a shelf has to hold it up from below: no outside, and no
+        // walls or doors (on the map or a lower shelf: they go up to the ceiling).
+        if (sym.cell !== 'void') {
+          const unders = [cells[row][col], ...layersSoFar.map((l) => l.cells[row][col])];
+          const under = unders.find((u, j) => (j === 0 && u === 'void') || ['wall', 'door', 'secret'].includes(u));
+          if (under) {
+            const what = { void: 'outside the level', wall: 'a wall', door: 'a door', secret: 'a secret wall' }[under];
+            throw new LevelError(`${where(vrow, col)}: a floating shelf can't be over ${what}${unders.indexOf(under) > 0 ? ' on a lower shelf' : ''}. Put it over floor.`);
+          }
         }
       }
       lcells.push(rowCells);
@@ -457,12 +473,37 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     });
     for (let row = 0; row < height; row++) {
       for (let col = 0; col < width; col++) {
-        if (lcells[row][col] !== 'void' && lheights[row][col] <= 0) {
+        // (Ramps and stairs get their height from their ends.)
+        if (!['void', 'ramp', 'stairs'].includes(lcells[row][col]) && lheights[row][col] <= 0) {
           throw new LevelError(`${where(k * height + row, col)}: give this shelf a height in shelf layer ${k}'s heights grid (how high its top is).`);
         }
       }
     }
-    return { cells: lcells, heights: lheights };
+    // Its looks: stove burners, walk-in fridge floor, grease and ice.
+    const llooks = lcells.map((r) => r.map(() => null));
+    const ll = b.lookLines ?? [];
+    if (ll.length > height) throw new LevelError(`${file}, line ${ll[height].lineNo}: shelf layer ${k}'s looks grid has ${ll.length} rows; the map has ${height}.`);
+    ll.forEach(({ text: line, lineNo }, row) => {
+      if (line.length > width) throw new LevelError(`${file}, line ${lineNo}, column ${width + 1}: shelf layer ${k}'s looks grid is wider than the map (${width} columns).`);
+      for (let col = 0; col < line.length; col++) {
+        const ch = line[col];
+        if (ch === ' ' || ch === '.') continue;
+        if (!LOOKS[ch]) throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: unknown look '${ch}'. Use ${Object.keys(LOOKS).join(' ')} (or '.').`);
+        if (!LAYER_LOOKS.includes(ch)) {
+          throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: a floating shelf can only have the looks ${LAYER_LOOKS.join(' ')} (stove, walk-in fridge floor, grease, ice), not '${ch}'.`);
+        }
+        const cell = lcells[row][col];
+        const fits = ch === 's' ? cell !== 'void' : ['floor', 'mixer', 'cooker', ...(ch === 'w' ? ['door'] : [])].includes(cell);
+        if (!fits) {
+          const what = { s: "a stove 's'", w: "walk-in fridge floor 'w'", g: "grease 'g'", e: "ice 'e'" }[ch];
+          throw new LevelError(`${file}, line ${lineNo}, column ${col + 1}: ${what} only goes on ${ch === 's' ? 'a shelf' : 'shelf floor cells'}; this one is ${cell === 'void' ? 'no shelf' : cell}.`);
+        }
+        llooks[row][col] = LOOKS[ch];
+      }
+    });
+    const layer = { cells: lcells, heights: lheights, looks: llooks };
+    layersSoFar.push(layer);
+    return layer;
   });
   /** What's at a spot (row = k * height + row on layer k). */
   const spotCell = (vrow, col) => {
@@ -474,6 +515,10 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     const k = Math.floor(vrow / height);
     return k === 0 ? heights[vrow][col] : layers[k - 1].heights[vrow % height][col];
   };
+  /** Each grid: the map (layer 0), then each floating shelf layer, with a safe cell lookup. */
+  const grids = [{ k: 0, cells, heights, looks }, ...layers.map((l, i) => ({ k: i + 1, ...l }))];
+  for (const g of grids) g.at = (r, c) => (r < 0 || c < 0 || r >= height || c >= width ? 'void' : g.cells[r][c]);
+  const whereSpot = where;
 
   const one = (type, symbol) => {
     const found = things.filter((t) => t.type === type);
@@ -495,7 +540,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     for (let col = 0; col < width; col++) {
       const cell = cells[row][col];
       if (cell === 'wall' || cell === 'void') continue;
-      if (row === exit.row && col === exit.col) continue;
+      if (!exit.layer && row === exit.row && col === exit.col) continue;
       for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         if (cellAt(row + dr, col + dc) === 'void') {
           throw new LevelError(`${where(row, col)}: this cell touches the outside. Close the level with '#' walls.`);
@@ -503,12 +548,14 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       }
     }
   }
+  // (An exit on a floating shelf goes against a wall on that shelf.)
+  const exitAt = grids[exit.layer ?? 0].at;
   const exitSides = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  if (!exitSides.some(([dr, dc]) => cellAt(exit.row + dr, exit.col + dc) === 'floor')) {
-    throw new LevelError(`${where(exit.row, exit.col)}: the exit 'E' needs a floor cell next to it.`);
+  if (!exitSides.some(([dr, dc]) => exitAt(exit.row + dr, exit.col + dc) === 'floor')) {
+    throw new LevelError(`${where(exit.vrow ?? exit.row, exit.col)}: the exit 'E' needs a floor cell next to it.`);
   }
-  if (!exitSides.some(([dr, dc]) => ['wall', 'void'].includes(cellAt(exit.row + dr, exit.col + dc)))) {
-    throw new LevelError(`${where(exit.row, exit.col)}: put the exit 'E' against a wall so it has a door.`);
+  if (!exitSides.some(([dr, dc]) => (exit.layer ? ['wall'] : ['wall', 'void']).includes(exitAt(exit.row + dr, exit.col + dc)))) {
+    throw new LevelError(`${where(exit.vrow ?? exit.row, exit.col)}: put the exit 'E' against a wall so it has a door.`);
   }
 
   const NAMES = { ladder: "ladder 'L'", ramp: "ramp '/'", stairs: "stairs 'B'" };
@@ -545,112 +592,153 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     }
   }
 
+  /**
+   * A landing spot in cell (r, c) on another layer than k that passes ok(h, j),
+   * the lowest or highest one: { h, vrow }, or null.
+   */
+  const otherSpot = (r, c, k, ok, pick) => {
+    if (r < 0 || r >= height || c < 0 || c >= width) return null;
+    let best = null;
+    for (let j = 0; j <= layers.length; j++) {
+      const v = j * height + r;
+      if (j === k || !spotLanding(v, c)) continue;
+      const h = spotHeight(v, c);
+      if (ok(h, j) && (!best || (pick === 'lowest' ? h < best.h : h > best.h))) best = { h, vrow: v };
+    }
+    return best;
+  };
+
   // Ramps and stairs: a straight run of '/' or 'B' cells, from a lower floor
   // cell at one end (the bottom) to a higher one at the other end (the top).
   const runs = [];
-  const done = new Set();
-  for (let row = 0; row < height; row++) {
-    for (let col = 0; col < width; col++) {
-      const kind = cells[row][col];
-      if ((kind !== 'ramp' && kind !== 'stairs') || done.has(`${col},${row}`)) continue;
-      // Every touching cell of the same kind belongs to this run.
-      const group = [[col, row]];
-      done.add(`${col},${row}`);
-      for (let i = 0; i < group.length; i++) {
-        const [c, r] = group[i];
-        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const key = `${c + dc},${r + dr}`;
-          if (cellAt(r + dr, c + dc) === kind && !done.has(key)) {
-            done.add(key);
-            group.push([c + dc, r + dr]);
+  for (const g of grids) {
+    // (Each layer on its own: its cells, heights and messages.)
+    const off = g.k * height;
+    const { cells, heights, at: cellAt } = g;
+    const isLanding = (r, c) => SURFACES.includes(cellAt(r, c)) && !CLIMBERS.includes(cellAt(r, c));
+    const where = (r, c) => whereSpot(off + r, c);
+    const done = new Set();
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const kind = cells[row][col];
+        if ((kind !== 'ramp' && kind !== 'stairs') || done.has(`${col},${row}`)) continue;
+        // Every touching cell of the same kind belongs to this run.
+        const group = [[col, row]];
+        done.add(`${col},${row}`);
+        for (let i = 0; i < group.length; i++) {
+          const [c, r] = group[i];
+          for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const key = `${c + dc},${r + dr}`;
+            if (cellAt(r + dr, c + dc) === kind && !done.has(key)) {
+              done.add(key);
+              group.push([c + dc, r + dr]);
+            }
           }
         }
-      }
-      const name = NAMES[kind];
-      // "this ramp needs" / "these stairs need"
-      const it = kind === 'ramp' ? { this: 'this ramp', s: 's', it: 'it', is: 'is' } : { this: 'these stairs', s: '', it: 'them', is: 'are' };
-      for (const [c, r] of group) {
-        if (heights[r][c] !== 0) {
-          throw new LevelError(`${where(r, c)}: leave the height blank on ${name} cells; they get their height from the floor cells at each end.`);
+        const name = NAMES[kind];
+        // "this ramp needs" / "these stairs need"
+        const it = kind === 'ramp' ? { this: 'this ramp', s: 's', it: 'it', is: 'is' } : { this: 'these stairs', s: '', it: 'them', is: 'are' };
+        for (const [c, r] of group) {
+          if (heights[r][c] !== 0) {
+            throw new LevelError(`${where(r, c)}: leave the height blank on ${name} cells; they get their height from the floor cells at each end.`);
+          }
         }
+        const sameRow = group.every(([, r]) => r === row);
+        const sameCol = group.every(([c]) => c === col);
+        if (!sameRow && !sameCol) {
+          throw new LevelError(`${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') bend${it.s} or ${it.is} more than one cell wide. Make ${it.it} one straight line of cells.`);
+        }
+        group.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        // Try each direction it could climb: the top is past one end, the bottom past the other.
+        const dirs = [];
+        if (sameRow) dirs.push([1, 0], [-1, 0]);
+        if (sameCol) dirs.push([0, 1], [0, -1]);
+        const options = [];
+        for (const [dc, dr] of dirs) {
+          const cellsUp = dc + dr > 0 ? group : [...group].reverse(); // bottom to top
+          const [bc, br] = cellsUp[0];
+          const [tc, tr] = cellsUp[cellsUp.length - 1];
+          const [bR, bC, tR, tC] = [br - dr, bc - dc, tr + dr, tc + dc];
+          const bOk = isLanding(bR, bC);
+          const tOk = isLanding(tR, tC);
+          if (bOk && tOk && heights[tR][tC] > heights[bR][bC] + 1e-6) {
+            options.push({ dc, dr, cellsUp, h0: heights[bR][bC], h1: heights[tR][tC] });
+            continue;
+          }
+          // An end on a floating shelf: only where this layer has no end that
+          // works there. The top can be the lowest higher shelf in the end cell;
+          // the bottom of a ramp on a shelf can be the highest lower spot.
+          if (bOk) {
+            const top = otherSpot(tR, tC, g.k, (h) => h > heights[bR][bC] + 1e-6, 'lowest');
+            if (top) options.push({ dc, dr, cellsUp, h0: heights[bR][bC], h1: top.h, topRow: top.vrow });
+          } else if (tOk && g.k > 0) {
+            const bottom = otherSpot(bR, bC, g.k, (h, j) => j < g.k && h < heights[tR][tC] - 1e-6, 'highest');
+            if (bottom) options.push({ dc, dr, cellsUp, h0: bottom.h, h1: heights[tR][tC], bottomRow: bottom.vrow });
+          }
+        }
+        if (options.length === 0) {
+          throw new LevelError(
+            `${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') need${it.s} a lower floor cell at one end and a higher floor cell at the other end, in line with ${it.it}.`,
+          );
+        }
+        if (options.length > 1) {
+          throw new LevelError(`${where(row, col)}: can't tell which way ${it.this} go${kind === 'ramp' ? 'es' : ''} up; there's a higher floor cell at both ends.`);
+        }
+        const { dc, dr, cellsUp, h0, h1, topRow, bottomRow } = options[0];
+        const n = cellsUp.length;
+        const rise = h1 - h0;
+        const angle = (Math.atan2(rise, n * cellSize) * 180) / Math.PI;
+        const most = kind === 'ramp' ? maxRampSlope : maxStairSlope;
+        if (angle > most + 1e-6) {
+          const need = Math.ceil(rise / (cellSize * Math.tan((most * Math.PI) / 180)) - 1e-9);
+          const short = n === 1 ? ' One cell is too short.' : '';
+          throw new LevelError(
+            `${where(cellsUp[0][1], cellsUp[0][0])}: too steep: ${it.this} climb${it.s} ${m(rise)} over ${m(n * cellSize)} (${Math.round(angle)}°); ` +
+              `the most is ${most}°.${short} Make ${it.it} at least ${need} cells long.`,
+          );
+        }
+        const run = { kind, cells: cellsUp, dc, dr, h0, h1, angle, layer: g.k, ...(topRow !== undefined && { topRow }), ...(bottomRow !== undefined && { bottomRow }) };
+        runs.push(run);
+        cellsUp.forEach(([c, r], i) => {
+          const base = h0 + (rise * i) / n;
+          const top = h0 + (rise * (i + 1)) / n;
+          heights[r][c] = (base + top) / 2;
+          links.set(`${c},${off + r}`, { dc, dr, base, top, kind, run, index: i, layer: g.k });
+        });
       }
-      const sameRow = group.every(([, r]) => r === row);
-      const sameCol = group.every(([c]) => c === col);
-      if (!sameRow && !sameCol) {
-        throw new LevelError(`${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') bend${it.s} or ${it.is} more than one cell wide. Make ${it.it} one straight line of cells.`);
-      }
-      group.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      // Try each direction it could climb: the top is past one end, the bottom past the other.
-      const dirs = [];
-      if (sameRow) dirs.push([1, 0], [-1, 0]);
-      if (sameCol) dirs.push([0, 1], [0, -1]);
-      const options = [];
-      for (const [dc, dr] of dirs) {
-        const cellsUp = dc + dr > 0 ? group : [...group].reverse(); // bottom to top
-        const [bc, br] = cellsUp[0];
-        const [tc, tr] = cellsUp[cellsUp.length - 1];
-        if (!isLanding(br - dr, bc - dc) || !isLanding(tr + dr, tc + dc)) continue;
-        const h0 = heights[br - dr][bc - dc];
-        const h1 = heights[tr + dr][tc + dc];
-        if (h1 > h0 + 1e-6) options.push({ dc, dr, cellsUp, h0, h1 });
-      }
-      if (options.length === 0) {
-        throw new LevelError(
-          `${where(row, col)}: ${it.this} ('${kind === 'ramp' ? '/' : 'B'}') need${it.s} a lower floor cell at one end and a higher floor cell at the other end, in line with ${it.it}.`,
-        );
-      }
-      if (options.length > 1) {
-        throw new LevelError(`${where(row, col)}: can't tell which way ${it.this} go${kind === 'ramp' ? 'es' : ''} up; there's a higher floor cell at both ends.`);
-      }
-      const { dc, dr, cellsUp, h0, h1 } = options[0];
-      const n = cellsUp.length;
-      const rise = h1 - h0;
-      const angle = (Math.atan2(rise, n * cellSize) * 180) / Math.PI;
-      const most = kind === 'ramp' ? maxRampSlope : maxStairSlope;
-      if (angle > most + 1e-6) {
-        const need = Math.ceil(rise / (cellSize * Math.tan((most * Math.PI) / 180)) - 1e-9);
-        const short = n === 1 ? ' One cell is too short.' : '';
-        throw new LevelError(
-          `${where(cellsUp[0][1], cellsUp[0][0])}: too steep: ${it.this} climb${it.s} ${m(rise)} over ${m(n * cellSize)} (${Math.round(angle)}°); ` +
-            `the most is ${most}°.${short} Make ${it.it} at least ${need} cells long.`,
-        );
-      }
-      const run = { kind, cells: cellsUp, dc, dr, h0, h1, angle };
-      runs.push(run);
-      cellsUp.forEach(([c, r], i) => {
-        const base = h0 + (rise * i) / n;
-        const top = h0 + (rise * (i + 1)) / n;
-        heights[r][c] = (base + top) / 2;
-        links.set(`${c},${r}`, { dc, dr, base, top, kind, run, index: i });
-      });
     }
   }
 
   // Doors sit in a 1-cell gap between two walls, with floor at the door's
   // height on both open sides.
   const doors = [];
-  for (let row = 0; row < height; row++) {
-    for (let col = 0; col < width; col++) {
-      if (cells[row][col] !== 'door') continue;
-      const lock = locks.get(`${col},${row}`) ?? null;
-      const D = lock ? `locked door '${KEY_COLORS[lock].door}'` : "door 'D'";
-      const wallsLR = cellAt(row, col - 1) === 'wall' && cellAt(row, col + 1) === 'wall';
-      const wallsUD = cellAt(row - 1, col) === 'wall' && cellAt(row + 1, col) === 'wall';
-      if (wallsLR === wallsUD) {
-        throw new LevelError(
-          `${where(row, col)}: a ${D} goes in a 1-cell gap between two walls: put '#' on both sides of it (left and right, or above and below) and nowhere else.`,
-        );
-      }
-      // The two open sides: above and below for a door between left and right walls.
-      const sides = wallsLR ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
-      for (const [dr, dc] of sides) {
-        const n = cellAt(row + dr, col + dc);
-        const level = SURFACES.includes(n) && n !== 'door' && !RAMPS_AND_STAIRS.includes(n) && Math.abs(heights[row + dr][col + dc] - heights[row][col]) < 0.01;
-        if (!level) {
-          throw new LevelError(`${where(row, col)}: a ${D} needs plain floor at its own height on both open sides (no wall, door, ramp or stairs).`);
+  for (const g of grids) {
+    const off = g.k * height;
+    const { cells, heights, at: cellAt } = g;
+    const where = (r, c) => whereSpot(off + r, c);
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        if (cells[row][col] !== 'door') continue;
+        const lock = locks.get(`${col},${off + row}`) ?? null;
+        const D = lock ? `locked door '${KEY_COLORS[lock].door}'` : "door 'D'";
+        const wallsLR = cellAt(row, col - 1) === 'wall' && cellAt(row, col + 1) === 'wall';
+        const wallsUD = cellAt(row - 1, col) === 'wall' && cellAt(row + 1, col) === 'wall';
+        if (wallsLR === wallsUD) {
+          throw new LevelError(
+            `${where(row, col)}: a ${D} goes in a 1-cell gap between two walls: put '#' on both sides of it (left and right, or above and below) and nowhere else.`,
+          );
         }
+        // The two open sides: above and below for a door between left and right walls.
+        const sides = wallsLR ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]];
+        for (const [dr, dc] of sides) {
+          const n = cellAt(row + dr, col + dc);
+          const level = SURFACES.includes(n) && n !== 'door' && !RAMPS_AND_STAIRS.includes(n) && Math.abs(heights[row + dr][col + dc] - heights[row][col]) < 0.01;
+          if (!level) {
+            throw new LevelError(`${where(row, col)}: a ${D} needs plain floor at its own height on both open sides (no wall, door, ramp or stairs).`);
+          }
+        }
+        doors.push({ col, row, axis: wallsLR ? 'x' : 'z', lock, layer: g.k, vrow: off + row }); // the panel runs along x (walls left and right) or z
       }
-      doors.push({ col, row, axis: wallsLR ? 'x' : 'z', lock }); // the panel runs along x (walls left and right) or z
     }
   }
 
@@ -658,7 +746,9 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   // on two opposite sides, floor at its height on the other two).
   const secrets = [];
   for (const [key, n] of secretCells) {
-    const [col, row] = key.split(',').map(Number);
+    const [col, vrow] = key.split(',').map(Number);
+    const row = vrow % height;
+    const { heights, at: cellAt } = grids[Math.floor(vrow / height)];
     const closed = (r, c) => ['wall', 'secret'].includes(cellAt(r, c));
     const lr = closed(row, col - 1) && closed(row, col + 1);
     const ud = closed(row - 1, col) && closed(row + 1, col);
@@ -669,7 +759,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     });
     if (!floorOk) {
       throw new LevelError(
-        `${where(row, col)}: a secret wall '${n}' goes in a wall line, like a door: wall (or more secret wall) on two opposite sides, and plain floor at its height on the other two.`,
+        `${where(vrow, col)}: a secret wall '${n}' goes in a wall line, like a door: wall (or more secret wall) on two opposite sides, and plain floor at its height on the other two.`,
       );
     }
     let s = secrets.find((x) => x.n === n);
@@ -677,19 +767,23 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       const sw = secretLines.get(n)?.switch ?? null;
       secrets.push((s = { n, cells: [], ways: ['walk', 'shoot', 'bomb', ...(sw ? ['switch'] : [])], switch: sw }));
     }
-    s.cells.push({ col, row, axis: lr ? 'x' : 'z' });
+    s.cells.push({ col, row, axis: lr ? 'x' : 'z', layer: Math.floor(vrow / height), vrow });
   }
   for (const [n, line] of secretLines) {
-    if (!secrets.some((s) => s.n === n)) throw new LevelError(`${file}, line ${line.lineNo}: there's no secret wall '${n}' in the map for this line.`);
+    if (!secrets.some((s) => s.n === n)) throw new LevelError(`${file}, line ${line.lineNo}: there's no secret wall '${n}' in the map or on a shelf for this line.`);
     const sw = line.switch;
-    if (sw && (sw.row < 0 || sw.row >= height || sw.col < 0 || sw.col >= width || cells[sw.row][sw.col] !== 'floor')) {
-      throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch at column ${sw.col + 1}, row ${sw.row + 1} must be on a plain floor cell.`);
+    if (sw && sw.layer > layers.length) throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch is on shelf layer ${sw.layer}, but this level has ${layers.length} shelf layer${layers.length === 1 ? '' : 's'}.`);
+    if (sw && (sw.row < 0 || sw.row >= height || sw.col < 0 || sw.col >= width || grids[sw.layer].cells[sw.row][sw.col] !== 'floor')) {
+      const on = sw.layer ? ` (shelf layer ${sw.layer})` : '';
+      throw new LevelError(`${file}, line ${line.lineNo}: secret ${n}'s switch at column ${sw.col + 1}, row ${sw.row + 1}${on} must be on a plain floor cell.`);
     }
   }
   secrets.sort((a, b) => a.n - b.n);
   // Which secret each Secret Stash is behind: the secret walls its room touches
   // (walking the room's cells, ignoring heights). The checker makes sure it's exactly one.
   for (const t of things.filter((x) => x.type === 'stash')) {
+    const off = (t.layer ?? 0) * height;
+    const gcells = grids[t.layer ?? 0].cells;
     const seen = new Set([`${t.col},${t.row}`]);
     const todo = [[t.col, t.row]];
     const touches = new Set();
@@ -701,14 +795,16 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         const k = `${nc},${nr}`;
         if (seen.has(k) || nr < 0 || nc < 0 || nr >= height || nc >= width) continue;
         seen.add(k);
-        if (secretCells.has(k)) touches.add(secretCells.get(k));
-        else if (!['wall', 'void', 'door'].includes(cells[nr][nc])) todo.push([nc, nr]);
+        const sk = `${nc},${off + nr}`;
+        if (secretCells.has(sk)) touches.add(secretCells.get(sk));
+        else if (!['wall', 'void', 'door'].includes(gcells[nr][nc])) todo.push([nc, nr]);
       }
     }
     if (touches.size === 1) t.secret = [...touches][0];
   }
   for (const s of secrets) {
-    if (s.switch) things.push({ type: 'switch', col: s.switch.col, row: s.switch.row, id: `switch@${s.n}`, secret: s.n });
+    const sw = s.switch;
+    if (sw) things.push({ type: 'switch', col: sw.col, row: sw.row, id: `switch@${s.n}`, secret: s.n, ...(sw.layer && { layer: sw.layer, vrow: sw.layer * height + sw.row }) });
   }
 
   return { name, file, par, theme, width, height, cells, heights, looks, layers, links, runs, things, start, exit, recipe, where, doors, doorTiming, secrets };
@@ -744,20 +840,24 @@ export function checkLevel(level, limits, moves = {}) {
   // Keys and locked doors. `held` is the key colors you have right now; the
   // player can't go through a locked door without its key.
   const held = new Set();
-  const lockAt = new Map(level.doors.filter((d) => d.lock).map((d) => [d.row * W + d.col, d.lock]));
+  const lockAt = new Map(level.doors.filter((d) => d.lock).map((d) => [vrow(d) * W + d.col, d.lock]));
   const locked = (c, r) => lockAt.has(r * W + c) && !held.has(lockAt.get(r * W + c));
   const keys = level.things.filter((t) => t.type === 'key');
   const colors = (set) => [...set].map((c) => KEY_COLORS[c].name).join(' and ');
 
   // Secrets: a nav where some secret walls are open (their cells count as floor).
   const secrets = level.secrets ?? [];
-  const secretOf = new Map(secrets.flatMap((sc) => sc.cells.map((c) => [c.row * W + c.col, sc.n])));
+  const secretOf = new Map(secrets.flatMap((sc) => sc.cells.map((c) => [vrow(c) * W + c.col, sc.n])));
+  /** What's at a spot (a map cell, or a cell on a floating shelf layer). */
+  const spotCell = (r, c) => (r < H ? level.cells[r]?.[c] : level.layers?.[Math.floor(r / H) - 1]?.cells[r % H]?.[c]);
   const navs = new Map();
   function navWith(open) {
     const id = [...open].sort().join(',');
     if (!navs.has(id)) {
-      const cells = level.cells.map((row, r) => row.map((cell, c) => (cell === 'secret' && open.includes(secretOf.get(r * W + c)) ? 'floor' : cell)));
-      navs.set(id, createNav({ ...level, cells }, { ...moves, locked }));
+      const opened = (grid, k) => grid.map((row, r) => row.map((cell, c) => (cell === 'secret' && open.includes(secretOf.get((k * H + r) * W + c)) ? 'floor' : cell)));
+      const cells = opened(level.cells, 0);
+      const layers = (level.layers ?? []).map((l, i) => ({ ...l, cells: opened(l.cells, i + 1) }));
+      navs.set(id, createNav({ ...level, cells, layers }, { ...moves, locked }));
     }
     return navs.get(id);
   }
@@ -767,7 +867,7 @@ export function checkLevel(level, limits, moves = {}) {
     held.clear();
     const stages = [];
     for (;;) {
-      const reach = nav.reachable(level.start.col, level.start.row, 'player');
+      const reach = nav.reachable(level.start.col, vrow(level.start), 'player');
       stages.push({ held: new Set(held), reach });
       const found = keys.filter((k) => reach.has(at(k)) && !held.has(k.color));
       if (!found.length) break;
@@ -808,7 +908,7 @@ export function checkLevel(level, limits, moves = {}) {
   for (const [color, info] of Object.entries(KEY_COLORS)) {
     const door = level.doors.find((d) => d.lock === color);
     const key = keys.find((k) => k.color === color);
-    if (door && !key) problems.push(`${level.where(door.row, door.col)}: the ${info.name} door '${info.door}' needs a ${info.name} cutter '${info.key}' somewhere in the level.`);
+    if (door && !key) problems.push(`${whereT(door)}: the ${info.name} door '${info.door}' needs a ${info.name} cutter '${info.key}' somewhere in the level.`);
     if (key && !door) problems.push(`${whereT(key)}: the ${info.name} cutter '${info.key}' has no ${info.name} door '${info.door}' to open.`);
   }
 
@@ -832,16 +932,17 @@ export function checkLevel(level, limits, moves = {}) {
   for (const sc of secrets) {
     const first = sc.cells[0];
     const w = without.get(sc.n);
-    const facing = sc.cells.some(({ col, row }) =>
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => w.has((row + dr) * W + col + dc) && level.cells[row + dr]?.[col + dc] !== 'secret'),
+    const facing = sc.cells.some((cl) =>
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => w.has((vrow(cl) + dr) * W + cl.col + dc) && spotCell(vrow(cl) + dr, cl.col + dc) !== 'secret'),
     );
-    if (!facing) problems.push(`${level.where(first.row, first.col)}: you can't get next to secret wall ${sc.n} while it's shut, so you could never open it.`);
-    if (sc.switch && !w.has(sc.switch.row * W + sc.switch.col)) {
-      problems.push(`${level.where(sc.switch.row, sc.switch.col)}: secret ${sc.n}'s switch can't be reached without opening secret ${sc.n} first.`);
+    if (!facing) problems.push(`${whereT(first)}: you can't get next to secret wall ${sc.n} while it's shut, so you could never open it.`);
+    const swRow = sc.switch && (sc.switch.layer ?? 0) * H + sc.switch.row;
+    if (sc.switch && !w.has(swRow * W + sc.switch.col)) {
+      problems.push(`${level.where(swRow, sc.switch.col)}: secret ${sc.n}'s switch can't be reached without opening secret ${sc.n} first.`);
     }
     const mine = stashes.filter((t) => owners.get(t).length === 1 && owners.get(t)[0] === sc.n).length;
-    if (mine === 0 && !shared.has(sc.n)) problems.push(`${level.where(first.row, first.col)}: secret ${sc.n} needs a Secret Stash '$' in the room behind it.`);
-    if (mine > 1) problems.push(`${level.where(first.row, first.col)}: secret ${sc.n} has ${mine} Secret Stashes; put just one in its room.`);
+    if (mine === 0 && !shared.has(sc.n)) problems.push(`${whereT(first)}: secret ${sc.n} needs a Secret Stash '$' in the room behind it.`);
+    if (mine > 1) problems.push(`${whereT(first)}: secret ${sc.n} has ${mine} Secret Stashes; put just one in its room.`);
   }
   if (secrets.length > (limits.maxSecrets ?? 9)) problems.push(`${level.file}: ${secrets.length} secrets; the limit is ${limits.maxSecrets ?? 9} per level.`);
 
@@ -863,7 +964,7 @@ export function checkLevel(level, limits, moves = {}) {
       held.clear();
       for (const c of keySet) held.add(c);
       const toRecipe = nav.canReachTo(level.recipe.col, vrow(level.recipe));
-      const toExit = nav.canReachTo(level.exit.col, level.exit.row);
+      const toExit = nav.canReachTo(level.exit.col, vrow(level.exit));
       const out = { toRecipe, toExit, ok: new Set([...toRecipe].filter((k) => toExit.has(k))) };
       for (const [c, after] of later) {
         for (const k of keys.filter((x) => x.color === c && after.ok.has(at(x)))) {
@@ -954,19 +1055,29 @@ export function checkLevel(level, limits, moves = {}) {
   const gap = moves.shelfGap ?? 4;
   const boss = level.things.find((t) => t.type === 'boss');
   const bossCells = boss ? bossPlatform(level, boss.col, boss.row).cells : new Set();
+  const lowRuns = new Set();
   layers.forEach((layer, i) => {
     const k = i + 1;
     for (let row = 0; row < H; row++) {
       for (let col = 0; col < W; col++) {
         if (layer.cells[row][col] === 'void') continue;
-        const top = layer.heights[row][col];
+        // Its lowest point (a floating ramp or stairs: the low end of the run,
+        // since its underside is flat).
+        const own = level.links.get(`${col},${k * H + row}`);
+        const run = own && own.kind !== 'ladder' ? own.run : null;
+        const top = run ? run.h0 : layer.heights[row][col];
         const here = level.where(k * H + row, col);
         // The highest thing under it: the floor (a ramp's high end) or a lower shelf.
-        const link = level.links.get(`${col},${row}`);
-        let below = link ? Math.max(link.top, link.base) : level.heights[row][col];
-        for (let j = 0; j < i; j++) if (layers[j].cells[row][col] !== 'void') below = Math.max(below, layers[j].heights[row][col]);
-        if (top - below < gap - 1e-6) {
-          problems.push(`${here}: this shelf is only ${Number((top - below).toFixed(1))} m above what's under it; its top needs to be at least ${gap} m above what's under it so everyone fits underneath.`);
+        const highest = (j, h) => {
+          const l = level.links.get(`${col},${j * H + row}`);
+          return l ? Math.max(l.top, l.base) : h; // (a ladder reaches up to its top)
+        };
+        let below = highest(0, level.heights[row][col]);
+        for (let j = 0; j < i; j++) if (layers[j].cells[row][col] !== 'void') below = Math.max(below, highest(j + 1, layers[j].heights[row][col]));
+        if (top - below < gap - 1e-6 && !(run && lowRuns.has(run))) {
+          if (run) lowRuns.add(run); // (once per run)
+          const what = run ? `the ${run.kind === 'ramp' ? 'floating ramp' : 'floating stairs'} here starts only` : 'this shelf is only';
+          problems.push(`${here}: ${what} ${Number((top - below).toFixed(1))} m above what's under it; its top needs to be at least ${gap} m above what's under it so everyone fits underneath.`);
         }
         const under = (type) => level.things.some((t) => t.type === type && t.col === col && t.row === row && (t.layer ?? 0) < k);
         const toasterUnder = level.cells[row][col] === 'toaster' || layers.slice(0, i).some((l) => l.cells[row][col] === 'toaster');

@@ -271,6 +271,11 @@ export const CONFIG = {
     // use their own minDistance and maxDistance instead.
     waitDistance: [4, 10],
     waitSpacing: 2,
+    // An enemy standing on the very edge of a floating shelf, with its middle
+    // already past it, still counts as on the shelf: it looks this far (m) to
+    // each side for a shelf spot within edgeStep m of its feet.
+    edgeReach: 0.75,
+    edgeStep: 0.6,
   },
 
   // Direct hits do more damage near the middle of an enemy or boss (as seen from

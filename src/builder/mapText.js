@@ -17,7 +17,7 @@ export const LEGEND = level1
  *   looks[row][col] (a looks letter or '.'),
  *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing,
  *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too,
- *   layers: [{ map[row][col], heights[row][col] }] floating shelf layers (a space is no shelf),
+ *   layers: [{ map[row][col], heights[row][col], looks[row][col] }] floating shelf layers (a space is no shelf),
  *     kept as they are until the builder can edit them }.
  */
 export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
@@ -53,7 +53,7 @@ export function cloneModel(m) {
     heights: m.heights.map((r) => [...r]),
     looks: m.looks.map((r) => [...r]),
     secrets: cloneSecrets(m.secrets),
-    layers: (m.layers ?? []).map((l) => ({ map: l.map.map((r) => [...r]), heights: l.heights.map((r) => [...r]) })),
+    layers: (m.layers ?? []).map((l) => ({ map: l.map.map((r) => [...r]), heights: l.heights.map((r) => [...r]), looks: (l.looks ?? grid(m.width, m.height, '.')).map((r) => [...r]) })),
   };
 }
 
@@ -64,10 +64,10 @@ function firstRow(m) {
   return r;
 }
 
-/** The secret numbers that have wall cells in the map. */
+/** The secret numbers that have wall cells in the map or on a floating shelf. */
 export function secretsInMap(m) {
   const found = new Set();
-  for (const row of m.map) for (const ch of row) if (/[1-9]/.test(ch)) found.add(Number(ch));
+  for (const grid of [m.map, ...(m.layers ?? []).map((l) => l.map)]) for (const row of grid) for (const ch of row) if (/[1-9]/.test(ch)) found.add(Number(ch));
   return [...found].sort((a, b) => a - b);
 }
 
@@ -99,7 +99,7 @@ export function modelToText(m, { legend = true } = {}) {
   const top = firstRow(m);
   for (const n of secretsInMap(m)) {
     const sw = m.secrets?.[n]?.switch;
-    if (sw) lines.push(`secret ${n}: switch ${sw.col + 1},${sw.row + 1 - top}`);
+    if (sw) lines.push(`secret ${n}: switch ${sw.col + 1},${sw.row + 1 - top}${sw.layer ? `,${sw.layer}` : ''}`);
   }
   lines.push('');
   // Rows that are all outside at the top or bottom would be read as blank
@@ -142,6 +142,11 @@ export function modelToText(m, { legend = true } = {}) {
     lines.push('heights:');
     section((r) => l.heights[r].map((h) => (h > 0 ? String(h) : ' ')).join('').replace(/\s+$/, ''));
     trimEnd();
+    if (l.looks?.some((row, r) => r >= first && r <= last && row.some((x) => x !== '.'))) {
+      lines.push('looks:');
+      section((r) => l.looks[r].join('').replace(/\.+$/, ''));
+      trimEnd();
+    }
   }
   return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n) ?? null };
 }
@@ -165,7 +170,10 @@ export function textToModel(text) {
   let target = parts.map;
   lines.forEach((line, i) => {
     const t = line.trim();
-    if (t.startsWith('//')) return;
+    // (A floating shelf's row can start with a ramp '//' after spaces: only a line starting with '//' is a comment there.)
+    const cur = parts.layers[parts.layers.length - 1];
+    const inLayerGrid = cur && [cur.map, cur.heights, cur.looks].includes(target);
+    if (inLayerGrid ? line.startsWith('//') : t.startsWith('//')) return;
     const nm = /^name:\s*(.+)$/.exec(t);
     if (nm && parts.map.length === 0) {
       name = nm[1].trim();
@@ -199,6 +207,7 @@ export function textToModel(text) {
         const sw = /^switch\s+(\d+)$/.exec(part);
         if (sw) s.switch = { col: Number(sw[1]) - 1, row: null };
         else if (/^\d+$/.test(part) && s.switch && s.switch.row === null) s.switch.row = Number(part) - 1;
+        else if (/^\d+$/.test(part) && s.switch && s.switch.layer === undefined) s.switch.layer = Number(part); // on a floating shelf
         else if (/^(walk|shoot|bomb)$/.test(part)) continue; // (older lines: every way works now)
         else throw new MapTextError(`Line ${i + 1}: '${part}' isn't something a secret line takes: ${how}.`);
       }
@@ -207,7 +216,7 @@ export function textToModel(text) {
       return;
     }
     if (/^layer:\s*$/.test(t)) {
-      const l = { map: [], heights: null };
+      const l = { map: [], heights: null, looks: null };
       parts.layers.push(l);
       target = l.map;
       return;
@@ -219,15 +228,15 @@ export function textToModel(text) {
       return;
     }
     if (/^looks:\s*$/.test(t)) {
-      if (layer) throw new MapTextError(`Line ${i + 1}: floating shelves can't have a looks grid yet; put the map's 'looks:' before the first 'layer:'.`);
-      target = parts.looks = [];
+      if (layer) target = layer.looks = [];
+      else target = parts.looks = [];
       return;
     }
     // (In a layer's grids every line is a row, blank ones too.)
     if (!layer && target.length === 0 && t === '') return;
     target.push({ text: line.replace(/\s+$/, ''), lineNo: i + 1 });
   });
-  for (const list of [parts.map, parts.heights ?? [], parts.looks ?? [], ...parts.layers.flatMap((l) => [l.map, l.heights ?? []])]) {
+  for (const list of [parts.map, parts.heights ?? [], parts.looks ?? [], ...parts.layers.flatMap((l) => [l.map, l.heights ?? [], l.looks ?? []])]) {
     while (list.length && list[list.length - 1].text === '') list.pop();
   }
   if (parts.map.length === 0) throw new MapTextError('No map grid found. Paste a whole level file, from its name line to the end of its map.');
@@ -283,6 +292,11 @@ export function textToModel(text) {
         if (!/[0-9]/.test(ch)) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: heights must be digits 0-9 (or '.'), not '${ch}'.`);
         return Number(ch);
       }, ' '),
+      looks: rowsOf(l.looks ?? [], 'looks grid', (ch, lineNo, c) => {
+        if (ch === ' ' || ch === '.') return '.';
+        if (!LOOKS[ch]) throw new MapTextError(`Line ${lineNo}, column ${c + 1}: unknown look '${ch}'.`);
+        return ch;
+      }, '.'),
     };
   });
   // Small maps grow to the smallest size the builder allows, with outside around them.
@@ -301,6 +315,7 @@ export function resizeModel(m, width, height, { wallEdges = true } = {}) {
   out.layers = (m.layers ?? []).map((l) => ({
     map: Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => (r < m.height && c < m.width ? l.map[r][c] : ' '))),
     heights: Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => (r < m.height && c < m.width ? l.heights[r][c] : 0))),
+    looks: Array.from({ length: height }, (_, r) => Array.from({ length: width }, (_, c) => (r < m.height && c < m.width ? l.looks?.[r]?.[c] ?? '.' : '.'))),
   }));
   for (const s of Object.values(out.secrets)) if (s.switch && (s.switch.col >= width || s.switch.row >= height)) s.switch = null;
   for (let r = 0; r < height; r++) {

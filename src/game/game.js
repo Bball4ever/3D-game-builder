@@ -549,6 +549,8 @@ export function createGame({ scene, input, hud, menu }) {
       toasterWait: CONFIG.enemies.toasterWait,
       waitDistance: CONFIG.enemies.waitDistance,
       waitSpacing: CONFIG.enemies.waitSpacing,
+      edgeReach: CONFIG.enemies.edgeReach,
+      edgeStep: CONFIG.enemies.edgeStep,
       // Can a waiting spot see you? A clear line through the level.
       sees: (from, to) => {
         const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];

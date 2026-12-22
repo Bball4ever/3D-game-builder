@@ -79,6 +79,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16b2: Moving accuracy: every gun has a spread that grows when you move, jump, climb, dash or fire fast and settles when you stop (each gun with its own numbers), a crosshair that opens to show it, an Accuracy upgrade for each gun, and a fight bot that waits for the spread to settle.
 - Step 16c: Stats: a Show stats toggle for health bars (name, health numbers and attack) and damage numbers (gold center, red kill, orange hazards), and a Stats page on the main menu with every gun, armor, bombs, you, and every enemy and boss.
 - Step 16d (1 of 3): floating shelves: `layer:` blocks in maps, shelves you can walk under and stand on (floor, enemies, pickups, clutter, checkpoints, ladders and toaster pads), enemies path over and under them, checker rules for headroom, walls count shelves, and a shelf with a Cherry Bomb on Level 2 reached by a toaster pad.
+- Step 16d (2 of 3): walls, doors, secrets (with switches on shelves), the exit, ramps and stairs, hazards and looks on floating shelves; stoves on shelves get burners but no ovens; a shelf with a door and a secret stash on Level 3, up stairs.
 
 ## Steps
 

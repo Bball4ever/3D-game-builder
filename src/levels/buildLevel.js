@@ -276,6 +276,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const cellHeight = (col, row, layer = 0) =>
     col >= 0 && row >= 0 && col < level.width && row < level.height ? grids[layer]?.heights[row][col] ?? 0 : 0;
   const rawLook = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
+  /** The look of a cell on a layer (on a floating shelf: its own looks grid, or null). */
+  const lookOn = (col, row, layer = 0) => (layer ? layers[layer - 1].looks?.[row]?.[col] ?? null : rawLook(col, row));
   const FLOOR_LOOKS = ['cold', 'grease', 'ice'];
   /** What a raised block looks like (fridge floors and grease take the block's look from a neighbor). */
   const lookAt = (col, row) => {
@@ -317,6 +319,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const sideHeight = (col, row) => {
     if (col < 0 || row < 0 || col >= level.width || row >= level.height) return Infinity;
     return level.cells[row][col] === 'wall' || level.cells[row][col] === 'void' ? Infinity : cellHeight(col, row);
+  };
+  /** The same, for a cell on floating shelf layer `layer` (its neighbors on that layer). */
+  const sideHeightOn = (col, row, layer) => {
+    if (!layer) return sideHeight(col, row);
+    if (col < 0 || row < 0 || col >= level.width || row >= level.height) return Infinity;
+    const cell = layers[layer - 1].cells[row][col];
+    return cell === 'wall' || cell === 'void' ? Infinity : cellHeight(col, row, layer);
   };
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // [dCol, dRow]
   /** A thin panel on the face of cell (col,row) facing (dc,dr), from y0 to y1. */
@@ -419,6 +428,26 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
+  // Stoves on floating shelves: burners on the board, but no oven (a thin
+  // shelf has no front for an oven door; ovens stay on solid counters).
+  for (const g of grids.slice(1)) {
+    for (let row = 0; row < level.height; row++) {
+      for (let col = 0; col < level.width; col++) {
+        if (lookOn(col, row, g.k) !== 'stove' || !['floor', 'toaster', 'ladder'].includes(g.cells[row][col])) continue;
+        const [x, , z] = cellCenter(col, row);
+        const h = g.heights[row][col];
+        burners.push({ col, row, layer: g.k, pos: [x, h, z] });
+        addBox('stoveTop', { width: CS, height: 0.04, depth: CS }, [x, h + 0.02, z], M.stoveTop, { collide: false });
+        const ring = MeshBuilder.CreateTorus('burner', { diameter: 1.4, thickness: 0.16, tessellation: 20 }, scene);
+        ring.position.set(x, h + 0.06, z);
+        merge(ring, M.burner);
+        const inner = MeshBuilder.CreateTorus('burner', { diameter: 0.7, thickness: 0.12, tessellation: 16 }, scene);
+        inner.position.set(x, h + 0.06, z);
+        merge(inner, M.burner);
+      }
+    }
+  }
+
   // Burner flames and warning glows: one hidden source mesh each, one instance per burner.
   if (burners.length) {
     const flameSrc = MeshBuilder.CreateCylinder('flame', { diameterTop: 0.5, diameterBottom: 1.5, height: 1, tessellation: 12, cap: Mesh.NO_CAP }, scene);
@@ -449,7 +478,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     .filter((t) => t.type === 'vent')
     .map((t) => {
       const [x, , z] = cellCenter(t.col, t.row);
-      return { col: t.col, row: t.row, pos: [x, cellHeight(t.col, t.row), z] };
+      return { col: t.col, row: t.row, layer: t.layer ?? 0, pos: [x, cellHeight(t.col, t.row, t.layer), z] };
     });
   if (vents.length) {
     const mistSrc = MeshBuilder.CreateCylinder('ventMist', { diameterTop: HZ.vent.radius * 2.2, diameterBottom: 1.1, height: 1, tessellation: 12, cap: Mesh.NO_CAP }, scene);
@@ -482,10 +511,10 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     .filter((t) => t.type === 'icicle')
     .map((t) => {
       const [x, , z] = cellCenter(t.col, t.row);
-      const y = cellHeight(t.col, t.row);
+      const y = cellHeight(t.col, t.row, t.layer);
       // Inside a walk-in fridge it hangs from the fridge's own lower ceiling.
-      const top = rawLook(t.col, t.row) === 'cold' ? y + HZ.fridge.ceilingHeight : wallHeight;
-      return { col: t.col, row: t.row, pos: [x, y, z], top };
+      const top = lookOn(t.col, t.row, t.layer ?? 0) === 'cold' ? y + HZ.fridge.ceilingHeight : wallHeight;
+      return { col: t.col, row: t.row, layer: t.layer ?? 0, pos: [x, y, z], top };
     });
   if (icicles.length) {
     const len = HZ.icicle.length;
@@ -580,20 +609,59 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
+  // Walls on floating shelves: cabinets from the shelf top up to the ceiling,
+  // with cabinet doors on the faces that look onto the shelf.
+  for (const g of grids.slice(1)) {
+    for (let row = 0; row < level.height; row++) {
+      let col = 0;
+      while (col < level.width) {
+        if (g.cells[row][col] !== 'wall') {
+          col++;
+          continue;
+        }
+        const h = g.heights[row][col];
+        const start = col;
+        while (col < level.width && g.cells[row][col] === 'wall' && g.heights[row][col] === h) col++;
+        const len = col - start;
+        const [x0, , z] = cellCenter(start, row);
+        const x = x0 + ((len - 1) * CS) / 2;
+        addBox('wall', { width: len * CS, height: wallHeight - h, depth: CS }, [x, (h + wallHeight) / 2, z], M.wall);
+      }
+    }
+    for (let row = 0; row < level.height; row++) {
+      for (let col = 0; col < level.width; col++) {
+        if (g.cells[row][col] !== 'wall') continue;
+        for (const [dc, dr] of SIDES) {
+          const nh = sideHeightOn(col + dc, row + dr, g.k);
+          if (nh === Infinity) continue;
+          const exitHere = level.exit.layer === g.k && level.exit.col === col + dc && level.exit.row === row + dr;
+          if (exitHere) continue;
+          facePanel(col, row, dc, dr, nh + 0.3, nh + counterTopY - 0.4, M.cabinetDoor);
+          facePanel(col, row, dc, dr, nh + counterTopY - 1.2, nh + counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
+          facePanel(col, row, dc, dr, nh + counterTopY - 0.3, nh + counterTopY, M.stone, { width: CS, out: 0.6 });
+          const upper0 = nh + counterTopY + 3.5;
+          facePanel(col, row, dc, dr, nh + counterTopY, upper0, M.backsplash, { width: CS, out: 0.02 });
+          if (upper0 + 2 < wallHeight) facePanel(col, row, dc, dr, upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), M.cabinetDoor);
+        }
+      }
+    }
+  }
+
   const mixers = []; // { pos, spinner }
   const cookers = []; // { pos, center, half, box, node, lid }
 
-  // Walk-in fridge floors (frosty, with the fridge's own ceiling) and grease spills.
-  for (let row = 0; row < level.height; row++) {
+  // Walk-in fridge floors (frosty, with the fridge's own ceiling) and grease
+  // spills, on the floor and on floating shelves.
+  for (const g of grids) for (let row = 0; row < level.height; row++) {
     for (let col = 0; col < level.width; col++) {
-      const look = rawLook(col, row);
-      if (!FLOOR_LOOKS.includes(look) || level.cells[row][col] === 'wall') continue;
+      const look = lookOn(col, row, g.k);
+      if (!FLOOR_LOOKS.includes(look) || g.cells[row][col] === 'wall') continue;
       const [x, , z] = cellCenter(col, row);
-      const y = cellHeight(col, row);
+      const y = cellHeight(col, row, g.k);
       if (look === 'cold') {
         addBox('frost', { width: CS, height: 0.03, depth: CS }, [x, y + 0.015, z], M.frost, { collide: false });
         // (A fridge door's doorway has the wall strip above its door instead.)
-        if (level.cells[row][col] !== 'door') addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
+        if (g.cells[row][col] !== 'door') addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
       } else if (look === 'ice') {
         // A glassy sheet of ice, a little wider than the cell so patches join up.
         addBox('ice', { width: CS * 1.02, height: 0.04, depth: CS * 1.02 }, [x, y + 0.02, z], M.ice, { collide: false });
@@ -705,7 +773,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     const corners = run.cells.map(([c, r]) => cellCenter(c, r));
     const xs = corners.map((p) => p[0]);
     const zs = corners.map((p) => p[2]);
-    const min = [Math.min(...xs) - CS / 2, 0, Math.min(...zs) - CS / 2];
+    // A run on a floating shelf is a sloped board; on the map it's solid down to the floor.
+    const bottom = run.layer ? run.h0 - L.shelfThickness : 0;
+    const min = [Math.min(...xs) - CS / 2, bottom, Math.min(...zs) - CS / 2];
     const max = [Math.max(...xs) + CS / 2, run.h1, Math.max(...zs) + CS / 2];
     const axis = ux !== 0 ? 0 : 2;
     const sign = ux !== 0 ? ux : uz;
@@ -717,7 +787,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     const cz = (min[2] + max[2]) / 2;
     const across = (w) => (axis === 0 ? { width: len, depth: w } : { width: w, depth: len });
     // A raised run sits on a block up to its bottom height.
-    if (run.h0 > 0) {
+    if (run.h0 > 0 && !run.layer) {
       const [bc, br] = run.cells[0];
       const look = lookAt(bc - run.dc, br - run.dr);
       addBox('runBase', { ...across(CS), height: run.h0 }, [cx, run.h0 / 2, cz], BODIES[look] ?? M.box, { collide: false });
@@ -757,13 +827,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     for (let row = 0; row < level.height; row++) {
       let col = 0;
       while (col < level.width) {
-        if (g.cells[row][col] === 'void') {
+        const board = (c) => !['void', 'ramp', 'stairs'].includes(g.cells[row][c]); // (ramps and stairs are their own sloped boards)
+        if (!board(col)) {
           col++;
           continue;
         }
         const h = g.heights[row][col];
         const start = col;
-        while (col < level.width && g.cells[row][col] !== 'void' && g.heights[row][col] === h) col++;
+        while (col < level.width && board(col) && g.heights[row][col] === h) col++;
         const len = col - start;
         const [x0, , z] = cellCenter(start, row);
         const x = x0 + ((len - 1) * CS) / 2;
@@ -866,7 +937,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   // door glows once you have the recipe.
   const { exit } = level;
   const [ex, , ez] = cellCenter(exit.col, exit.row);
-  const exitY = cellHeight(exit.col, exit.row);
+  const exitY = cellHeight(exit.col, exit.row, exit.layer);
+  const exitCells = grids[exit.layer ?? 0].cells;
   const doorPanels = [];
   const sides = [
     [-1, 0, 0, 1], // [dRow, dCol, x dir, z dir]: north is +Z
@@ -877,7 +949,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   for (const [dr, dc, sx, sz] of sides) {
     const r = exit.row + dr;
     const c = exit.col + dc;
-    const neighbor = r < 0 || c < 0 || r >= level.height || c >= level.width ? 'void' : level.cells[r][c];
+    const neighbor = r < 0 || c < 0 || r >= level.height || c >= level.width ? 'void' : exitCells[r][c];
     if (!['wall', 'void'].includes(neighbor)) continue;
     const px = ex + sx * (CS / 2 - 0.1);
     const pz = ez + sz * (CS / 2 - 0.1);
@@ -899,11 +971,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   // movement, shots and sight, and an open one blocks nothing.
   const DR = CONFIG.doors;
   const passable = new Set(); // doors enemies can walk through right now (open ones)
-  const doors = (level.doors ?? []).map(({ col, row, axis, lock = null }) => {
+  const doors = (level.doors ?? []).map(({ col, row, axis, lock = null, layer = 0 }) => {
     const [x, , z] = cellCenter(col, row);
-    const y0 = cellHeight(col, row);
+    const y0 = cellHeight(col, row, layer);
     // A walk-in fridge's door is as tall as the fridge's own ceiling.
-    const fridgeDoor = rawLook(col, row) === 'cold';
+    const fridgeDoor = lookOn(col, row, layer) === 'cold';
     const h = Math.min(fridgeDoor ? HZ.fridge.ceilingHeight : DR.height, wallHeight - y0 - 1);
     const above = wallHeight - y0 - h;
     addBox('doorLintel', { width: CS, height: above, depth: CS }, [x, y0 + h + above / 2, z], M.wall);
@@ -945,10 +1017,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     // as the wall above it lets it).
     const slide = Math.min(h, wallHeight - y0 - h);
     let amount = 0;
-    const key = row * level.width + col;
+    const key = (layer * level.height + row) * level.width + col; // (its spot, for pathfinding)
     return {
       col,
       row,
+      layer,
       axis,
       lock,
       pos: [x, y0, z],
@@ -985,9 +1058,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   M.secretCrack ??= Object.assign(new StandardMaterial('secretCrackMat', scene), { diffuseColor: new Color3(...SE.crackColor), specularColor: new Color3(0, 0, 0) });
   const secretMats = { wall: M.wall, door: M.cabinetDoor, crack: M.secretCrack, stone: M.stone, backsplash: M.backsplash };
   const secrets = (level.secrets ?? []).map((sc) => {
-    const cells = sc.cells.map(({ col, row, axis }) => {
+    const cells = sc.cells.map(({ col, row, axis, layer = 0 }) => {
       const [x, , z] = cellCenter(col, row);
-      const y0 = cellHeight(col, row);
+      const y0 = cellHeight(col, row, layer);
       const tall = wallHeight - y0;
       const node = new TransformNode(`secret${sc.n}@${col},${row}`, scene);
       node.parent = root; // (built at the origin, then merged and moved into place)
@@ -1013,16 +1086,26 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           const pz = uz * (CS / 2 + out / 2) + (ux !== 0 ? along : 0);
           return part(size, [px, (ya + yb) / 2 - y0, pz], material);
         };
-        const nh = sideHeight(col + dc, row + dr);
+        const nh = sideHeightOn(col + dc, row + dr, layer);
         if (nh === Infinity) continue;
-        if (nh < counterTopY - 1) {
+        if (layer) {
+          // On a shelf: the same cabinets as the shelf walls (see above).
+          panel(nh + 0.3, nh + counterTopY - 0.4, secretMats.door);
+          panel(nh + counterTopY - 1.2, nh + counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
+          panel(nh + counterTopY - 0.3, nh + counterTopY, secretMats.stone, { width: CS, out: 0.6 });
+          const up0 = nh + counterTopY + 3.5;
+          panel(nh + counterTopY, up0, secretMats.backsplash, { width: CS, out: 0.02 });
+          if (up0 + 2 < wallHeight) panel(up0 + 0.2, Math.min(up0 + 7, wallHeight - 0.3), secretMats.door);
+        } else if (nh < counterTopY - 1) {
           panel(nh + 0.3, counterTopY - 0.4, secretMats.door);
           panel(counterTopY - 1.2, counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
           panel(counterTopY - 0.3, counterTopY, secretMats.stone, { width: CS, out: 0.6 });
         }
-        const upper0 = Math.max(nh, counterTopY) + 3.5;
-        panel(Math.max(nh, counterTopY), upper0, secretMats.backsplash, { width: CS, out: 0.02 });
-        if (upper0 + 2 < wallHeight) panel(upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), secretMats.door);
+        if (!layer) {
+          const upper0 = Math.max(nh, counterTopY) + 3.5;
+          panel(Math.max(nh, counterTopY), upper0, secretMats.backsplash, { width: CS, out: 0.02 });
+          if (upper0 + 2 < wallHeight) panel(upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), secretMats.door);
+        }
         // The crack: three thin dark zigzag strokes near the floor, just proud of the face.
         const stroke = (a, y, len, tilt) => {
           const m = panel(nh + y - len / 2, nh + y + len / 2, secretMats.crack, { width: 0.05, out: 0.12, along: a });
@@ -1047,13 +1130,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       node.position.set(x, y0, z);
       const box = makeBox([x - CS / 2, y0, z - CS / 2], [x + CS / 2, wallHeight, z + CS / 2]);
       colliders.push(box);
-      return { col, row, node, box, y0, tall, crack, pos: [x, y0, z] };
+      return { col, row, layer, node, box, y0, tall, crack, pos: [x, y0, z] };
     });
     // The switch: a bottle cap set into the floor that sinks when you step on it.
     let sw = null;
     if (sc.switch) {
       const [x, , z] = cellCenter(sc.switch.col, sc.switch.row);
-      const y = cellHeight(sc.switch.col, sc.switch.row);
+      const y = cellHeight(sc.switch.col, sc.switch.row, sc.switch.layer);
       M.bottleCap ??= Object.assign(new StandardMaterial('bottleCapMat', scene), { diffuseColor: new Color3(...SE.capColor), specularColor: new Color3(0.5, 0.5, 0.5) });
       const cap = MeshBuilder.CreateCylinder('secretSwitch', { diameter: SE.switchSize, height: 0.08, tessellation: 18 }, scene);
       cap.material = M.bottleCap;
@@ -1097,9 +1180,15 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       setAmount(a) {
         amount = Math.min(1, Math.max(0, a));
         for (const c of cells) {
-          c.node.position.y = c.y0 - amount * c.tall;
           c.node.setEnabled(amount < 1);
-          c.box.max[1] = c.y0 + c.tall * (1 - amount);
+          if (c.layer) {
+            // On a floating shelf it rises into the ceiling (there's no floor for it to sink into).
+            c.node.position.y = c.y0 + amount * c.tall;
+            c.box.min[1] = c.y0 + c.tall * amount;
+          } else {
+            c.node.position.y = c.y0 - amount * c.tall;
+            c.box.max[1] = c.y0 + c.tall * (1 - amount);
+          }
         }
       },
     };
@@ -1156,7 +1245,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   // Who can move between which cells (enemy pathfinding uses this).
   // (The builder's 3D view has no enemies walking around, so it skips this.)
   // (Its own copy of the cells, so an opened secret wall can become floor for this run.)
-  const navLevel = { ...level, cells: level.cells.map((r) => r.slice()) };
+  const navLevel = { ...level, cells: level.cells.map((r) => r.slice()), layers: layers.map((l) => ({ ...l, cells: l.cells.map((r) => r.slice()) })) };
   const nav = preview ? null : createNav(navLevel, { ...NAV_OPTIONS, doorOpen: (c, r) => passable.has(r * level.width + c) });
 
   // Start position and facing: look away from the exit.
@@ -1178,7 +1267,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     secrets,
     /** Enemies (and the flow field) can walk through secret `n` from now on. */
     openSecretForNav(n) {
-      for (const c of secrets.find((s) => s.n === n)?.cells ?? []) navLevel.cells[c.row][c.col] = 'floor';
+      for (const c of secrets.find((s) => s.n === n)?.cells ?? []) (c.layer ? navLevel.layers[c.layer - 1].cells : navLevel.cells)[c.row][c.col] = 'floor';
     },
     vents,
     icicles,
@@ -1186,9 +1275,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     floorLookAt(x, z, feet) {
       const [c, r] = cellOf(x, z);
       if (c < 0 || r < 0 || c >= level.width || r >= level.height) return null;
-      const look = rawLook(c, r);
-      if (!FLOOR_LOOKS.includes(look) || Math.abs(feet - cellHeight(c, r)) > 0.5) return null;
-      return look;
+      // (On the map or the floating shelf you're standing on.)
+      for (const g of grids) {
+        if (g.k && g.cells[r][c] === 'void') continue;
+        const look = lookOn(c, r, g.k);
+        if (FLOOR_LOOKS.includes(look) && Math.abs(feet - cellHeight(c, r, g.k)) <= 0.5) return look;
+      }
+      return null;
     },
     wallHeight,
     cellHeight,
@@ -1197,7 +1290,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       const [c, r] = cellOf(x, z);
       return cellHeight(c, r);
     },
-    start: { pos: [sx, cellHeight(level.start.col, level.start.row), sz], yaw: startYaw },
+    start: { pos: [sx, cellHeight(level.start.col, level.start.row, level.start.layer), sz], yaw: startYaw },
     exit: {
       pos: [ex, exitY, ez],
       setOpen(open) {
