@@ -44,7 +44,8 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `L` | ladder (on the low cell, against one higher cell) | `T` | toaster pad (launches you about 9 m) |
 | `/` | cutting board ramp (a straight line of cells) | `B` | cookbook stairs (a straight line of cells) |
 | `X` | mixer (spinning blades hurt and knock you back) | `U` | pressure cooker (shoot it and it blows up) |
-| `D` | door (in a 1-cell gap between two walls; slides up when you come close) | | |
+| `D` | door (in a 1-cell gap between two walls; slides up when you come close) | `J` `N` `Q` | locked door, red heart / blue star / yellow gingerbread man (placed like `D`; opens only once you have the matching key) |
+| `j` `n` `q` | cookie-cutter key, red heart / blue star / yellow gingerbread man (opens every locked door of its color) | | |
 | `V` | frost vent: puffs freezing air on a timer (a thin wisp of mist first); anyone in the puff slows to 30% for 1.5 s | `I` | icicle: hangs from the ceiling; when you come within 3 m it shakes and its shadow shows on the floor, then it drops (25 damage to anyone under it) and grows back after 10 s |
 
 **Theme.** A map can have a `theme: freezer` line under the par line for the freezer look: frosty steel shelving, pale blue tiles and a cold light. Without it a level uses the kitchen look. The theme colors are in the `themes` section of `src/config.js`, and the worlds (names and their levels) in its `worlds` section.
@@ -65,6 +66,8 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `e` | **plays:** ice (floor cells only). Even slicker than grease, and enemies slide too: they speed up and turn slowly | | |
 
 **Slows don't stack.** The fridge, frost vents and anything else that slows you each count on their own, and only the strongest one applies.
+
+**Keys and locked doors.** A locked door (`J` red heart, `N` blue star, `Q` yellow gingerbread man) is placed like a `D` and has its cookie-cutter shape on both faces. Until you pick up the matching key (`j`, `n` or `q`, a spinning cookie cutter), it stays shut for everyone and a banner tells you which cutter to find; after that it works like a normal door, opening for you while enemies only get through while it's open. One key opens every door of its color, and keys only last for the level. If you die, keys you held at your last checkpoint stay yours; ones picked up since then go back to their spots and their doors lock again. The Keys box under the par timer shows the cutters you hold. The checker works out what you can reach one key at a time: it fails a key that's behind its own door (or behind doors whose keys you can't get), a locked door with no key of its color, a key with no door, and any trap at each key stage, such as a pit you can drop into before you have a key whose only way out is that key's door. Settings are in the `keys` section of `src/config.js`.
 
 **Doors.** A `D` goes in a 1-cell gap with a wall on both sides (left and right, or above and below) and plain floor at the same height on the two open sides. It slides up when you get within `openDistance` (4 m) and slides back down `closeDelay` (3 s) after you leave, both in the `doors` section of `src/config.js`. It never closes on you or an enemy standing in the doorway. A closed door blocks you, shots, crumbs, blasts and enemy sight. Enemies can't open doors, so pathfinding, the reachability check and the trap check treat a door as open for you and shut for enemies. A custom level can set its own timing with a `doors: open 4, close 3` line under the par line (meters, then seconds, within the config's limits); the main levels always use the config. Put `w` in the looks grid on a door into a walk-in fridge to give it the fridge look.
 
@@ -126,7 +129,8 @@ npm run dev
 | `src/game/boss.js` | What every boss shares: its platform, starting the fight, health bar, damage, phase 2, walking, picking attacks, contact damage and resetting when you die. |
 | `src/game/bosses/` | One file per boss with its look and attacks: `burntLoaf.js` (rolling pins, shockwave slams, calling Moldy Dough) and `fruitcake.js` (fruit lobs with landing markers, frost slams and patches, calling a Sprinkle Swarm). Their numbers are in the `boss` and `fruitcake` sections of `src/config.js`. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
-| `src/game/pickups.js` | Coins, healing donuts, ammo and Cherry Bombs. |
+| `src/game/pickups.js` | Coins, healing donuts, ammo, Cherry Bombs and cookie-cutter keys. |
+| `src/game/cutters.js` | The cookie-cutter shapes (red heart, blue star, yellow gingerbread man) for keys and locked doors. |
 | `src/game/wallet.js` | Coin total, saved to `localStorage`. |
 | `src/player/playerController.js` | First-person movement: velocity, gravity, ground check, jump, stepping up small ledges, walking slopes, sliding off steep ones, auto-climbing ladders, toaster launches, dashing. |
 | `src/physics/collision.js` | Box collision and ray tests. No Babylon dependency. |

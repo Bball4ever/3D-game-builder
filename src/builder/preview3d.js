@@ -36,6 +36,9 @@ const MARKERS = {
   donut: '#ff8fb8',
   ammo: '#9aa3b2',
   bomb: '#d7263d',
+  key_red: '#ec2a38',
+  key_blue: '#337af8',
+  key_yellow: '#ffcc1f',
 };
 
 /**
@@ -147,9 +150,10 @@ export function createPreview(host) {
     rowOffset = offset;
     markers = [];
     for (const thing of level.things) {
-      if (!MARKERS[thing.type]) continue; // exit, recipe and checkpoints are built by buildLevel
+      const kind = thing.color ? `${thing.type}_${thing.color}` : thing.type; // keys come in colors
+      if (!MARKERS[kind]) continue; // exit, recipe and checkpoints are built by buildLevel
       const [x, , z] = cellCenter(thing.col, thing.row);
-      const m = baseFor(thing.type).createInstance(`m:${thing.type}`);
+      const m = baseFor(kind).createInstance(`m:${kind}`);
       const h = level.heights[thing.row][thing.col] + (FLYING_TYPES.includes(thing.type) ? 4 : 0);
       m.position.set(x, h + (m.sourceMesh ?? m).getBoundingInfo().boundingBox.extendSize.y, z);
       m.isPickable = false;

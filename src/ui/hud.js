@@ -9,6 +9,15 @@ const DAMAGE_MARKERS = 4;
  * goal, banner, red hurt flash and damage-direction markers.
  */
 /** Seconds as m:ss. */
+// Little cookie-cutter outlines for the Keys box (red heart, blue star, yellow gingerbread man).
+const KEY_SHAPES = {
+  red: 'M13 22 C4 15 2 11 2 7.5 A5 5 0 0 1 13 6 A5 5 0 0 1 24 7.5 C24 11 22 15 13 22 Z',
+  blue: 'M13 2 L15.8 9.6 L24 9.8 L17.5 14.8 L19.8 22.6 L13 18 L6.2 22.6 L8.5 14.8 L2 9.8 L10.2 9.6 Z',
+  yellow: 'M10.5 8 A4 4 0 1 1 15.5 8 L22 9 L22.5 12 L17 12.5 L17.5 16 L21 23 L17.5 24 L13 18 L8.5 24 L5 23 L8.5 16 L9 12.5 L3.5 12 L4 9 Z',
+};
+const keyRgb = (c) => `rgb(${CONFIG.keys.colors[c].map((v) => Math.round(v * 255)).join(',')})`;
+const keyIcon = (c) => `<svg viewBox="0 0 26 26" data-key="${c}"><path d="${KEY_SHAPES[c]}" stroke="${keyRgb(c)}"/></svg>`;
+
 export function formatTime(seconds) {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -38,6 +47,8 @@ export function createHud() {
   const bossName = $('bossName');
   const bossFill = $('bossFill');
   const dashBox = $('dashBox');
+  const keyBox = $('keyBox');
+  const keyIcons = $('keyIcons');
   const dashRing = $('dashRing');
   const dashText = $('dashText');
   const bombBox = $('bombBox');
@@ -71,7 +82,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [] }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -134,6 +145,13 @@ export function createHud() {
           if (bombs.charge !== null) throwArc.style.setProperty('--k', k);
           throwArc.classList.toggle('full', bombs.charge === 1);
         }
+      }
+      // Keys: the cookie cutters you hold in this level, in color.
+      const keyList = keys.join(',');
+      if (shown.keys !== keyList) {
+        shown.keys = keyList;
+        keyBox.hidden = keys.length === 0;
+        keyIcons.innerHTML = keys.map((c) => keyIcon(c)).join('');
       }
       set(coinText, 'coins', String(coins));
       set(goalText, 'goal', goal);

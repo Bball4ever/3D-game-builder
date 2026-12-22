@@ -23,6 +23,12 @@ export const SYMBOLS = {
   d: { cell: 'floor', thing: 'donut' },
   a: { cell: 'floor', thing: 'ammo' },
   '*': { cell: 'floor', thing: 'bomb' },
+  j: { cell: 'floor', thing: 'key', color: 'red' },
+  n: { cell: 'floor', thing: 'key', color: 'blue' },
+  q: { cell: 'floor', thing: 'key', color: 'yellow' },
+  J: { cell: 'door', lock: 'red' },
+  N: { cell: 'door', lock: 'blue' },
+  Q: { cell: 'door', lock: 'yellow' },
   L: { cell: 'ladder' },
   D: { cell: 'door' },
   '/': { cell: 'ramp' },
@@ -62,6 +68,12 @@ export const PIECES = [
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
   { sym: 'a', group: 'Pickups', name: 'Ammo', tip: 'Refills your second gun.' },
   { sym: '*', group: 'Pickups', name: 'Cherry Bomb', tip: "+1 bomb. Grows back 45 s after it's taken. Not on a boss's platform." },
+  { sym: 'j', group: 'Keys and locks', name: 'Red heart cutter', tip: "A key: pick it up to open every red heart door 'J'." },
+  { sym: 'J', group: 'Keys and locks', name: 'Red heart door', tip: "A locked door. Same rules as a door 'D', but it only opens once you have the red heart cutter 'j'. Enemies only get through while it's open." },
+  { sym: 'n', group: 'Keys and locks', name: 'Blue star cutter', tip: "A key: pick it up to open every blue star door 'N'." },
+  { sym: 'N', group: 'Keys and locks', name: 'Blue star door', tip: "A locked door. Same rules as a door 'D', but it only opens once you have the blue star cutter 'n'. Enemies only get through while it's open." },
+  { sym: 'q', group: 'Keys and locks', name: 'Yellow gingerbread cutter', tip: "A key: pick it up to open every yellow gingerbread door 'Q'." },
+  { sym: 'Q', group: 'Keys and locks', name: 'Yellow gingerbread door', tip: "A locked door. Same rules as a door 'D', but it only opens once you have the yellow gingerbread cutter 'q'. Enemies only get through while it's open." },
   { sym: '=', group: 'Obstacles', name: 'Butter block', tip: '1 m tall: jump onto it.' },
   { sym: 'f', group: 'Obstacles', name: 'Flour bag', tip: '0.7 m tall: jump onto it.' },
   { sym: 'O', group: 'Obstacles', name: 'Tin can', tip: '2 m tall: just jumpable.' },
@@ -75,6 +87,16 @@ export const PIECES = [
   { sym: 'V', group: 'Hazards', name: 'Frost vent', tip: 'Puffs freezing air on a timer (hiss and mist first). Anyone in the puff slows right down for a moment.' },
   { sym: 'I', group: 'Hazards', name: 'Icicle', tip: 'Hangs from the ceiling over this cell. Shakes when you come near (watch the shadow), then drops and hurts. Grows back.' },
 ];
+
+/**
+ * Keys and locked doors, by color: the key's symbol, its door's symbol, and the
+ * cookie cutter's name. One key opens every door of its color.
+ */
+export const KEY_COLORS = {
+  red: { key: 'j', door: 'J', name: 'red heart' },
+  blue: { key: 'n', door: 'N', name: 'blue star' },
+  yellow: { key: 'q', door: 'Q', name: 'yellow gingerbread man' },
+};
 
 /** Builder names for height digits (2 m each). */
 export const HEIGHT_NAMES = { 0: 'floor', 1: 'box', 3: 'counter', 5: 'shelf', 6: 'fridge', 8: 'top shelf' };
@@ -228,6 +250,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   const width = Math.max(...gridLines.map((l) => l.text.length));
   const cells = [];
   const things = [];
+  const locks = new Map(); // row * width + col -> color, for locked doors
 
   for (let row = 0; row < height; row++) {
     const text = gridLines[row].text.padEnd(width, ' ');
@@ -239,7 +262,10 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         throw new LevelError(`${where(row, col)}: unknown symbol '${ch}'. See the legend at the top of the file.`);
       }
       rowCells.push(sym.cell);
-      if (sym.thing) things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}`, ...(sym.boss && { boss: sym.boss }) });
+      if (sym.lock) locks.set(`${col},${row}`, sym.lock);
+      if (sym.thing) {
+        things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}`, ...(sym.boss && { boss: sym.boss }), ...(sym.color && { color: sym.color }) });
+      }
     }
     cells.push(rowCells);
   }
@@ -464,11 +490,13 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
       if (cells[row][col] !== 'door') continue;
+      const lock = locks.get(`${col},${row}`) ?? null;
+      const D = lock ? `locked door '${KEY_COLORS[lock].door}'` : "door 'D'";
       const wallsLR = cellAt(row, col - 1) === 'wall' && cellAt(row, col + 1) === 'wall';
       const wallsUD = cellAt(row - 1, col) === 'wall' && cellAt(row + 1, col) === 'wall';
       if (wallsLR === wallsUD) {
         throw new LevelError(
-          `${where(row, col)}: a door 'D' goes in a 1-cell gap between two walls: put '#' on both sides of it (left and right, or above and below) and nowhere else.`,
+          `${where(row, col)}: a ${D} goes in a 1-cell gap between two walls: put '#' on both sides of it (left and right, or above and below) and nowhere else.`,
         );
       }
       // The two open sides: above and below for a door between left and right walls.
@@ -477,10 +505,10 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         const n = cellAt(row + dr, col + dc);
         const level = SURFACES.includes(n) && n !== 'door' && !RAMPS_AND_STAIRS.includes(n) && Math.abs(heights[row + dr][col + dc] - heights[row][col]) < 0.01;
         if (!level) {
-          throw new LevelError(`${where(row, col)}: a door 'D' needs plain floor at its own height on both open sides (no wall, door, ramp or stairs).`);
+          throw new LevelError(`${where(row, col)}: a ${D} needs plain floor at its own height on both open sides (no wall, door, ramp or stairs).`);
         }
       }
-      doors.push({ col, row, axis: wallsLR ? 'x' : 'z' }); // the panel runs along x (walls left and right) or z
+      doors.push({ col, row, axis: wallsLR ? 'x' : 'z', lock }); // the panel runs along x (walls left and right) or z
     }
   }
 
@@ -488,9 +516,10 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
 }
 
 /** Cells you can stand on. */
-/** A thing's name for messages, e.g. 'moldyDough' -> 'Moldy Dough'. */
-function thingName(type) {
-  const sym = Object.keys(SYMBOLS).find((k) => SYMBOLS[k].thing === type);
+/** A thing's name for messages, e.g. 'moldyDough' -> 'Moldy Dough' (a thing or a type). */
+function thingName(t) {
+  const type = t.type ?? t;
+  const sym = t.color ? KEY_COLORS[t.color].key : Object.keys(SYMBOLS).find((k) => SYMBOLS[k].thing === type);
   return PIECES.find((p) => p.sym === sym)?.name ?? type;
 }
 
@@ -506,45 +535,109 @@ export function isWalkable(cell) {
  */
 export function checkLevel(level, limits, moves = {}) {
   const problems = [];
-  const nav = createNav(level, moves);
-  const reach = nav.reachable(level.start.col, level.start.row, 'player');
+  const W = level.width;
+  const at = (t) => t.row * W + t.col;
+  // Keys and locked doors. `held` is the key colors you have right now; the
+  // player can't go through a locked door without its key.
+  const held = new Set();
+  const lockAt = new Map(level.doors.filter((d) => d.lock).map((d) => [d.row * W + d.col, d.lock]));
+  const nav = createNav(level, { ...moves, locked: (c, r) => lockAt.has(r * W + c) && !held.has(lockAt.get(r * W + c)) });
+  const keys = level.things.filter((t) => t.type === 'key');
+  const colors = (set) => [...set].map((c) => KEY_COLORS[c].name).join(' and ');
+
+  // Key stages: what you can reach with no keys, then with every key found so
+  // far, until no new key turns up. The last stage is everything you can reach.
+  const stages = [];
+  for (;;) {
+    const reach = nav.reachable(level.start.col, level.start.row, 'player');
+    stages.push({ held: new Set(held), reach });
+    const found = keys.filter((k) => reach.has(at(k)) && !held.has(k.color));
+    if (!found.length) break;
+    for (const k of found) held.add(k.color);
+  }
+  const reach = stages[stages.length - 1].reach;
+  const allHeld = new Set(held);
+
   for (const t of level.things) {
     if (t.type === 'start' || t.type === 'vent' || t.type === 'icicle') continue; // hazards don't need reaching
-    if (!reach.has(t.row * level.width + t.col)) {
-      problems.push(`${level.where(t.row, t.col)}: the ${thingName(t.type)} can't be reached from the start (walking, jumping, ladders or toaster pads).`);
+    if (reach.has(at(t))) continue;
+    if (t.type === 'key') {
+      problems.push(
+        `${level.where(t.row, t.col)}: the ${KEY_COLORS[t.color].name} cutter can't be reached: it's behind a locked door it opens, ` +
+          `or behind a door whose key you can't get first.`,
+      );
+    } else {
+      problems.push(`${level.where(t.row, t.col)}: the ${thingName(t)} can't be reached from the start (walking, jumping, ladders, toaster pads or keys you can get).`);
     }
   }
-  // Traps: places you can get to but can't get back out of to the recipe and exit.
-  const toRecipe = nav.canReachTo(level.recipe.col, level.recipe.row);
-  const toExit = nav.canReachTo(level.exit.col, level.exit.row);
-  // (Only once the recipe and exit can be reached at all; otherwise that's the problem to fix.)
-  const goalsReachable = reach.has(level.recipe.row * level.width + level.recipe.col) && reach.has(level.exit.row * level.width + level.exit.col);
-  const trapped = new Set(goalsReachable ? [...reach].filter((k) => !toRecipe.has(k) || !toExit.has(k)) : []);
-  const seen = new Set();
-  for (const k of trapped) {
-    if (seen.has(k)) continue;
-    // Group touching trap cells into one area, reported at its first cell.
-    const area = [k];
-    seen.add(k);
-    for (let i = 0; i < area.length; i++) {
-      const c = area[i] % level.width;
-      const r = (area[i] - c) / level.width;
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const n = (r + dr) * level.width + (c + dc);
-        if (c + dc < 0 || c + dc >= level.width || r + dr < 0 || r + dr >= level.height) continue;
-        if (trapped.has(n) && !seen.has(n)) {
-          seen.add(n);
-          area.push(n);
-        }
+  // Every locked door needs a key of its color, and every key a door.
+  for (const [color, info] of Object.entries(KEY_COLORS)) {
+    const door = level.doors.find((d) => d.lock === color);
+    const key = keys.find((k) => k.color === color);
+    if (door && !key) problems.push(`${level.where(door.row, door.col)}: the ${info.name} door '${info.door}' needs a ${info.name} cutter '${info.key}' somewhere in the level.`);
+    if (key && !door) problems.push(`${level.where(key.row, key.col)}: the ${info.name} cutter '${info.key}' has no ${info.name} door '${info.door}' to open.`);
+  }
+
+  // Traps: places you can get to but can't get back out of to the recipe and
+  // exit. Checked at each key stage: with the keys you hold then, plus any you
+  // could still pick up from there. `escape(keys)` is every cell you can get out
+  // of holding those keys.
+  const escapes = new Map();
+  const goalsReachable = reach.has(at(level.recipe)) && reach.has(at(level.exit));
+  function escape(keySet) {
+    const id = [...keySet].sort().join(',');
+    if (escapes.has(id)) return escapes.get(id);
+    // Keys you don't have yet that are still worth getting from here.
+    const later = Object.keys(KEY_COLORS)
+      .filter((c) => !keySet.has(c) && keys.some((k) => k.color === c))
+      .map((c) => [c, escape(new Set([...keySet, c]))]);
+    held.clear();
+    for (const c of keySet) held.add(c);
+    const toRecipe = nav.canReachTo(level.recipe.col, level.recipe.row);
+    const toExit = nav.canReachTo(level.exit.col, level.exit.row);
+    const out = { toRecipe, toExit, ok: new Set([...toRecipe].filter((k) => toExit.has(k))) };
+    for (const [c, after] of later) {
+      for (const k of keys.filter((x) => x.color === c && after.ok.has(at(x)))) {
+        held.clear();
+        for (const h of keySet) held.add(h);
+        for (const cell of nav.canReachTo(k.col, k.row)) out.ok.add(cell);
       }
     }
-    const first = Math.min(...area);
-    const c = first % level.width;
-    const r = (first - c) / level.width;
-    const missing = [!toRecipe.has(first) && 'the recipe', !toExit.has(first) && 'the exit'].filter(Boolean).join(' or ');
-    const more = area.length > 1 ? ` (and ${area.length - 1} cells around it)` : '';
-    problems.push(`${level.where(r, c)}: trap! You can get here${more} but can't get back to ${missing}. Add a ladder, stairs or a toaster pad out.`);
+    escapes.set(id, out);
+    return out;
   }
+  const seen = new Set();
+  for (const stage of goalsReachable ? stages : []) {
+    const esc = escape(stage.held);
+    const trapped = new Set([...stage.reach].filter((k) => !esc.ok.has(k) && !seen.has(k)));
+    const missingKeys = new Set([...allHeld].filter((c) => !stage.held.has(c)));
+    const when = missingKeys.size ? ` before you have the ${colors(missingKeys)} cutter${missingKeys.size > 1 ? 's' : ''}` : '';
+    for (const k of trapped) {
+      if (seen.has(k)) continue;
+      // Group touching trap cells into one area, reported at its first cell.
+      const area = [k];
+      seen.add(k);
+      for (let i = 0; i < area.length; i++) {
+        const c = area[i] % W;
+        const r = (area[i] - c) / W;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = (r + dr) * W + (c + dc);
+          if (c + dc < 0 || c + dc >= W || r + dr < 0 || r + dr >= level.height) continue;
+          if (trapped.has(n) && !seen.has(n)) {
+            seen.add(n);
+            area.push(n);
+          }
+        }
+      }
+      const first = Math.min(...area);
+      const c = first % W;
+      const r = (first - c) / W;
+      const missing = [!esc.toRecipe.has(first) && 'the recipe', !esc.toExit.has(first) && 'the exit'].filter(Boolean).join(' or ') || 'the recipe and the exit';
+      const more = area.length > 1 ? ` (and ${area.length - 1} cells around it)` : '';
+      problems.push(`${level.where(r, c)}: trap! You can get here${more}${when} but can't get back to ${missing}. Add a ladder, stairs or a toaster pad out.`);
+    }
+  }
+  held.clear();
 
   const bosses = level.things.filter((t) => t.type === 'boss');
   if (bosses.length > (limits.maxBosses ?? 1)) {
