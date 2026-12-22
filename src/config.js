@@ -278,6 +278,18 @@ export const CONFIG = {
     centerSize: 0.33, // the center is the inner third (0 = the middle, 1 = the edge); damage drops in a straight line from there to the edge
   },
 
+  // Show stats (a Settings toggle): health bars over enemies you've hit, and damage numbers.
+  stats: {
+    barRange: 40, // m: bars only for enemies this close
+    maxBars: 12, // most bars on screen at once (the nearest win)
+    maxNumbers: 16, // most damage numbers at once (the oldest is reused)
+    numberTime: 1, // seconds a number rises and fades
+    numberRise: 0.8, // m it rises in that time
+    numberWindow: 0.08, // seconds of hits on one enemy added up into one number (a shotgun blast is one)
+    hazardWindow: 0.5, // the same for hazard damage, which ticks (a burner shows a number about twice a second)
+    sightEvery: 6, // frames between checks that a bar's enemy is still in sight
+  },
+
   hud: {
     hitMarkerTime: 0.15,
     centerMarkerTime: 0.2, // the gold marker for a center hit

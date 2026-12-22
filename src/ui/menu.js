@@ -11,6 +11,8 @@ import {
   getSensitivity,
   getScopeMode,
   setScopeMode,
+  getShowStats,
+  setShowStats,
   onChange,
   rebind,
   resetDefaults,
@@ -19,6 +21,7 @@ import {
 import { CONFIG } from '../config.js';
 import { getCoins } from '../game/wallet.js';
 import { formatTime } from './hud.js';
+import { BOSS_TYPES, ENEMY_TYPES, enemyInfo } from '../game/enemyInfo.js';
 import {
   GUN_IDS,
   buy,
@@ -88,6 +91,7 @@ export function createMenu(
   const customDonePanel = $('customDonePanel');
   const worldDonePanel = $('worldDonePanel');
   const worldsPanel = $('worldsPanel');
+  const statsPanel = $('statsPanel');
   const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel, worldDone: worldDonePanel, gift: shopPanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
@@ -181,7 +185,7 @@ export function createMenu(
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel, worldDonePanel, worldsPanel];
+    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel, worldDonePanel, worldsPanel, statsPanel];
     for (const p of all) p.hidden = p !== panel;
   }
   function showStart() {
@@ -479,6 +483,96 @@ export function createMenu(
     showPanel(worldsPanel);
   }
   $('worldsBtn').addEventListener('click', showWorlds);
+
+  // --- Stats page: your guns and gear (with upgrades) and every enemy ---------
+  function showStatsPage() {
+    const num = (v, d = 1) => String(+Number(v).toFixed(d));
+    const card = (title, rows, note = '') => {
+      const el = document.createElement('div');
+      el.className = 'stats-card';
+      const h = document.createElement('div');
+      h.className = 'sc-title';
+      h.textContent = title;
+      if (note) {
+        const n = document.createElement('span');
+        n.className = 'sc-note';
+        n.textContent = note;
+        h.append(n);
+      }
+      const grid = document.createElement('dl');
+      for (const [k, v] of rows) {
+        const dt = document.createElement('dt');
+        dt.textContent = k;
+        const dd = document.createElement('dd');
+        dd.textContent = v;
+        grid.append(dt, dd);
+      }
+      el.append(h, grid);
+      return el;
+    };
+    const head = (text) => Object.assign(document.createElement('h3'), { textContent: text });
+    const out = [head('Guns')];
+    const owned = ownedGuns();
+    for (const id of GUN_IDS) {
+      const s = gunStats(id);
+      const damage = s.splashRadius
+        ? `${num(s.damage)} blast, ${num(s.splashRadius)} m radius`
+        : s.pellets ? `${num(s.damage)} × ${s.pellets} pellets` : num(s.damage);
+      out.push(
+        card(s.name, [
+          ['Damage', damage],
+          ['Fire rate', `${num(1 / s.fireInterval)} shots/s`],
+          ['Magazine', String(s.mag)],
+          ['Reserve', s.reserve === null ? '∞' : String(s.reserve)],
+          ['Reload', `${num(s.reloadTime, 2)} s`],
+          ['Range', s.range ? `${num(s.range, 0)} m` : 'until it hits'],
+          ['Accuracy', `${num(s.accuracy.standing, 2)}° standing · ${num(s.accuracy.moving, 2)}° moving`],
+        ], owned.includes(id) ? '' : 'Not owned'),
+      );
+    }
+    const A = CONFIG.armor;
+    const armorLevel = itemLevel('armor');
+    const nextArmor = price('armor');
+    out.push(head('Gear'));
+    out.push(
+      card('Armor', [
+        ['Level', `${armorLevel} of ${A.levels.length}`],
+        ['Each life', `${armorLevel ? A.levels[armorLevel - 1] : 0} armor`],
+        ['Absorbs', `${Math.round(A.absorb * 100)}% of damage until it runs out`],
+        ['Next level', nextArmor === null ? 'Maxed' : `${nextArmor} coins`],
+      ]),
+    );
+    const B = CONFIG.bomb;
+    out.push(
+      card('Cherry Bombs', [
+        ['Carrying', `${itemLevel('bomb')} of ${B.carry}`],
+        ['Damage', `${B.damage} in the middle, ${Math.round(B.damage * B.splashMin)} at the edge`],
+        ['Blast', `${B.splashRadius} m`],
+        ['Fuse', `${B.fuse} s`],
+        ['Your own bomb', `hurts you ${Math.round(B.selfDamageScale * 100)}%`],
+      ]),
+    );
+    const you = playerStats();
+    out.push(
+      card('You', [
+        ['Max health', String(you.maxHealth)],
+        ['Walk speed', `${num(you.walkSpeed)} m/s`],
+        ['Dash cooldown', `${num(you.dashCooldown, 2)} s`],
+      ]),
+    );
+    out.push(head('Enemies'));
+    for (const type of [...ENEMY_TYPES, ...BOSS_TYPES]) {
+      const e = enemyInfo(type);
+      const rows = [['Health', String(e.health)], ['Speed', `${num(e.speed)} m/s`]];
+      if (e.attacks) for (const [i, a] of e.attacks.entries()) rows.push([i ? '' : 'Attacks', a]);
+      else rows.push(['Attack', e.attack]);
+      out.push(card(e.name, rows, e.attacks ? 'Boss' : ''));
+    }
+    $('statsList').replaceChildren(...out);
+    showPanel(statsPanel);
+  }
+  $('statsBtn').addEventListener('click', showStatsPage);
+  $('statsBackBtn').addEventListener('click', () => showPanel(screenPanels[getScreen()] ?? startPanel));
   $('worldDoneSelectBtn').addEventListener('click', showWorlds);
   $('winSelectBtn').addEventListener('click', showWorlds);
   $('worldsBackBtn').addEventListener('click', () => showPanel(screenPanels[getScreen()] ?? startPanel));
@@ -596,8 +690,10 @@ export function createMenu(
     slider.value = getSensitivity();
     sliderValue.textContent = `${Number(getSensitivity()).toFixed(1)}×`;
     $('scopeMode').value = getScopeMode();
+    $('showStats').checked = getShowStats();
   }
   $('scopeMode').addEventListener('change', (e) => setScopeMode(e.target.value));
+  $('showStats').addEventListener('change', (e) => setShowStats(e.target.checked));
 
   $('resetBtn').addEventListener('click', () => {
     resetDefaults();

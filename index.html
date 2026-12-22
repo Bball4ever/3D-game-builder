@@ -12,6 +12,7 @@
     <div id="hud">
       <div id="hurtFlash"></div>
       <div id="damageMarkers"></div>
+      <div id="statsLayer"></div>
       <div id="crosshair"><span></span><span></span><span></span><span></span></div>
       <div id="reloadRing" hidden></div>
       <div id="throwArc" hidden></div>
@@ -61,6 +62,7 @@
         <p class="hint">Find the secret recipe, then escape out the exit where you started.</p>
         <button id="playBtn" class="primary">Click to play</button>
         <button id="worldsBtn">Worlds</button>
+        <button id="statsBtn">Stats</button>
         <button id="settingsBtn">Settings</button>
         <button id="quitCustomBtn" hidden>Back to Builder</button>
         <button id="restartBtn" class="link" hidden>Restart this world</button>
@@ -114,6 +116,13 @@
           <button id="nextWorldBtn" class="primary">Next World</button>
         </div>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
+      </div>
+
+      <div id="statsPanel" class="panel wide" hidden>
+        <h2>Stats</h2>
+        <p class="hint">Your guns and gear with your upgrades, and what you're up against.</p>
+        <div id="statsList" class="stats-list"></div>
+        <button id="statsBackBtn" class="primary">Back</button>
       </div>
 
       <div id="worldsPanel" class="panel wide" hidden>
@@ -190,6 +199,10 @@
             <option value="hold">Hold to zoom</option>
             <option value="toggle">Press to switch on and off</option>
           </select>
+        </label>
+        <label class="check">
+          <input id="showStats" type="checkbox" />
+          <span>Show stats: health bars over enemies you've hit, and damage numbers</span>
         </label>
         <p class="hint">Esc is used by the browser to release the mouse, so it can't be rebound.</p>
         <div class="row">
