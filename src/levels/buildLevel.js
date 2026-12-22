@@ -899,7 +899,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       if (lock) {
         const stamp = makeCutter(scene, lock, `doorLock_${lock}`, { size: Math.min(CONFIG.keys.doorSize, CS - 0.4), strip: 0.14, depth: 0.12 });
         stamp.parent = node;
-        stamp.position.set(off[0], 0.6, off[2]);
+        stamp.position.set(off[0], -h / 2 + CONFIG.keys.doorStampHeight, off[2]); // about head height for a tiny you
         if (axis === 'z') stamp.rotation.y = Math.PI / 2;
       }
     }

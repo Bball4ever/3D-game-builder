@@ -70,6 +70,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 12 fix: enemies below you no longer sit at the foot of your counter. They take the way up wherever it is, keep to the cell they picked so they can't get stuck between two, and with no way up they wait spread out where they can see you (Crumb Spitters back up so the ledge doesn't block their crumbs). Level 5 lost 2 Moldy Doughs near the exit, since every enemy now reaches the escape run.
 - Step 13: Dash (Tab, rebindable): a 5 m burst the way you move, every 2 s, once per jump in the air. The HUD shows when it's ready, and the shop sells a 3-level Dash cooldown upgrade (down to 1.1 s).
 - Step 14: Cherry Bombs (G, rebindable; hold to throw farther): a 120-damage blast 3 s after the throw that also sets off cookers and Yeast Bombs. Carry 3, start each world with 1, keep them through the world. `*` map pickups grow back after 45 s (never on a boss platform; the checker refuses that), and the shop sells them for 10 coins.
+- Step 15: Locked doors and keys: cookie-cutter keys `j` `n` `q` (red heart, blue star, yellow gingerbread man) open every locked door `J` `N` `Q` of their color; keys held at your last checkpoint survive a death; a Keys box on the HUD; the checker works out reach one key at a time and checks for traps at each key stage; a locked side room in Levels 2, 4 and 5.
 
 ## Steps
 
@@ -203,7 +204,7 @@ Ask me to confirm the names first.
 - Ask me for the bomb's name and look first, with options. Bakery themed.
 - All numbers in the config. Retune.
 
-### Step 15: Locked doors and keys
+### Step 15: Locked doors and keys (done)
 - Locked doors that only open once I've picked up the matching key, like a cookie cutter key or a fridge magnet. Different colors or shapes for different keys.
 - New map symbols for each key and its locked door, in the legend, the checker and the builder palette.
 - The HUD shows which keys I'm holding.

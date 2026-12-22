@@ -31,6 +31,7 @@ export function createDoors() {
     for (const s of doors) {
       s.want = false;
       s.away = Infinity;
+      s.noted = -Infinity; // a fresh life gets the "Locked" banner again
       s.d.setAmount(0);
       s.d.setPassable(false);
     }

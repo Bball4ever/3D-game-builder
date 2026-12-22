@@ -901,9 +901,7 @@ export function createGame({ scene, input, hud, menu }) {
     throwState,
     bombCount,
     /** For tests: the key colors you hold. */
-    get keys() {
-      return [...lvl.keys];
-    },
+    heldKeys: () => [...lvl.keys],
     setBombCount,
     shots,
     splats,

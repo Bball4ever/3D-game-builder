@@ -76,6 +76,7 @@ export const CONFIG = {
     pickupRadius: 1.2, // meters: walk this close to pick one up
     size: 0.7, // meters across, spinning on the floor
     doorSize: 2.2, // meters across, the shape stamped on a locked door
+    doorStampHeight: 2.7, // meters above the floor to the middle of that shape
     lockedNote: 4, // seconds between "Locked: find the ..." banners for the same door
     colors: {
       red: [0.92, 0.16, 0.22],
