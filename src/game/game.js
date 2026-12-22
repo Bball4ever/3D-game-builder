@@ -22,7 +22,9 @@ import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
 import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLoadout, playerStats, resetShop, secretClaimed, setBombs } from './shop.js';
-import { getScopeMode } from '../input/settings.js';
+import { getScopeMode, getShowStats } from '../input/settings.js';
+import { createStatsOverlay } from '../ui/stats.js';
+import { enemyInfo } from './enemyInfo.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
@@ -118,7 +120,7 @@ export function createGame({ scene, input, hud, menu }) {
     onSpit: (origin, dir) => crumbs.spawn(origin, dir),
     onPop: (point) => {
       const Y = CONFIG.yeastBomb;
-      explode(point, { damage: Y.popDamage, splashRadius: Y.popRadius, splashMin: Y.popMin, selfDamageScale: 1, quiet: true });
+      explode(point, { damage: Y.popDamage, splashRadius: Y.popRadius, splashMin: Y.popMin, selfDamageScale: 1, quiet: true, hazard: true }); // not your hit: shown like a hazard's
     },
     onKilled: (e, { drops = true } = {}) => {
       if (e.id) lvl.deadIds.add(e.id);
@@ -145,7 +147,7 @@ export function createGame({ scene, input, hud, menu }) {
   const hazards = createHazards({
     hurtPlayer: (amount, from) => damagePlayer(amount, from),
     hurtEnemy: (e, amount) => damageEnemy(e, amount, 'hazard'),
-    blast: (point, stats) => explode(point, stats),
+    blast: (point, stats) => explode(point, { ...stats, hazard: true }), // a pressure cooker going off
     burst: (point) => {
       particles.burst('bit_flour', point, FX.blastFlour, { speed: 6, up: 5, gravity: 2, size: 1.4 });
       particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 8, up: 6 });
@@ -204,7 +206,7 @@ export function createGame({ scene, input, hud, menu }) {
       const aim = centerFactor(point, shot.dir, enemy.pos, enemy.half);
       if (enemy.isBoss) {
         // Before the fight it takes no damage, but shooting it starts the fight.
-        if (boss.damage(stats.damage * falloff(stats, shot.traveled) * aim.k) > 0) {
+        if (hurtBoss(stats.damage * falloff(stats, shot.traveled) * aim.k, { point, center: aim.center }) > 0) {
           stepHits.hit = true;
           stepHits.center ||= aim.center;
           stepHits.killed ||= !boss.alive();
@@ -213,7 +215,7 @@ export function createGame({ scene, input, hud, menu }) {
         guns.showImpact(point);
         return;
       }
-      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k, stats.id);
+      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k, stats.id, { point, center: aim.center });
       stepHits.hit = true;
       stepHits.center ||= aim.center;
       stepHits.killed ||= killed;
@@ -251,10 +253,56 @@ export function createGame({ scene, input, hud, menu }) {
   });
 
   /** Damage an enemy with a gun; a kill leaves that gun's kill splat. Returns true on a kill. */
-  function damageEnemy(e, amount, gunId) {
+  function damageEnemy(e, amount, gunId, info = {}) {
+    const before = e.health;
     const killed = enemies.damage(e, amount);
     if (killed) killSplat(e, gunId);
+    // Show stats: a damage number (orange for hazards) and a health bar from now on.
+    if (getShowStats()) statsOverlay.hit(e, Math.min(amount, Math.max(0, before)), { ...info, killed, hazard: gunId === 'hazard' || info.hazard });
     return killed;
+  }
+
+  /** Damage the boss (returns what it took: 0 before the fight starts). */
+  function hurtBoss(amount, info = {}) {
+    const b = boss.boss;
+    const before = b?.health ?? 0;
+    const dealt = boss.damage(amount);
+    if (dealt > 0 && getShowStats()) statsOverlay.hit(b, Math.min(dealt, Math.max(0, before)), { ...info, killed: !boss.alive() });
+    return dealt;
+  }
+
+  // --- Show stats: health bars and damage numbers -----------------------------
+  const statsOverlay = createStatsOverlay({
+    scene,
+    camera: player.camera,
+    canvas: scene.getEngine().getRenderingCanvas(),
+    layer: document.getElementById('statsLayer'),
+    sees: (from, to) => {
+      const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+      const len = Math.hypot(...d);
+      return !lvl.built || raycast(from, d.map((v) => v / len), lvl.built.colliders) > len - 0.5;
+    },
+  });
+  let statsWereOn = false;
+  /** Each frame: bars over the enemies you've hit and the numbers rising off them. */
+  function updateStats(frameSeconds) {
+    const on = getShowStats();
+    if (!on) {
+      if (statsWereOn) statsOverlay.clear();
+      statsWereOn = false;
+      return;
+    }
+    statsWereOn = true;
+    const targets = enemies.list.map((e) => {
+      const info = (e.statsInfo ??= enemyInfo(e.type));
+      return { ref: e, pos: e.pos, half: e.half, health: e.health, maxHealth: e.cfg.health, name: info.name, attack: info.attack, alive: !e.dead };
+    });
+    const b = boss.boss;
+    if (b && boss.alive()) {
+      const info = (b.statsInfo ??= enemyInfo(b.cfg === CONFIG.fruitcake ? 'fruitcake' : 'boss'));
+      targets.push({ ref: b, pos: b.pos, half: b.half, health: b.health, maxHealth: b.cfg.health, name: info.name, attack: info.attack, alive: true, boss: true });
+    }
+    statsOverlay.update(playing() ? frameSeconds : 0, targets, player.aim().origin);
   }
 
   /** The mark a kill leaves, matching the gun that made it. */
@@ -489,6 +537,7 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   function setupLevel() {
+    statsOverlay.clear();
     lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
@@ -695,13 +744,13 @@ export function createGame({ scene, input, hud, menu }) {
       hit = true;
       // A Cherry Bomb always pops a Yeast Bomb it reaches.
       const amount = stats.popsYeast && e.type === 'yeastBomb' ? Math.max(amountAt(dist), e.health) : amountAt(dist);
-      if (damageEnemy(e, amount, stats.splatId ?? 'baguette')) killed = true;
+      if (damageEnemy(e, amount, stats.splatId ?? 'baguette', { point: e.pos, hazard: stats.hazard })) killed = true;
       else enemies.knockOff(e); // off a ladder, if it was on one
     }
     if (boss.alive()) {
       const b = boss.boss;
       const dist = distToBox(point, b.pos, b.half);
-      if (dist <= R && clearLine(point, b.pos) && boss.damage(amountAt(dist)) > 0) {
+      if (dist <= R && clearLine(point, b.pos) && hurtBoss(amountAt(dist), { hazard: stats.hazard }) > 0) {
         hit = true;
         killed ||= !boss.alive();
       }
@@ -1015,6 +1064,7 @@ export function createGame({ scene, input, hud, menu }) {
     updateScope(frameSeconds);
     input.endFrame();
     player.render(playing() ? accumulator / dt : 1);
+    updateStats(frameSeconds);
     hud.update({
       health: run.health,
       maxHealth: run.maxHealth,

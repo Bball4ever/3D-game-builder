@@ -15,6 +15,7 @@ function defaults() {
     bindings: Object.fromEntries(ACTIONS.map((a) => [a.id, a.default])),
     sensitivity: DEFAULT_SENSITIVITY,
     scopeMode: 'hold',
+    showStats: false, // health bars and damage numbers
   };
 }
 
@@ -41,6 +42,7 @@ function load() {
       }
       if (saved.sensitivity !== undefined) state.sensitivity = clampSensitivity(saved.sensitivity);
       if (SCOPE_MODES.includes(saved.scopeMode)) state.scopeMode = saved.scopeMode;
+      if (typeof saved.showStats === 'boolean') state.showStats = saved.showStats;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to defaults.
@@ -94,6 +96,16 @@ export function setSensitivity(value) {
 
 export function getScopeMode() {
   return state.scopeMode;
+}
+
+/** Show stats: health bars over enemies you've hit, and damage numbers. */
+export function getShowStats() {
+  return state.showStats;
+}
+
+export function setShowStats(on) {
+  state.showStats = !!on;
+  save();
 }
 
 export function setScopeMode(mode) {
