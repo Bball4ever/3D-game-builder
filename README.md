@@ -34,6 +34,16 @@ Both get faster and angrier at half health.
     - A wall turns it back. You catch it within 1.2 m, and it's ready again 0.3 s later. If it's stuck it pops back after 3 s, so it can't be lost.
     - No spare ammo and no reloading. The HUD shows ready / owned.
     - Upgrades: Fire rate makes it fly faster, Ammo level 1 gives a second croissant (never more) and levels 2 and 3 add 3 m of range each, and Reload shortens the catch time.
+- **More guns (Step 20, part 2):**
+  - **Gumdrop Mine Layer (65):** lobs a sticky gumdrop about 5.5 m.
+    - It sticks to the first floor, wall or counter it touches (not doors or secret walls: it drops off those). One that hits an enemy sticks to it and pops 0.85 s later.
+    - 0.6 s after sticking it's armed and glows. An enemy or the boss within 1.8 m with a clear line makes it blink for 0.25 s, then pop: 70 in the middle, down to 30% at 3 m.
+    - When one pops, the others within 3 m fizzle, so blasts never stack. At most 5 are out (a 6th fizzles the oldest), each lasts 30 s, and they all clear when a boss fight starts.
+    - Your own gumdrops never hurt you (a pressure cooker or Yeast Bomb they set off still can). The HUD shows "Out 3 / 5".
+  - **Marshmallow Mortar (75):** lobs a marshmallow over cover.
+    - The higher you look, the farther it lands: 8 m looking level, up to 30 m at 45° up. Looking down, it lands where you aim (at least 3 m out). A white ring on the floor shows the spot.
+    - It flies 1.1 s on a high arc (its top 5 m above the higher end) and bursts on anything in its way: 80 in the middle, down to 25% at 3.5 m. Your own shells hurt you at 50%.
+  - **Bosses:** a blast from either only hurts a boss that can see you. From out of sight it just puffs, and it doesn't start an idle boss's fight.
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
@@ -178,6 +188,8 @@ looks:
 | Toaster Zapper | 0.3 | 2 | 5 | 0.4, 2 |
 | Chili Pepper Popper | 0.4 | 2 | 5 | 0.4, 2 |
 | Croissant Boomerang | 0.5 | 2.5 | 6 | 0, 0.5 |
+| Gumdrop Mine Layer | 0.5 | 2.5 | 6 | 0.3, 1.5 |
+| Marshmallow Mortar | 0.3 | 2 | 5 | 0.5, 1.5 |
 
 Spray guns keep their own pattern around the shot's direction. Each gun has an Accuracy upgrade in the shop (3 levels, 15% less moving, air and firing spread per level; standing doesn't change). Settings are each gun's `accuracy` and the `accuracy` section of `src/config.js`.
 
@@ -261,6 +273,8 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/zaps.js` | Toaster Zapper: where a zap jumps, and its pooled crackle lines. |
 | `src/game/burns.js` | Chili Pepper Popper burns: timers, ticks and spreading. |
 | `src/game/croissants.js` | Croissant Boomerang throws: out, back and caught. |
+| `src/game/gumdrops.js` | Gumdrop Mine Layer mines: sticking, arming, triggers and the no-stacking rule. |
+| `src/game/mortars.js` | Marshmallow Mortar shells: the exact arc and the landing rings. |
 | `src/game/puddles.js` | Ice Cream Scoop puddles: slippery patches that fade (pooled, at most 6). |
 | `scripts/fightBot/` | The fight bot (`npm run fight-bot`): plays the main levels like an average player who misses a lot, to see how hard they are. Not part of `npm test`. |
 | `src/game/pickups.js` | Coins, healing donuts, ammo, Cherry Bombs, cookie-cutter keys and a Secret Stash's coin pile and gift box. |

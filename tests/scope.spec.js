@@ -6,7 +6,7 @@ import { test, expect, play, freezeSim, menuClick, startClick } from './helpers.
 
 test.describe.configure({ retries: 1 });
 
-const ALL = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant'];
+const ALL = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant', 'gumdrop', 'mortar'];
 
 async function withGuns(p, guns, loadout) {
   await p.evaluate(([guns, loadout]) => localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns, loadout })), [guns, loadout]);
@@ -60,7 +60,7 @@ test('zoom per gun; switching, dying and Toggle mode', async ({ game: p }) => {
   const out = {};
   out.zooms = await ev(() => {
     const g = window.game; const res = {};
-    for (const id of ['shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant']) {
+    for (const id of ['shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant', 'gumdrop', 'mortar']) {
       g.guns.equip(id); g.__held = new Set(); for (let i = 0; i < 30; i++) g.update(1 / 60);
       res.pistol = res.pistol ?? null;
       g.__held = new Set(['scope']); for (let i = 0; i < 20; i++) g.update(1 / 60);
@@ -91,7 +91,7 @@ test('zoom per gun; switching, dying and Toggle mode', async ({ game: p }) => {
     return { before, onDeath: g.scope.k, fov: +g.player.camera.fov.toFixed(2), overlay: !document.getElementById('scopeOverlay').hidden };
   });
   expect(out).toEqual({
-    zooms: { pistol: 1.5, shotgun: 1.25, whisk: 1.5, baguette: 1.5, frosting: 1.25, sniper: 4, cutter: 1.5, zapper: 1.5, chili: 1.5, croissant: 1.5 },
+    zooms: { pistol: 1.5, shotgun: 1.25, whisk: 1.5, baguette: 1.5, frosting: 1.25, sniper: 4, cutter: 1.5, zapper: 1.5, chili: 1.5, croissant: 1.5, gumdrop: 1.5, mortar: 1.5 },
     switch: { before: 1, afterSwitch: 0, rePressed: 1 },
     death: { before: 1, onDeath: 0, fov: 1.2, overlay: false },
   });
