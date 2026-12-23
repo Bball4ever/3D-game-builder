@@ -82,6 +82,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16d (2 of 3): walls, doors, secrets (with switches on shelves), the exit, ramps and stairs, hazards and looks on floating shelves; stoves on shelves get burners but no ovens; a shelf with a door and a secret stash on Level 3, up stairs.
 - Step 16d (3 of 3): the Level Builder edits shelves: a Floor / Shelf 1-3 layer bar (add, remove), the floor faded under the shelf you edit, Delete and right click take shelf cells away, corner marks and a hover list of what's stacked, switches and problems on shelves, a 3-shelf limit, and the 3D view shows things at shelf height and hides shelves above the one you edit.
 - Step 13 follow-up: Dash goes where you look, up and down too. Looking up lifts you up to 1.5 m (a double jump in the air, over mixers), looking down on the ground stays flat, one air dash per jump. The level checker and trap check know how high and far a dash takes you, and walls are tall enough that a dash at the top of a toaster launch can't clear them.
+- Step 16d follow-up: layers with no board ('layer: things'): more things in the same cells (like ammo under an icicle), sitting on whatever is under them; checker rules for floating things and things that can't share a spot; shelves and layers share the limit of 3; the Level Builder adds Add layer, Shelf / Layer names, Move up and Move down.
 
 ## Steps
 

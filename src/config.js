@@ -238,6 +238,7 @@ export const CONFIG = {
     shelfFade: 0.62, // how much the floor fades (0 none, 1 hidden)
     shelfEdge: 'rgba(191,230,255,0.55)', // outline of each shelf cell
     shelfMark: '#7fd6ff', // the corner stripe
+    layerMark: '#ffb35c', // dots in the corner: another layer with no board has a thing in this cell
     minZoom: 6,
     maxZoom: 60,
     enemyWarning: 100, // more enemies than this gets a yellow "might run slow" warning (never blocks anything)
@@ -268,7 +269,7 @@ export const CONFIG = {
     minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
     maxVents: 40, // frost vents ('V') per level
     maxIcicles: 40, // icicles ('I') per level
-    maxShelves: 3, // floating shelf layers ('layer:' blocks) per level
+    maxLayers: 3, // shelves and layers with no board together ('layer:' blocks) per level
   },
 
   enemies: {
