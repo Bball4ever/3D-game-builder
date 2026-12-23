@@ -7,30 +7,38 @@ import { overlapsAny } from '../physics/collision.js';
 const C = CONFIG.crumb;
 
 /**
- * Crumb Spitter crumbs: slow, visible, fly straight. Meshes are pooled so
- * spitting doesn't create new objects.
+ * Crumb Spitter crumbs (and a Popcorn Kernel's hot kernels): slow, visible,
+ * fly straight. Meshes are pooled so spitting doesn't create new objects, and
+ * at most `maxLive` fly at once (the oldest goes first).
  */
 export function createCrumbs(scene) {
   let colliders = [];
   const mat = new StandardMaterial('crumbMat', scene);
   mat.diffuseColor = new Color3(0.55, 0.32, 0.12);
   mat.emissiveColor = new Color3(0.35, 0.18, 0.05); // stays visible in shade
+  const kernelMat = new StandardMaterial('kernelMat', scene);
+  kernelMat.diffuseColor = new Color3(1, 0.95, 0.75);
+  kernelMat.emissiveColor = new Color3(0.8, 0.55, 0.15); // hot
   const pool = [];
   const live = [];
   const half = [C.radius, C.radius, C.radius];
 
-  function spawn(origin, dir) {
+  /** Fire one. Options for hot kernels: { damage, speed, lifetime, kernel: true }. */
+  function spawn(origin, dir, { damage = C.damage, speed = C.speed, lifetime = C.lifetime, kernel = false } = {}) {
+    if (live.length >= C.maxLive) free(0);
     const mesh =
       pool.pop() ?? MeshBuilder.CreateSphere('crumb', { diameter: C.radius * 2, segments: 6 }, scene);
-    mesh.material = mat;
+    mesh.material = kernel ? kernelMat : mat;
     mesh.isPickable = false;
     mesh.setEnabled(true);
     mesh.position.set(...origin);
     live.push({
       mesh,
       pos: [...origin],
-      vel: dir.map((d) => d * C.speed),
+      vel: dir.map((d) => d * speed),
       age: 0,
+      damage,
+      lifetime,
     });
   }
 
@@ -54,9 +62,9 @@ export function createCrumbs(scene) {
       const hitsPlayer = [0, 1, 2].every((k) => Math.abs(c.pos[k] - playerPos[k]) < playerHalf[k] + C.radius);
       if (hitsPlayer) {
         const speed = Math.hypot(...c.vel) || 1;
-        hits.push({ damage: C.damage, from: c.pos.map((v, k) => v - (c.vel[k] / speed) * 3) });
+        hits.push({ damage: c.damage, from: c.pos.map((v, k) => v - (c.vel[k] / speed) * 3) });
         free(i);
-      } else if (c.age > C.lifetime || overlapsAny(c.pos, half, colliders)) {
+      } else if (c.age > c.lifetime || overlapsAny(c.pos, half, colliders)) {
         free(i);
       }
     }

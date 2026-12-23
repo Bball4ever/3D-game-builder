@@ -14,6 +14,10 @@ const speedOf = (e) => e.cfg.speed * (e.speedScale ?? 1) * (e.frostTime > 0 ? CO
 const YEAST_PALE = [0.97, 0.93, 0.82];
 const YEAST_PINK = [1, 0.55, 0.55];
 const LOAF_REAR = 0.55; // radians the Stale Loaf tilts back before a slam
+const PRETZEL_GLOW = [1, 0.45, 0.05]; // the Pretzel Roller's glow as it coils
+const POPCORN_YELLOW = [1, 0.86, 0.35];
+const POPCORN_WHITE = [1, 1, 0.96];
+const SHIELD_LIFT = 1.2; // radians the Waffle Guard's shield swings up before a swing
 
 function mat(scene, name, color) {
   const m = new StandardMaterial(name, scene);
@@ -50,6 +54,25 @@ function makeTypes(scene) {
     src.isPickable = false;
     return src;
   });
+  const waffleMat = mat(scene, 'waffleMat', [0.88, 0.62, 0.26]);
+  const waffleDark = mat(scene, 'waffleDarkMat', [0.62, 0.38, 0.12]);
+  const guardMat = mat(scene, 'guardMat', [0.95, 0.85, 0.6]);
+  const jarMat = mat(scene, 'jarMat', [0.85, 0.9, 0.92]);
+  jarMat.alpha = 0.55;
+  const starterMat = mat(scene, 'starterMat', [0.93, 0.89, 0.78]);
+  const lidMat = mat(scene, 'lidMat', [0.55, 0.38, 0.2]);
+  const saltMat = mat(scene, 'saltMat', [1, 1, 1]);
+  // The lane a Pretzel Roller is about to roll down: an orange stripe on the floor.
+  const laneMat = mat(scene, 'laneMat', [1, 0.5, 0.1]);
+  laneMat.emissiveColor = new Color3(0.9, 0.4, 0.05);
+  laneMat.alpha = 0.45;
+  laneMat.disableLighting = true;
+  const laneSrc = MeshBuilder.CreateGround('laneSrc', { width: 1, height: 1 }, scene);
+  laneSrc.position.z = 0.5; // starts at the roller and runs forward
+  laneSrc.bakeCurrentTransformIntoVertices();
+  laneSrc.material = laneMat;
+  laneSrc.isVisible = false;
+  laneSrc.isPickable = false;
   const shadowMat = mat(scene, 'puffShadowMat', [0, 0, 0]);
   shadowMat.alpha = 0.35;
   const shadowSrc = MeshBuilder.CreateDisc('puffShadowSrc', { radius: 0.5, tessellation: 16 }, scene);
@@ -188,6 +211,121 @@ function makeTypes(scene) {
         return body;
       },
     },
+    pretzelRoller: {
+      cfg: CONFIG.pretzelRoller,
+      build(root, e) {
+        const [w, h] = CONFIG.pretzelRoller.size;
+        // Its own material, so it can glow orange as it coils.
+        e.ownMat = mat(scene, 'pretzelMat', [0.62, 0.33, 0.1]);
+        // A wheel standing on its edge that spins forward as it rolls.
+        const wheel = new TransformNode('pretzelWheel', scene);
+        wheel.parent = root;
+        wheel.position.y = h / 2;
+        wheel.scaling.x = 2.4; // a fat twisted ring, so it reads as a pretzel from the front too
+        e.wheel = wheel;
+        const body = MeshBuilder.CreateTorus('pretzel', { diameter: h * 0.72, thickness: h * 0.26, tessellation: 18 }, scene);
+        body.rotation.z = Math.PI / 2;
+        body.scaling.set(1, w / h, 1);
+        body.material = e.ownMat;
+        body.parent = wheel;
+        for (const a of [0.6, -0.6]) {
+          const twist = MeshBuilder.CreateCylinder('twist', { diameter: h * 0.18, height: h * 0.72, tessellation: 8 }, scene);
+          twist.rotation.x = a;
+          twist.material = e.ownMat;
+          twist.parent = wheel;
+        }
+        for (const [y, z] of [[0.3, 0.1], [-0.2, 0.28], [0.05, -0.32]]) {
+          const salt = MeshBuilder.CreateBox('salt', { size: 0.09 }, scene);
+          salt.position.set(0.12, y * h, z * h);
+          salt.material = saltMat;
+          salt.parent = wheel;
+        }
+        const lane = laneSrc.createInstance('pretzelLane');
+        lane.isPickable = false;
+        lane.setEnabled(false);
+        e.lane = lane;
+        return body;
+      },
+    },
+    waffleGuard: {
+      cfg: CONFIG.waffleGuard,
+      build(root, e) {
+        const [w, h] = CONFIG.waffleGuard.size;
+        const body = MeshBuilder.CreateCapsule('guard', { radius: w * 0.36, height: h, tessellation: 10 }, scene);
+        body.position.y = h / 2;
+        body.material = guardMat;
+        body.parent = root;
+        // The waffle shield, hinged at its top so it swings up to open the front.
+        const hinge = new TransformNode('shieldHinge', scene);
+        hinge.parent = root;
+        hinge.position.set(0, h * 0.95, w * 0.5);
+        e.shield = hinge;
+        const shield = MeshBuilder.CreateBox('waffle', { width: w * 1.15, height: h * 0.85, depth: 0.14 }, scene);
+        shield.position.y = -h * 0.42;
+        shield.material = waffleMat;
+        shield.parent = hinge;
+        for (let i = -1; i <= 1; i++) {
+          const across = MeshBuilder.CreateBox('waffleRidge', { width: w * 1.15, height: 0.06, depth: 0.2 }, scene);
+          across.position.y = -h * 0.42 + i * h * 0.22;
+          across.material = waffleDark;
+          across.parent = hinge;
+          const down = MeshBuilder.CreateBox('waffleRidge', { width: 0.06, height: h * 0.85, depth: 0.2 }, scene);
+          down.position.set(i * w * 0.3, -h * 0.42, 0);
+          down.material = waffleDark;
+          down.parent = hinge;
+        }
+        return body;
+      },
+    },
+    sourdoughStarter: {
+      cfg: CONFIG.sourdoughStarter,
+      build(root, e) {
+        const [w, h] = CONFIG.sourdoughStarter.size;
+        const body = MeshBuilder.CreateCylinder('jar', { diameter: w, height: h * 0.8, tessellation: 16 }, scene);
+        body.position.y = h * 0.4;
+        body.material = jarMat;
+        body.parent = root;
+        const dough = MeshBuilder.CreateCylinder('starter', { diameter: w * 0.9, height: h * 0.55, tessellation: 14 }, scene);
+        dough.position.y = h * 0.3;
+        dough.material = starterMat;
+        dough.parent = root;
+        for (const [x, z, d] of [[0.2, 0.1, 0.22], [-0.25, -0.1, 0.18], [0.05, -0.3, 0.16]]) {
+          const bubble = MeshBuilder.CreateSphere('starterBubble', { diameter: d, segments: 6 }, scene);
+          bubble.position.set(x * w, h * 0.58, z * w);
+          bubble.material = starterMat;
+          bubble.parent = root;
+        }
+        // The lid rattles before each dough comes out.
+        const lid = MeshBuilder.CreateCylinder('jarLid', { diameter: w * 1.06, height: h * 0.12, tessellation: 16 }, scene);
+        lid.position.y = h * 0.86;
+        lid.material = lidMat;
+        lid.parent = root;
+        e.lid = lid;
+        return body;
+      },
+    },
+    popcornKernel: {
+      cfg: CONFIG.popcornKernel,
+      build(root, e) {
+        const [w] = CONFIG.popcornKernel.size;
+        // Its own material, so it can turn white as it puffs up.
+        e.ownMat = mat(scene, 'popcornMat', POPCORN_YELLOW);
+        const hop = new TransformNode('popcornHop', scene);
+        hop.parent = root;
+        e.hop = hop;
+        const body = MeshBuilder.CreateSphere('popcorn', { diameter: w * 0.8, segments: 8 }, scene);
+        body.position.y = w * 0.45;
+        body.material = e.ownMat;
+        body.parent = hop;
+        for (const [x, y, z] of [[0.3, 0.6, 0], [-0.28, 0.55, 0.1], [0, 0.75, -0.25], [0.1, 0.35, 0.32]]) {
+          const lump = MeshBuilder.CreateSphere('popcornLump', { diameter: w * 0.42, segments: 6 }, scene);
+          lump.position.set(x * w, y * w, z * w);
+          lump.material = e.ownMat;
+          lump.parent = hop;
+        }
+        return body;
+      },
+    },
   };
 }
 
@@ -206,9 +344,11 @@ function makeTypes(scene) {
  *   onSpit(origin, dir)                  a Crumb Spitter fires a crumb
  *   onPop(center)                        a Yeast Bomb pops (the game makes the blast)
  *   onKilled(enemy, { drops })           an enemy dies (drops are handled by the game);
- *                                        drops is false when a Yeast Bomb pops on its own
+ *                                        drops is false when a Yeast Bomb or Popcorn Kernel pops on its own
+ *   onSummon(pos)                        a Sourdough Starter makes a Moldy Dough: returns the new enemy
+ *   onKernels(center, cfg)               a Popcorn Kernel pops into a ring of hot kernels
  */
-export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled }) {
+export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {} }) {
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
@@ -272,7 +412,15 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       diveCool: 0,
       diveDir: null,
       bob: Math.random() * 6,
+      // Pretzel Roller (mode: 'walk', 'coil', 'roll', 'dizzy')
+      rollDir: null,
+      rolled: 0,
+      // Sourdough Starter
+      spawnTimer: cfg.spawnInterval ?? 0,
+      made: 0,
+      doughs: [],
     };
+    if (typeId === 'pretzelRoller') enemy.mode = 'walk';
     if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
     enemy.homeY = enemy.pos[1];
     const body = type.build(root, enemy);
@@ -304,6 +452,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     flows?.release(e);
     e.root.dispose();
     e.shadow?.dispose();
+    e.lane?.dispose();
     e.ownMat?.dispose();
     list.splice(list.indexOf(e), 1);
   }
@@ -831,7 +980,174 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
   }
 
-  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff };
+  /** Pretzel Roller: walk in, coil (the warning), roll straight down its lane, then sit dizzy. */
+  function pretzelRoller(e, c) {
+    const toMode = (m) => {
+      e.mode = m;
+      e.modeTime = 0;
+    };
+    e.modeTime += c.dt;
+    e.cooldown -= c.dt;
+    if (e.mode === 'walk') {
+      e.wheel.rotation.x *= Math.max(0, 1 - c.dt * 6);
+      const level = Math.abs(c.p[1] - e.pos[1]) < 1.5;
+      const [near, far] = e.cfg.rollRange;
+      if (e.cooldown <= 0 && e.canSee && level && c.dist >= near && c.dist <= far) {
+        // Lock the lane now: it rolls where you were when it started to coil.
+        e.rollDir = [c.nx, c.nz];
+        e.rollYaw = Math.atan2(c.nx, c.nz);
+        const wall = raycast(e.pos, [c.nx, 0, c.nz], colliders);
+        const len = Math.min(e.cfg.rollDistance, Number.isFinite(wall) ? Math.max(0, wall - e.half[2]) : e.cfg.rollDistance);
+        e.lane.position.set(e.pos[0], e.pos[1] - e.half[1] + 0.04, e.pos[2]);
+        e.lane.rotation.y = e.rollYaw;
+        e.lane.scaling.set(e.half[0] * 2, 1, Math.max(0.5, len));
+        e.lane.setEnabled(true);
+        toMode('coil');
+      } else if (c.dist < near && e.canSee) {
+        walk(e, -c.nx, -c.nz, c.spd, c.dt, { noDrop: true }); // too close to get going: back off
+      } else {
+        approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+      }
+      return;
+    }
+    e.yaw = e.rollYaw;
+    if (e.mode === 'coil') {
+      // The warning: it glows orange and shakes, faster and faster.
+      const k = Math.min(1, e.modeTime / e.cfg.coilTime);
+      e.ownMat.emissiveColor.set(...PRETZEL_GLOW.map((v) => v * k));
+      e.root.rotation.z = Math.sin(e.modeTime * (20 + 30 * k)) * 0.12;
+      if (e.modeTime >= e.cfg.coilTime) {
+        e.root.rotation.z = 0;
+        e.rolled = 0;
+        e.rollHit = false;
+        toMode('roll');
+      }
+      return;
+    }
+    if (e.mode === 'roll') {
+      const step = e.cfg.rollSpeed * c.dt;
+      const x0 = e.pos[0];
+      const z0 = e.pos[2];
+      const { hitX, hitZ } = moveWithStep(e.pos, e.half, e.rollDir[0] * step, e.rollDir[1] * step, colliders, STEP);
+      const moved = Math.hypot(e.pos[0] - x0, e.pos[2] - z0);
+      e.rolled += moved;
+      e.wheel.rotation.x += moved / (e.half[1] * 0.8);
+      if (!e.rollHit && c.touching(e)) {
+        e.rollHit = true;
+        onSlam(e.cfg.damage, center(e), [e.rollDir[0] * e.cfg.knockback, e.cfg.knockUp, e.rollDir[1] * e.cfg.knockback]);
+      }
+      if (e.rollHit || hitX || hitZ || moved < step * 0.2 || e.rolled >= e.cfg.rollDistance) {
+        e.lane.setEnabled(false);
+        e.ownMat.emissiveColor.set(0, 0, 0);
+        toMode('dizzy');
+      }
+      return;
+    }
+    // Dizzy: wobbles in place, then walks again.
+    e.root.rotation.z = Math.sin(e.modeTime * 9) * 0.25 * (1 - e.modeTime / e.cfg.dizzyTime);
+    if (e.modeTime >= e.cfg.dizzyTime) {
+      e.root.rotation.z = 0;
+      e.cooldown = e.cfg.rollCooldown;
+      toMode('walk');
+    }
+  }
+
+  /** Waffle Guard: walk up behind the shield, lift it (the warning), swing. */
+  function waffleGuard(e, c) {
+    const { cfg } = e;
+    const canReach = c.feet < e.pos[1];
+    if (e.windup > 0) {
+      e.windup -= c.dt;
+      e.shield.rotation.x = -SHIELD_LIFT * Math.min(1, 1 - e.windup / cfg.attackWindup);
+      if (e.windup <= 0) {
+        if (c.dist <= cfg.attackRange * 1.15 && canReach) onMeleeHit(cfg.damage, center(e));
+        e.cooldown = cfg.attackCooldown;
+      }
+      return;
+    }
+    e.shield.rotation.x *= Math.max(0, 1 - c.dt * 10); // shield back down
+    e.cooldown -= c.dt;
+    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
+    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
+  }
+
+  /**
+   * Does a Waffle Guard's shield block a shot going along `dir`? Only from the
+   * front, and not while it's lifted for a swing.
+   */
+  function shieldBlocks(e, dir) {
+    if (e.type !== 'waffleGuard' || e.windup > 0) return false;
+    const len = Math.hypot(dir[0], dir[2]);
+    if (len < 1e-6) return false;
+    // The shot comes at it from the side the shot started on: against its facing.
+    const facing = -(dir[0] * Math.sin(e.yaw) + dir[2] * Math.cos(e.yaw)) / len;
+    return facing >= Math.cos((e.cfg.shieldAngle * Math.PI) / 180);
+  }
+
+  /** Sourdough Starter: while you're near, rattle its lid (the warning), then make a Moldy Dough. */
+  function sourdoughStarter(e, c) {
+    const { cfg } = e;
+    e.doughs = e.doughs.filter((d) => !d.dead);
+    const canMake = e.doughs.length < cfg.maxAlive && e.made < cfg.maxTotal;
+    e.lid.rotation.z = 0;
+    e.lid.position.y = cfg.size[1] * 0.86;
+    if (!canMake || c.dist > cfg.range) {
+      // Waits with the warning still ahead: the next dough always rattles first.
+      e.spawnTimer = Math.max(e.spawnTimer, cfg.rattleTime);
+      return;
+    }
+    e.spawnTimer -= c.dt;
+    if (e.spawnTimer <= cfg.rattleTime) {
+      e.lid.rotation.z = Math.sin(e.spawnTimer * 50) * 0.12;
+      e.lid.position.y = cfg.size[1] * 0.86 + Math.abs(Math.sin(e.spawnTimer * 37)) * 0.08;
+    }
+    if (e.spawnTimer > 0) return;
+    // Out it comes, on the side toward you (or any side with room).
+    const feetY = e.pos[1] - e.half[1];
+    const r = e.half[0] + CONFIG.moldyDough.size[0] / 2 + 0.3;
+    const base = Math.atan2(c.nx, c.nz);
+    for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const a = base + (turn * Math.PI) / 4;
+      const dir = [Math.sin(a), 0, Math.cos(a)];
+      if (raycast(e.pos, dir, colliders) < r + CONFIG.moldyDough.size[0]) continue;
+      const d = onSummon([e.pos[0] + dir[0] * r, feetY, e.pos[2] + dir[2] * r]);
+      if (d) {
+        e.doughs.push(d);
+        e.made++;
+      }
+      break;
+    }
+    e.spawnTimer = cfg.spawnInterval;
+  }
+
+  /** Popcorn Kernel: hop at you, then puff up (the warning) and pop into hot kernels. */
+  function popcornKernel(e, c) {
+    const { cfg } = e;
+    if (e.fuse === null) {
+      e.bob += c.dt;
+      e.hop.position.y = Math.abs(Math.sin(e.bob * 9)) * cfg.hopHeight;
+      const close = c.dist <= cfg.popRange && Math.abs(c.p[1] - e.pos[1]) < 2.5 && e.canSee;
+      if (close) e.fuse = 0;
+      else approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    }
+    if (e.fuse === null) return;
+    // Once it starts puffing it can't stop (but a shot still bursts it harmlessly).
+    e.hop.position.y = 0;
+    e.fuse += c.dt;
+    const k = Math.min(1, e.fuse / cfg.puffTime);
+    e.root.scaling.setAll(1 + (cfg.puffScale - 1) * k);
+    e.root.rotation.z = Math.sin(e.fuse * 60) * 0.15 * k;
+    e.ownMat.diffuseColor.set(...POPCORN_YELLOW.map((v, i) => v + (POPCORN_WHITE[i] - v) * k));
+    e.body.renderOverlay = Math.floor(e.fuse * (5 + 16 * k)) % 2 === 0;
+    if (e.fuse >= cfg.puffTime) {
+      onKilled(e, { drops: false });
+      remove(e);
+      onKernels(center(e), cfg);
+    }
+  }
+
+  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel };
 
   function tick(dt, player) {
     // Yeast Bombs killed by shots and blasts pop now.
@@ -942,5 +1258,5 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     padWait.clear();
   }
 
-  return { list, setLevel, spawn, damage, knockOff, wake, wakeAll, tick, raycastEnemies, clear };
+  return { list, setLevel, spawn, damage, knockOff, wake, wakeAll, tick, raycastEnemies, clear, shieldBlocks };
 }

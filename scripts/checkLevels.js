@@ -33,7 +33,7 @@ for (const file of files) {
         `✓ ${file} (${level.name}): ${level.width}×${level.height} cells, ` +
           `${count('moldyDough')} Moldy Dough, ${n('crumbSpitter', 'Crumb Spitter')}, ${n('yeastBomb', 'Yeast Bomb')}, ` +
           `${n('staleLoaf', 'Stale Loaf', 'Stale Loaves')}, ${n('sprinkleSwarm', 'Sprinkle Swarm')} (${count('sprinkleSwarm') * swarmSize} sprinkles), ` +
-          `${n('creamPuff', 'Cream Puff')} (${enemies} enemies), ` +
+          `${n('creamPuff', 'Cream Puff')}, ${n('pretzelRoller', 'Pretzel Roller')}, ${n('waffleGuard', 'Waffle Guard')}, ${n('sourdoughStarter', 'Sourdough Starter')}, ${n('popcornKernel', 'Popcorn Kernel')} (${enemies} enemies), ` +
           `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo, ${count('bomb')} Cherry Bombs, ${n('door', 'door')} ` +
           `(${level.doors.filter((d) => d.lock).length} locked), ${n('key', 'key')}, ` +
           `${level.secrets.length} secret${level.secrets.length === 1 ? '' : 's'}${level.secrets.some((s) => s.switch) ? ` (${level.secrets.filter((s) => s.switch).map((s) => s.n).join(', ')} with a switch)` : ''}`,

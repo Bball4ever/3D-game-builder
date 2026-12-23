@@ -9,6 +9,10 @@ const DASH = CONFIG.move.dash.lift;
 const DOORS = CONFIG.doors;
 const LIM = CONFIG.levelLimits;
 const B = CONFIG.builder;
+const PR = CONFIG.pretzelRoller;
+const WG = CONFIG.waffleGuard;
+const SD = CONFIG.sourdoughStarter;
+const PK = CONFIG.popcornKernel;
 const m = (steps) => `${steps * U} m`;
 const grid = (...rows) => `<pre class="b-help-grid">${rows.join('\n')}</pre>`;
 
@@ -90,6 +94,25 @@ ${grid('#######', '#.....#', '#..P..#', '###E###')}`,
 <li>Stove burners and hot ovens (see Stoves and ovens).</li>
 </ul>
 <p>Every hazard hurts enemies too.</p>`,
+  },
+  {
+    id: 'enemies',
+    title: 'Enemies',
+    html: `
+<p>Enemies sleep until they see you, you come close, or you shoot them. Grabbing the recipe wakes them all. Every attack has a warning first:</p>
+<ul>
+<li><b>Moldy Dough</b> (<code>m</code>): walks at you and bites.</li>
+<li><b>Crumb Spitter</b> (<code>s</code>): keeps its distance and spits slow crumbs you can sidestep.</li>
+<li><b>Yeast Bomb</b> (<code>y</code>): swells up pink when close, then pops. Shoot it first.</li>
+<li><b>Stale Loaf</b> (<code>l</code>): a slow tank that rears back, then slams you away.</li>
+<li><b>Sprinkle Swarm</b> (<code>z</code>): 5 small, quick sprinkles.</li>
+<li><b>Cream Puff</b> (<code>u</code>): flies over counters, wobbles, then dives at you.</li>
+<li><b>Pretzel Roller</b> (<code>t</code>): from ${PR.rollRange[0]}–${PR.rollRange[1]} m away it coils up for ${PR.coilTime} s (it glows orange and an orange stripe shows its lane), then rolls straight down that lane for up to ${PR.rollDistance} m (${PR.damage} damage). Step out of the stripe. It's dizzy for ${PR.dizzyTime} s after.</li>
+<li><b>Waffle Guard</b> (<code>w</code>): its shield lets only ${Math.round(WG.shieldShare * 100)}% of a shot through from the front. Shoot it from the side or back, or use a bomb or the baguette. It lifts the shield for ${WG.attackWindup} s before it swings (${WG.damage} damage), and its front is open while it does.</li>
+<li><b>Sourdough Starter</b> (<code>k</code>): a jar that never moves. While you're within ${SD.range} m, its lid rattles, then a Moldy Dough comes out every ${SD.spawnInterval} s (${SD.maxAlive} at once, ${SD.maxTotal} in all). Its doughs drop nothing. Break the jar to stop it.</li>
+<li><b>Popcorn Kernel</b> (<code>o</code>): small and quick. Within ${PK.popRange} m it puffs up white for ${PK.puffTime} s, then pops into ${PK.kernels} hot kernels flying out flat (${PK.kernelDamage} each): jump them or get behind something. Shoot it first and it just bursts.</li>
+</ul>
+<p>More than 100 enemies in a level shows a warning in the Checks list.</p>`,
   },
   {
     id: 'doors',

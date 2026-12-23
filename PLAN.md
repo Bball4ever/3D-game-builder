@@ -85,6 +85,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16d follow-up: layers with no board ('layer: things'): more things in the same cells (like ammo under an icicle), sitting on whatever is under them; checker rules for floating things and things that can't share a spot; shelves and layers share the limit of 3; the Level Builder adds Add layer, Shelf / Layer names, Move up and Move down.
 - Step 17: Zane's Levels give coins like a main level (enemy and boss drops, kept when you die, and the par bonus); levels you build yourself and Test Play still give none, so they can't be farmed (`customCoins` in the config).
 - Step 18: the Level Builder has a Help button with 21 short how-to pages (numbers from the config), and a Templates tab with 8 ready-made pieces (fridge room, freezer room, recipe room with toaster walls, staircase with a landing, locked door and key, secret room, floating shelf, boss arena): a see-through ghost, R to turn, click to stamp, one Undo for the whole stamp.
+- Step 19 (1 of 2): four new enemies, each with a warning before it attacks: the Pretzel Roller `t` (coils with a lane stripe, rolls, dizzy after), the Waffle Guard `w` (front shield, lifts it to swing), the Sourdough Starter `k` (a jar that makes Moldy Dough, 3 at once and 8 in all, which drop nothing) and the Popcorn Kernel `o` (puffs, then pops into hot kernels; shot first it just bursts); placed in all 6 main levels in place of some Moldy Doughs, with a Help page for enemies.
 
 ## Steps
 
@@ -271,7 +272,7 @@ Ask me to confirm the names first.
 - A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, floating shelves and layers, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
 - A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, a floating shelf, and a boss arena.
 
-### Step 19: More enemies
+### Step 19: More enemies (part 1 of 2 done)
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
