@@ -1,6 +1,6 @@
 // The shop (on the death screen), the gun pick on Try Again, gun switching,
 // saving, and Reset Progress.
-import { test, expect, play, menuClick, sendInput } from './helpers.js';
+import { test, expect, play, menuClick, sendInput, startClick } from './helpers.js';
 
 const rows = (p) =>
   p.$$eval('#shopList .shop-item', (els) => els.map((e) => `${e.querySelector('.name').textContent} | ${e.querySelector('button').textContent}${e.querySelector('button').disabled ? ' (disabled)' : ''}`));
@@ -50,10 +50,10 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   await p.click('#shopBackBtn');
   await expect(p.locator('#deathTotalCoins')).toHaveText('45');
   // Try Again: pick the gun to carry.
-  await menuClick(p, '#tryAgainBtn');
+  await startClick(p, '#tryAgainBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
   expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent))).toEqual(['Sprinkle Shotgun']);
-  await menuClick(p, '#loadoutList button[data-gun=shotgun]');
+  await startClick(p, '#loadoutList button[data-gun=shotgun]');
   await p.waitForTimeout(300);
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });

@@ -1,5 +1,5 @@
 // Level Complete: the shop there, Next Level, and the gun pick.
-import { test, expect, play, menuClick, sendInput } from './helpers.js';
+import { test, expect, play, menuClick, sendInput, startClick } from './helpers.js';
 
 async function finish(p) {
   await p.evaluate(() => {
@@ -28,7 +28,7 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await expect(p.locator('#completePanel')).toBeVisible();
   await expect(p.locator('#completeTotalCoins')).toHaveText('95');
   // Only the pistol: Next Level goes straight in.
-  await menuClick(p, '#nextLevelBtn');
+  await startClick(p, '#nextLevelBtn');
   await expect.poll(() => p.evaluate(() => [window.game.run.screen, window.game.lvl.index, window.game.run.maxHealth])).toEqual([null, 1, 125]);
   await expect(p.locator('#loadoutPanel')).toBeHidden();
   await p.evaluate(() => {
@@ -42,13 +42,13 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await menuClick(p, 'button[data-item="gun:whisk"]');
   await menuClick(p, '#shopBackBtn');
   await expect(p.locator('#completeTotalCoins')).toHaveText('40');
-  await menuClick(p, '#nextLevelBtn');
+  await startClick(p, '#nextLevelBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
   expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent + (b.classList.contains('picked') ? ' (picked)' : '')))).toEqual(['Sprinkle Shotgun (picked)', 'Whisk Blaster']);
   await menuClick(p, '#loadoutBackBtn');
   await expect(p.locator('#completePanel')).toBeVisible();
-  await menuClick(p, '#nextLevelBtn');
-  await menuClick(p, '#loadoutList button[data-gun=whisk]');
+  await startClick(p, '#nextLevelBtn');
+  await startClick(p, '#loadoutList button[data-gun=whisk]');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(2);
   expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`))).toEqual(['pistol:15/null', 'whisk:40/110']);
   expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toBe('whisk');

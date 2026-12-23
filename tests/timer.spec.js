@@ -1,7 +1,7 @@
 // The par timer: it counts while you play, stops on the death screen, the
 // shop, the gun pick, pause and Settings, and gives the bonus under par.
 // It runs in real time, so this file gets one retry.
-import { test, expect, play, menuClick } from './helpers.js';
+import { test, expect, play, menuClick, startClick } from './helpers.js';
 
 test.describe.configure({ retries: 1 });
 
@@ -39,7 +39,7 @@ test('stops on death, the shop and pause; keeps counting after Try Again', async
   await menuClick(p, '#shopBtn');
   await still(p);
   await menuClick(p, '#shopBackBtn');
-  await menuClick(p, '#tryAgainBtn');
+  await startClick(p, '#tryAgainBtn');
   await calm(p);
   const again = await counts(p);
   expect(again).toBeGreaterThan(dead);
@@ -60,10 +60,10 @@ test('stops on the gun pick and in Settings', async ({ game: p }) => {
     g.run.armor = 0;
     g.damagePlayer(10000);
   });
-  await menuClick(p, '#tryAgainBtn');
+  await startClick(p, '#tryAgainBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
   await still(p);
-  await menuClick(p, '#loadoutList button');
+  await startClick(p, '#loadoutList button');
   await calm(p);
   await counts(p);
   await p.evaluate(() => document.exitPointerLock());
@@ -89,7 +89,7 @@ test('par bonus: +10 under par, none over it', async ({ game: p }) => {
   await expect(p.locator('#completePar')).toHaveText('2:00');
   await expect(p.locator('#completeBonus')).toHaveText('+10');
   await expect(p.locator('#completeLevelCoins')).toHaveText('10');
-  await menuClick(p, '#nextLevelBtn');
+  await startClick(p, '#nextLevelBtn');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(1);
   await finish(true);
   await expect(p.locator('#completePanel')).toBeVisible();

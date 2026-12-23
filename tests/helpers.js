@@ -35,7 +35,7 @@ export const test = base.extend({
 /** Press Play. Headless mouse-lock sends fake mouse moves, so mouse look is turned off. */
 export async function play(p) {
   await p.click('#playBtn');
-  await p.waitForTimeout(200);
+  await startSettled(p);
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
   });
@@ -184,4 +184,36 @@ export function sendInput(p, events, steps = 20) {
     },
     [events, steps],
   );
+}
+
+/**
+ * Wait until a click that starts play has settled: the mouse is locked, the
+ * browser refused the lock (the "Click again to play" hint), or a gun pick
+ * opened first. On a slow machine the lock can land late; if a test moved on
+ * (say, straight to finishing the level) before it did, the game's release
+ * would come too early to count and the late lock would land in the middle
+ * of the next menu.
+ */
+export async function startSettled(p, { pickCounts = false } = {}) {
+  await expect
+    .poll(() =>
+      p.evaluate((pickCounts) => {
+        const shown = (id) => {
+          const el = document.getElementById(id);
+          return !!el && !el.hidden && el.offsetParent !== null;
+        };
+        return document.pointerLockElement !== null || shown('lockHint') || (pickCounts && shown('loadoutPanel'));
+      }, pickCounts),
+    )
+    .toBe(true);
+}
+
+/**
+ * menuClick for a button that can start play (Next Level, Try Again, a gun
+ * pick), then wait for it to settle. (Next Level and Try Again open the gun
+ * pick first when you own more than the pistol; that counts as settled.)
+ */
+export async function startClick(p, selector) {
+  await menuClick(p, selector);
+  await startSettled(p, { pickCounts: !selector.includes('#loadoutList') });
 }
