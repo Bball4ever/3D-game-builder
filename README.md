@@ -36,8 +36,10 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `m` | Moldy Dough | `s` | Crumb Spitter |
 | `y` | Yeast Bomb (swells and pops; shoot it to pop it early) | `l` | Stale Loaf (slow tank, slams you back) |
 | `z` | Sprinkle Swarm (a group of 5 small, quick sprinkles) | `u` | Cream Puff (flies over counters and dives at you) |
-| `t` | Pretzel Roller (coils, then rolls at you down a lane) | `w` | Waffle Guard (its shield blocks shots from the front) |
-| `k` | Sourdough Starter (a jar that makes Moldy Dough) | `o` | Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first) |
+| `t` | Pretzel Roller (coils, then rolls at you down a lane) | `W` | Waffle Guard (its shield blocks shots from the front) |
+| `S` | Sourdough Starter (a jar that makes Moldy Dough) | `o` | Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first) |
+| `r` | Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon) | `p` | Ice Cream Scoop (lobs a scoop at a pink ring; leaves a slippery puddle) |
+| `v` | Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) | `x` | Fortune Cookie (cracks at half health and splits into 3 shards) |
 | `G` | The Burnt Loaf, boss: it stays on its platform, the floor cells joined to it at the same height (at least 6×6). The fight starts when you step on it, and the recipe must be on it. | `K` | The Frozen Fruitcake, World 2's boss: the same platform rules as `G`. At most 1 boss of either kind per level. |
 | `d` | donut (at most 1 per level) | `=` | butter block (1 m, jump onto it) |
 | `a` | spare ammo for your second gun | `*` | Cherry Bomb (+1 bomb; grows back 45 s after it's taken; not on a boss's platform) |
@@ -139,9 +141,15 @@ looks:
 
 **New enemies (Step 19, part 1).** Each one warns you before it attacks; their numbers are in their own sections of `src/config.js`.
 - **Pretzel Roller** `t` (`pretzelRoller`): when it can see you 4–14 m away at about your height, it coils for 1 s (glowing orange and shaking, with an orange stripe on the floor showing its lane), then rolls straight down that lane at 14 m/s for up to 12 m or until it hits a wall. It hits for 25 and knocks you back, then sits dizzy for 1.5 s. Too close and it backs off to get room.
-- **Waffle Guard** `w` (`waffleGuard`): shots that hit its waffle shield from the front (within 60° of where it faces) do 20% damage. Shots from the side or back, Cherry Bombs, the baguette's blast and hazards do full damage. It lifts its shield for 0.6 s before it swings (20 damage), and its front is open while it does.
-- **Sourdough Starter** `k` (`sourdoughStarter`): a jar that never moves. While you're within 20 m, every 8 s its lid rattles for 1.2 s and then an awake Moldy Dough comes out beside it: at most 3 of its doughs alive at once and 8 in all. Its doughs drop no coins or donuts. Breaking the jar (150 health) stops it.
+- **Waffle Guard** `W` (`waffleGuard`): shots that hit its waffle shield from the front (within 60° of where it faces) do 20% damage. Shots from the side or back, Cherry Bombs, the baguette's blast and hazards do full damage. It lifts its shield for 0.6 s before it swings (20 damage), and its front is open while it does.
+- **Sourdough Starter** `S` (`sourdoughStarter`): a jar that never moves. While you're within 20 m, every 8 s its lid rattles for 1.2 s and then an awake Moldy Dough comes out beside it: at most 3 of its doughs alive at once and 8 in all. Its doughs drop no coins or donuts. Breaking the jar (150 health) stops it.
 - **Popcorn Kernel** `o` (`popcornKernel`): small and quick, it hops at you. Within 3 m it puffs up white for 0.8 s, then pops into a flat ring of 8 hot kernels (8 damage each) that fly out about 13 m: jump them or take cover. Shot before it pops (15 health, one pistol shot), it just bursts. Hot kernels share the crumbs' pool (at most `crumb.maxLive` flying at once).
+
+**New enemies (Step 19, part 2).** Numbers are in their own sections of `src/config.js`.
+- **Cinnamon Swirl** `r` (`cinnamonSwirl`): keeps 4–6.5 m away. When it can see you within 7 m it uncurls for 0.8 s while a pale icing arc (100° wide, 7 m long) shows on the floor, locked on where you were. Then it whips a ribbon across it: 15 damage and you move at 60% speed for 1.5 s. The ribbon is 0.9 m high (jump it) and walls stop it. A new hit starts the slow again; it never adds up, and like all slows the strongest one wins.
+- **Ice Cream Scoop** `p` (`iceCreamScoop`): keeps 6–16 m away. It pulls its arm back for 1 s while a pink ring shows where you're standing, then lobs a scoop over cover that lands there 0.9 s later: 15 damage within 1.5 m (at about that height) and a slippery puddle (1.5 m, 4 s) that makes you slide like a grease spill. At most 6 puddles at once. The main levels only place it in World 2.
+- **Jelly Donut Bouncer** `v` (`jellyBouncer`): every 2.5 s it bounces 1–8 m toward you. A red ring shows exactly where it'll land for the whole 0.8 s flight, then a 3 m shockwave does 20 damage and knocks you back, but only if you're on the ground at about its height (jump it). It only lands where enemies can stand, all of it on one floor, no more than 2 m above where it took off, with a clear line there (never through walls or closed doors).
+- **Fortune Cookie** `x` (`fortuneCookie`): rolls at you and bites for 10. Damage stops at half health: a gold crack glows for 0.5 s (it can't be hurt then), then it splits into 3 shards (10 health, 5.5 m/s, bite 6). The shards drop nothing; the cookie's 5–7 coins drop when the last one dies, and only then does it count as killed (die first and it comes back whole at your checkpoint). The checker counts it as 3 enemies.
 
 **Center hits.** A direct hit does more damage the closer it lands to the middle of an enemy or boss, as seen from your gun. Inside the inner third it's a center hit: 125% of the gun's damage and a gold hit marker. From there the damage drops in a straight line to 60% right at the edge (so about 108% halfway out, 100% a bit under three-fifths of the way, and 75% near the edge). While your aim is on an enemy's or boss's center, the crosshair (and the sniper scope's lines) turns gold, so you know when to fire: only for guns with direct hits (not the baguette), within the gun's range, and never through walls or closed doors. Every gun's direct hits use it, and each shotgun pellet counts on its own. Explosions (the baguette and Cherry Bombs) keep their own distance falloff. Settings are in the `centerHits` section of `src/config.js`.
 
@@ -210,6 +218,8 @@ npm run dev
 ### Tests
 After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, and `npm run test:smoke` runs the quick smoke test (every level loads, you can move, shoot and get hit). Every pull request runs `npm run check-levels`, `npm run build` and the whole suite on GitHub (`.github/workflows/tests.yml`). See `tests/README.md` for how the tests work.
 
+**The fight bot.** `npm run build`, then `npm run fight-bot` plays every main level 5 times like an average player and prints a table per level: how often it killed every enemy (bosses aside), deaths, health lost and time. It walks the level with its own flow field, fights from where it can see the enemy while strafing, aims at a random spot around the enemy so about half its shots miss, reacts to attack warnings only 70% of the time and 0.4 s late, takes donuts when hurt, respawns at checkpoints and gives up after 10 minutes of game time. If it's stuck for 3 s it's moved one cell on ("assists"). Settings: `BOT_LEVELS=1,2`, `BOT_RUNS=5`, `BOT_PISTOL=1` (pistol only; otherwise Levels 2–3 add the Sprinkle Shotgun and Levels 4–6 the Whisk Blaster with a health and an armor upgrade), `BOT_OUT=file.json`. Use it before and after changing a level's enemies to see whether it got harder.
+
 ## Code layout
 | File | What it does |
 | --- | --- |
@@ -230,10 +240,12 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/splats.js`, `src/game/particles.js` | Splats on walls, floors and enemies, and burst bits; they fade and are capped. |
 | `src/game/effectLooks.js`, `src/game/instancePool.js` | Shot, splat and burst looks as pooled Babylon instances (one draw call per look). |
 | `src/game/shop.js` | Shop prices and purchases (guns, upgrades, armor, loadout), saved to `localStorage`. |
-| `src/game/enemies.js` | Every enemy (Moldy Dough, Crumb Spitter, Yeast Bomb, Stale Loaf, sprinkles, Cream Puff, Pretzel Roller, Waffle Guard, Sourdough Starter, Popcorn Kernel): looks, waking up, chasing, attacks, flying. |
+| `src/game/enemies.js` | Every enemy (Moldy Dough, Crumb Spitter, Yeast Bomb, Stale Loaf, sprinkles, Cream Puff, Pretzel Roller, Waffle Guard, Sourdough Starter, Popcorn Kernel, Cinnamon Swirl, Ice Cream Scoop, Jelly Bouncer, Fortune Cookie and its shards): looks, waking up, chasing, attacks, flying. |
 | `src/game/boss.js` | What every boss shares: its platform, starting the fight, health bar, damage, phase 2, walking, picking attacks, contact damage and resetting when you die. |
 | `src/game/bosses/` | One file per boss with its look and attacks: `burntLoaf.js` (rolling pins, shockwave slams, calling Moldy Dough) and `fruitcake.js` (fruit lobs with landing markers, frost slams and patches, calling a Sprinkle Swarm). Their numbers are in the `boss` and `fruitcake` sections of `src/config.js`. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
+| `src/game/puddles.js` | Ice Cream Scoop puddles: slippery patches that fade (pooled, at most 6). |
+| `scripts/fightBot/` | The fight bot (`npm run fight-bot`): plays the main levels like an average player who misses a lot, to see how hard they are. Not part of `npm test`. |
 | `src/game/pickups.js` | Coins, healing donuts, ammo, Cherry Bombs, cookie-cutter keys and a Secret Stash's coin pile and gift box. |
 | `src/game/secrets.js` | Secret walls: opening by walking into them, a second shot (the first shows the crack), a Cherry Bomb or a switch, sinking, and staying open after a death. |
 | `src/game/cutters.js` | The cookie-cutter shapes (red heart, blue star, yellow gingerbread man) for keys and locked doors. |

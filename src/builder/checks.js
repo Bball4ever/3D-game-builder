@@ -59,11 +59,12 @@ export function checkModel(model) {
   return { level, problems, warnings: enemyWarnings(enemies), enemies };
 }
 
-/** Enemies in a parsed level; each Sprinkle Swarm counts as its whole group. */
+/** Enemies in a parsed level; each Sprinkle Swarm counts as its whole group, and each Fortune Cookie as its shards. */
 export function enemyCount(level) {
   return (
     level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length +
-    level.things.filter((t) => t.type === 'sprinkleSwarm').length * (CONFIG.sprinkle.groupSize - 1)
+    level.things.filter((t) => t.type === 'sprinkleSwarm').length * (CONFIG.sprinkle.groupSize - 1) +
+    level.things.filter((t) => t.type === 'fortuneCookie').length * (CONFIG.fortuneCookie.shards - 1)
   );
 }
 

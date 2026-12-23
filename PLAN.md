@@ -46,6 +46,14 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Stale Loaf: slow tank with lots of health. Rears back, then slams you away.
 - Sprinkle Swarm: groups of 5 small sprinkles, a little slower than you. One shot each.
 - Cream Puff: flies over counters, hovers above you and dives.
+- Pretzel Roller: coils up while an orange stripe shows its lane, then rolls down it. Dizzy after.
+- Waffle Guard: its waffle shield blocks most front shots. Lifts it to swing, which opens its front.
+- Sourdough Starter: a jar that never moves. Its lid rattles, then a Moldy Dough comes out (3 at once, 8 in all; they drop nothing).
+- Popcorn Kernel: puffs up close, then pops into a ring of hot kernels. Shot first, it just bursts.
+- Cinnamon Swirl: keeps its distance. An icing arc shows, then it whips a sticky ribbon that slows you.
+- Ice Cream Scoop (World 2): a pink ring shows where you stand, then it lobs a scoop that leaves a slippery puddle.
+- Jelly Donut Bouncer: a red ring shows where it'll land, then it lands in a shockwave that knocks you back.
+- Fortune Cookie: cracks at half health and splits into 3 quick shards; its coins drop with the last one.
 
 ## Done so far
 - Phase 1, Combat: pistol, Moldy Dough, Crumb Spitter, coins saved in the browser, donut drops, death screen.
@@ -86,6 +94,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 17: Zane's Levels give coins like a main level (enemy and boss drops, kept when you die, and the par bonus); levels you build yourself and Test Play still give none, so they can't be farmed (`customCoins` in the config).
 - Step 18: the Level Builder has a Help button with 21 short how-to pages (numbers from the config), and a Templates tab with 8 ready-made pieces (fridge room, freezer room, recipe room with toaster walls, staircase with a landing, locked door and key, secret room, floating shelf, boss arena): a see-through ghost, R to turn, click to stamp, one Undo for the whole stamp.
 - Step 19 (1 of 2): four new enemies, each with a warning before it attacks: the Pretzel Roller `t` (coils with a lane stripe, rolls, dizzy after), the Waffle Guard `w` (front shield, lifts it to swing), the Sourdough Starter `k` (a jar that makes Moldy Dough, 3 at once and 8 in all, which drop nothing) and the Popcorn Kernel `o` (puffs, then pops into hot kernels; shot first it just bursts); placed in all 6 main levels in place of some Moldy Doughs, with a Help page for enemies.
+- Step 19 (2 of 2): the Cinnamon Swirl `r`, Ice Cream Scoop `p`, Jelly Donut Bouncer `v` and Fortune Cookie `x`, each with a warning first; Part 1's Waffle Guard and Sourdough Starter moved to `W` and `S`; placed in all 6 main levels with par +5 s per new enemy; and the fight bot (`npm run fight-bot`) to check how hard levels are.
 
 ## Steps
 
@@ -272,7 +281,7 @@ Ask me to confirm the names first.
 - A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, floating shelves and layers, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
 - A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, a floating shelf, and a boss arena.
 
-### Step 19: More enemies (part 1 of 2 done)
+### Step 19: More enemies (done)
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 

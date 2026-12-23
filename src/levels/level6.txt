@@ -7,8 +7,10 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
-//   t  Pretzel Roller (coils, then rolls at you in a straight line)   w  Waffle Guard (shield blocks shots from the front)
-//   k  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   W  Waffle Guard (shield blocks shots from the front)
+//   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   r  Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon)   p  Ice Cream Scoop (a pink ring shows where it lobs; slippery puddle)
+//   v  Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) x  Fortune Cookie (cracks at half health, splits into 3 shards)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -56,21 +58,21 @@
 // Check your map with: npm run check-levels
 
 name: The Deep Freeze
-par: 280, bonus 25
+par: 310, bonus 25
 theme: freezer
 secret 2: switch 10,22
 
 ########################################
-#.......m........................m.....#
+#.......m........................x.....#
 #.....*............R..............o...s#
 #.o.C...............................z..#
 #s...u.............K................a..#
-#.....o....L................L........m.#
+#.....o....L................L........x.#
 #.y................................l...#####
 #.../............................../...#...#
 #.../............................../...1.$.#
 #.../.........T.u..B...u..m......../.I.#...#
-#.../........l.....B..m.......m..../...#####
+#.../........l.....B..m.......r..../...#####
 #.......a.m...I..V.B.V..I.........m....#
 #.I.............y..B....z........U...m.#
 #..................B.*.................#
@@ -78,15 +80,15 @@ secret 2: switch 10,22
 #....V....I.....m...l.C.......I...V....#
 #...m..............I.....m........y....#
 #.m.....u..............................#
-#.......######.s..............k.....HH.#
+#.......######.s..............S.....HH.#
 #.m.U...#....#.........m....V...l......#
-#.......D.aw.D.I.w......I............m.#
-#.......#.m..#..........m..y...O.......#
+#.......D.aW.D.I.W......I............m.#
+#.......#.m..#..........v..y...O.......#
 #..m....######..l..V.V.................#####
 #.....y.......t..................t.....#...#
-#........m............U.....u.V........2.$.#
+#........p............U.....u.V........2.$.#
 #..............X....C...m..............#...#
-#.........O.z....==...........m......a.#####
+#.........O.z....==...........p......a.#####
 #.d....................................#
 #...................P..................#
 ####################E###################

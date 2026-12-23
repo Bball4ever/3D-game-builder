@@ -7,8 +7,10 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
-//   t  Pretzel Roller (coils, then rolls at you in a straight line)   w  Waffle Guard (shield blocks shots from the front)
-//   k  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   W  Waffle Guard (shield blocks shots from the front)
+//   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   r  Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon)   p  Ice Cream Scoop (a pink ring shows where it lobs; slippery puddle)
+//   v  Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) x  Fortune Cookie (cracks at half health, splits into 3 shards)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -52,32 +54,32 @@
 // Check your map with: npm run check-levels
 
 name: Ice Cream Aisle
-par: 170, bonus 20
+par: 195, bonus 20
 theme: freezer
 
 ########################################
 #.......................a..............#
 #....s.........C....R...............s..#
 #HH.............B......L...............#
-#...V.....V.....B...........U.V....V...#
+#...V.....V.....B...p.......U.V....V...#
 #............y..B......................#
-#.....................................z#
+#.............................p.......z#
 #.....................s...............I#
 #t.........u.I.................l.......#
 #......I..................m............#
-#......m..a..............IL.......q..o.#
+#......x..a..............IL.......q..o.#
 #...............................m......#
 #......L..*.....C.........y....I.......#
 #...s.........I...................s....#
-#m.......................m......L......#
-#.......I....m........................m#
+#v..............................L......#
+#.......I.............................r#
 #l......m.................I............#
 #.I..........I.........u.......o.......#
 #......y.................L.............#####
 #......................................#...#
 #......V..B..V...........V...B.V.....V.1.$.#
-#........lB.......U.C..w.....B.........#...#
-#...k.....B...............O..B.........#####
+#........lB.......U.C..W.....B.........#...#
+#...S.....B...............O..B.........#####
 #.........B.......*..........B.........#
 #...........t.........z................#
 #.....u.......O...........##Q##........#
