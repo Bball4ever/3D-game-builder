@@ -7,8 +7,8 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
-//   t  Pretzel Roller (coils, then rolls at you in a straight line)   w  Waffle Guard (shield blocks shots from the front)
-//   k  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   W  Waffle Guard (shield blocks shots from the front)
+//   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -76,7 +76,7 @@ par: 120, bonus 10
 #..s........................m..........#
 #................L.............f.....s.#
 #.......######.........................#
-#.......#.w..#....*.....X..............#
+#.......#.W..#....*.....X..............#
 #.......D....D.........................#
 #.......#....#......C.........////.....#
 #.......######...............s.........#

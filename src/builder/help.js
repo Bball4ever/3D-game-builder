@@ -108,8 +108,8 @@ ${grid('#######', '#.....#', '#..P..#', '###E###')}`,
 <li><b>Sprinkle Swarm</b> (<code>z</code>): 5 small, quick sprinkles.</li>
 <li><b>Cream Puff</b> (<code>u</code>): flies over counters, wobbles, then dives at you.</li>
 <li><b>Pretzel Roller</b> (<code>t</code>): from ${PR.rollRange[0]}–${PR.rollRange[1]} m away it coils up for ${PR.coilTime} s (it glows orange and an orange stripe shows its lane), then rolls straight down that lane for up to ${PR.rollDistance} m (${PR.damage} damage). Step out of the stripe. It's dizzy for ${PR.dizzyTime} s after.</li>
-<li><b>Waffle Guard</b> (<code>w</code>): its shield lets only ${Math.round(WG.shieldShare * 100)}% of a shot through from the front. Shoot it from the side or back, or use a bomb or the baguette. It lifts the shield for ${WG.attackWindup} s before it swings (${WG.damage} damage), and its front is open while it does.</li>
-<li><b>Sourdough Starter</b> (<code>k</code>): a jar that never moves. While you're within ${SD.range} m, its lid rattles, then a Moldy Dough comes out every ${SD.spawnInterval} s (${SD.maxAlive} at once, ${SD.maxTotal} in all). Its doughs drop nothing. Break the jar to stop it.</li>
+<li><b>Waffle Guard</b> (<code>W</code>): its shield lets only ${Math.round(WG.shieldShare * 100)}% of a shot through from the front. Shoot it from the side or back, or use a bomb or the baguette. It lifts the shield for ${WG.attackWindup} s before it swings (${WG.damage} damage), and its front is open while it does.</li>
+<li><b>Sourdough Starter</b> (<code>S</code>): a jar that never moves. While you're within ${SD.range} m, its lid rattles, then a Moldy Dough comes out every ${SD.spawnInterval} s (${SD.maxAlive} at once, ${SD.maxTotal} in all). Its doughs drop nothing. Break the jar to stop it.</li>
 <li><b>Popcorn Kernel</b> (<code>o</code>): small and quick. Within ${PK.popRange} m it puffs up white for ${PK.puffTime} s, then pops into ${PK.kernels} hot kernels flying out flat (${PK.kernelDamage} each): jump them or get behind something. Shoot it first and it just bursts.</li>
 </ul>
 <p>More than 100 enemies in a level shows a warning in the Checks list.</p>`,

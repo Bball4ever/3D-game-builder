@@ -1,0 +1,255 @@
+// The fight bot. For each main level it plays a few runs and prints a table:
+// whether it killed every enemy (bosses aside), deaths, health lost and time.
+//
+// How it plays, like an average player:
+// - walks the level with its own flow field to the nearest live enemy it can reach
+// - fights from where it can see the enemy: keeps 6-14 m away and strafes
+// - aims at a random spot around the enemy, so about half its shots miss
+// - reacts to an attack warning only 70% of the time, 0.4 s late, by stepping
+//   aside or backing off
+// - takes donuts when it's hurt; dies and respawns at checkpoints like you
+// - gives up after 10 minutes of game time
+// If it's stuck against something for 3 s it's moved one cell on (counted as "assists").
+//
+// Settings (environment): BOT_LEVELS=1,2,3 (default all 6), BOT_RUNS=5,
+// BOT_PISTOL=1 (pistol only), BOT_OUT=file.json (save the results).
+// Without BOT_PISTOL it has a usual loadout for where you'd be by then:
+// Level 1 pistol, Levels 2-3 plus the Sprinkle Shotgun, Levels 4-6 plus the
+// Whisk Blaster, a health and an armor upgrade.
+import fs from 'node:fs';
+import { test } from '../../tests/helpers.js';
+
+const LEVELS = (process.env.BOT_LEVELS || '1,2,3,4,5,6').split(',').map(Number);
+const RUNS = Number(process.env.BOT_RUNS || 5);
+const PISTOL = process.env.BOT_PISTOL === '1';
+const LIMIT = 600; // seconds of game time
+
+const loadout = (n) => {
+  if (PISTOL || n === 1) return { guns: ['pistol'], loadout: null };
+  if (n <= 3) return { guns: ['pistol', 'shotgun'], loadout: 'shotgun' };
+  return { guns: ['pistol', 'whisk'], loadout: 'whisk', health: 1, armor: 1 };
+};
+
+// The bot's brain, run inside the page. One call plays `steps` fixed steps.
+const BRAIN = `
+window.__bot = (() => {
+  const g = window.game;
+  const H = 1 / 60;
+  const ALL = { ladders: true, toasters: true };
+  let rng = 1;
+  const rand = () => ((rng = (rng * 16807) % 2147483647) - 1) / 2147483646;
+  const s = { field: null, fieldFor: null, target: null, retarget: 0, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null,
+    pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, shotT: 0, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: 0 };
+  const P = () => g.player.state.position;
+  const feet = () => g.player.feetY;
+  const eye = () => g.player.aim().origin;
+  const alive = () => g.enemies.list.filter((e) => !e.dead);
+  const mid = (e) => [e.pos[0], e.pos[1] + (e.half?.[1] ?? 0.6), e.pos[2]];
+  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  const sees = (e) => g.bot.sees(eye(), mid(e));
+  function reset(seed) {
+    rng = seed;
+    Object.assign(s, { field: g.bot.field(6), fieldFor: null, target: null, retarget: 0, dodge: 0, pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: g.run.health });
+    g.__press.add('gun2');
+  }
+  // Warnings it can react to: [key, enemy] for each attack about to happen.
+  function warnings() {
+    const out = [];
+    const p = P();
+    for (const e of alive()) {
+      const d = flat(e.pos, p);
+      let w = false;
+      if (e.type === 'pretzelRoller' && e.mode === 'coil') w = true;
+      else if ((e.type === 'staleLoaf' || e.type === 'waffleGuard') && e.windup > 0 && d < 5) w = true;
+      else if (e.type === 'yeastBomb' && (e.fuse ?? null) !== null && d < 6) w = true;
+      else if (e.type === 'popcornKernel' && e.fuse !== null && e.fuse !== undefined && d < 5) w = true;
+      else if (e.type === 'creamPuff' && e.mode === 'wobble') w = true;
+      else if (e.warning && d < 12) w = true; // new enemies flag their own warnings
+      if (w) out.push([e.id + ':' + (e.attackCount ?? 0) + ':' + Math.floor(s.time / 1.5), e]);
+    }
+    return out;
+  }
+  // Hold keys to move along the flat direction [dx, dz] while facing yaw.
+  function move(dir, held) {
+    if (!dir) return;
+    const y = g.player.state.yaw;
+    const f = dir[0] * Math.sin(y) + dir[1] * Math.cos(y);
+    const r = dir[0] * Math.cos(y) - dir[1] * Math.sin(y);
+    if (f > 0.38) held.add('forward');
+    if (f < -0.38) held.add('back');
+    if (r > 0.38) held.add('right');
+    if (r < -0.38) held.add('left');
+  }
+  function aimAt(e) {
+    const a = eye();
+    const m = mid(e);
+    // A random spot around it: inside its own width half the time.
+    const R = Math.max(0.3, (e.half?.[0] ?? 0.5)) * Math.SQRT2;
+    const ang = rand() * Math.PI * 2;
+    const rr = R * Math.sqrt(rand());
+    const dx0 = m[0] - a[0], dz0 = m[2] - a[2];
+    const len = Math.hypot(dx0, dz0) || 1;
+    const t = [m[0] + (dz0 / len) * Math.cos(ang) * rr, m[1] + Math.sin(ang) * rr, m[2] - (dx0 / len) * Math.cos(ang) * rr];
+    const dx = t[0] - a[0], dy = t[1] - a[1], dz = t[2] - a[2];
+    g.player.state.yaw = Math.atan2(dx, dz);
+    g.player.state.pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+  }
+  function pickTarget() {
+    const near = g.lvl.flow.get({ climbs: ALL, speed: 6 });
+    const p = P();
+    let best = null, bestT = Infinity;
+    for (const e of alive()) {
+      if (s.skip.has(e)) continue;
+      let t = near.stepsAt(e.pos[0], e.pos[1], e.pos[2]);
+      // No walking way (up on a counter, say): straight there, jumping.
+      if (t < 0) t = 30 + flat(e.pos, p) / 6;
+      if (t < bestT) { bestT = t; best = e; }
+    }
+    // Hurt: a donut nearby first.
+    if (g.run.health < 50) {
+      for (const d of g.pickups.live ?? []) {
+        if (d.kind !== 'donut') continue;
+        const t = near.stepsAt(d.pos[0], d.pos[1] ?? 0, d.pos[2]);
+        if (t >= 0 && t < Math.min(bestT, 8)) { bestT = t; best = { donut: d, pos: d.pos }; }
+      }
+    }
+    return best;
+  }
+  function step() {
+    const held = new Set();
+    if (g.run.screen === 'gift') g.run.screen = null;
+    if (g.run.screen === 'dead') { s.deaths++; g.respawn(); s.skip.clear(); s.hp = g.run.health; g.__press.add('gun2'); s.target = null; }
+    if (g.run.screen) return;
+    s.time += H;
+    s.retarget -= H;
+    const p = P();
+    if (!s.target || s.target.dead || s.retarget <= 0 || (s.target.donut && !(g.pickups.live ?? []).includes(s.target.donut))) {
+      s.target = pickTarget();
+      s.retarget = 0.5;
+    }
+    if (!s.target) { if (!alive().some((e) => !s.skip.has(e))) s.done = true; g.__held = held; g.update(H); return; }
+    const e = s.target;
+    if (e === s.chasing) s.chase += H; else { s.chasing = e; s.chase = 0; }
+    if (s.chase > 90 && !e.donut) { s.skip.add(e); s.target = null; s.skipped = (s.skipped ?? 0) + 1; g.__held = held; g.update(H); return; }
+    // Warnings: notice it (70%), react 0.4 s later for 0.7 s.
+    for (const [k, w] of warnings()) {
+      if (s.seen.has(k)) continue;
+      s.seen.add(k);
+      if (rand() < 0.7) s.pending.push([s.time + 0.4, w]);
+    }
+    while (s.pending.length && s.pending[0][0] <= s.time) {
+      const w = s.pending.shift()[1];
+      const dx = p[0] - w.pos[0], dz = p[2] - w.pos[2];
+      const l = Math.hypot(dx, dz) || 1;
+      const side = rand() < 0.5 ? 1 : -1;
+      s.dodgeDir = [dx / l * 0.5 + (-dz / l) * side, dz / l * 0.5 + (dx / l) * side];
+      s.dodge = 0.7;
+    }
+    const d = flat(e.pos, p);
+    const fighting = !e.donut && d < 18 && sees(e);
+    if (fighting) {
+      aimAt(e);
+      s.shotT -= H;
+      if (s.shotT <= 0) { g.__press.add('shoot'); s.shotT = 0.3; }
+      held.add('shoot');
+    }
+    if (s.dodge > 0) {
+      s.dodge -= H;
+      move(s.dodgeDir, held);
+    } else if (fighting && d < 6) {
+      move([(p[0] - e.pos[0]) / d, (p[2] - e.pos[2]) / d], held);
+    } else if (fighting && d < 14) {
+      s.strafeT -= H;
+      if (s.strafeT <= 0) { s.strafe = -s.strafe; s.strafeT = 1 + rand(); }
+      const dx = (e.pos[0] - p[0]) / d, dz = (e.pos[2] - p[2]) / d;
+      move([-dz * s.strafe, dx * s.strafe], held);
+    } else {
+      // Walk there with its own flow field.
+      const key = s.field.keyAt(e.pos[0], e.pos[1], e.pos[2]);
+      if (key !== s.fieldFor) { s.field.update(e.pos[0], e.pos[2], e.pos[1] + 0.9); s.fieldFor = key; }
+      const n = s.field.next(p[0], feet(), p[2]);
+      let dir = n?.dir;
+      if (!dir) { const l = d || 1; dir = [(e.pos[0] - p[0]) / l, (e.pos[2] - p[2]) / l]; }
+      if (!fighting) { g.player.state.yaw = Math.atan2(dir[0], dir[1]); g.player.state.pitch = 0; }
+      move(dir, held);
+      // Stuck: jump; still stuck after 3 s, move it on a cell.
+      if (s.last && Math.hypot(p[0] - s.last[0], p[2] - s.last[2]) < 0.02 ) s.stuck += H; else s.stuck = 0;
+      if ((s.stuck > 0.5 && s.stuck < 0.52) || (s.stuck > 1.5 && s.stuck < 1.52)) g.__press.add('jump');
+      if (s.stuck > 3 && n?.to) {
+        const [c, r] = n.to;
+        const cc = s.field.centerOf(c, r);
+        g.player.state.climbing = null;
+        g.player.reset([cc[0], s.field.heightOf(c, r) + 0.05, cc[2]], g.player.state.yaw);
+        s.assists++;
+        s.stuck = 0;
+      }
+    }
+    s.last = [...p];
+    g.__held = held;
+    const before = g.run.health;
+    g.update(H);
+    if (g.run.health < before) s.lost += before - g.run.health;
+    if (s.time >= ${LIMIT}) s.done = true;
+  }
+  return {
+    reset,
+    play(steps) {
+      for (let i = 0; i < steps && !s.done; i++) step();
+      const t = s.target;
+      const dbg = { pos: P().map((v) => +v.toFixed(1)), target: t ? (t.donut ? 'donut' : t.type) + '@' + t.pos.map((v) => +v.toFixed(1)) : null, screen: g.run.screen, next: t ? s.field.next(P()[0], feet(), P()[2]) : null, sees: t && !t.donut ? sees(t) : null };
+      return { dbg, done: s.done, time: +s.time.toFixed(1), deaths: s.deaths, lost: Math.round(s.lost), assists: s.assists, left: alive().length, skipped: s.skipped ?? 0 };
+    },
+  };
+})();
+`;
+
+const results = [];
+
+for (const n of LEVELS) {
+  for (let run = 0; run < RUNS; run++) {
+    test(`level ${n}, run ${run + 1}`, async ({ game: p }) => {
+      await p.evaluate((s) => localStorage.setItem('doughm.shop.v1', JSON.stringify({ ...JSON.parse(s) })), JSON.stringify(loadout(n)));
+      await p.reload();
+      await p.waitForFunction(() => window.game?.update);
+      await p.click('#playBtn');
+      await p.waitForTimeout(400);
+      await p.evaluate((i) => window.game.startLevel(i), n - 1);
+      await p.waitForTimeout(400);
+      await p.evaluate(() => {
+        const g = window.game;
+        g.engine.stopRenderLoop();
+        g.__held = new Set();
+        g.__press = new Set();
+        g.input._setEnabled?.(true);
+        Object.defineProperty(g.input, 'enabled', { get: () => true, configurable: true });
+        g.input.takeMouseDelta = () => ({ x: 0, y: 0 });
+        g.input.isDown = (a) => g.__held.has(a);
+        g.input.pressed = (a) => (g.__press.has(a) ? (g.__press.delete(a), true) : false);
+        g.run.screen = null;
+      });
+      await p.evaluate(BRAIN);
+      await p.evaluate((seed) => window.__bot.reset(seed), 1000 + n * 97 + run * 7919);
+      let r;
+      do {
+        r = await p.evaluate(() => window.__bot.play(1200));
+        if (process.env.BOT_DEBUG) console.log(JSON.stringify(r));
+      } while (!r.done);
+      delete r.dbg;
+      const row = { level: n, run: run + 1, cleared: r.left === 0, ...r };
+      results.push(row);
+      console.log(JSON.stringify(row));
+    });
+  }
+}
+
+test.afterAll(() => {
+  const by = new Map();
+  for (const r of results) by.set(r.level, [...(by.get(r.level) ?? []), r]);
+  console.log(`\nFight bot${PISTOL ? ' (pistol only)' : ''}: ${RUNS} runs per level`);
+  console.log('Level | Cleared | Deaths (avg) | Health lost (avg) | Time (avg s) | Enemies left (avg) | Assists');
+  for (const [n, rs] of [...by].sort((a, b) => a[0] - b[0])) {
+    const avg = (k) => (rs.reduce((t, r) => t + r[k], 0) / rs.length).toFixed(1);
+    console.log(`${n} | ${rs.filter((r) => r.cleared).length}/${rs.length} | ${avg('deaths')} | ${avg('lost')} | ${avg('time')} | ${avg('left')} | ${avg('assists')}`);
+  }
+  if (process.env.BOT_OUT) fs.writeFileSync(process.env.BOT_OUT, JSON.stringify(results, null, 1));
+});

@@ -4,7 +4,7 @@ import { raycast } from '../physics/collision.js';
 import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES, KEY_COLORS } from '../levels/parseLevel.js';
-import { createFlowFields } from './pathfinding.js';
+import { createFlowField, createFlowFields } from './pathfinding.js';
 import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
@@ -563,7 +563,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
-    lvl.flow = createFlowFields(built.nav, {
+    lvl.flowCosts = {
       cellSize: CONFIG.level.cellSize,
       climbSpeed: CONFIG.enemies.climbSpeed,
       gravity: CONFIG.move.gravity,
@@ -579,7 +579,8 @@ export function createGame({ scene, input, hud, menu }) {
         const len = Math.hypot(...d);
         return raycast(from, d.map((v) => v / len), built.colliders) > len;
       },
-    });
+    };
+    lvl.flow = createFlowFields(built.nav, lvl.flowCosts);
     player.setColliders(built.colliders);
     player.setLadders(built.ladders);
     hazards.setLevel(built);
@@ -1187,5 +1188,10 @@ export function createGame({ scene, input, hud, menu }) {
     lvl,
     levels: LEVELS,
     worlds: WORLDS,
+    /** For the fight bot (scripts/fightBot): its own way around the level, and line of sight. */
+    bot: {
+      field: (speed) => createFlowField(lvl.built.nav, { climbs: { ladders: true, toasters: true }, speed }, lvl.flowCosts),
+      sees: (from, to) => lvl.flowCosts.sees(from, to),
+    },
   };
 }

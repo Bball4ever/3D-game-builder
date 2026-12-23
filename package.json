@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check-levels": "node scripts/checkLevels.js",
     "test": "playwright test",
-    "test:smoke": "playwright test --grep @smoke"
+    "test:smoke": "playwright test --grep @smoke",
+    "fight-bot": "playwright test -c scripts/fightBot/playwright.config.js"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0"
