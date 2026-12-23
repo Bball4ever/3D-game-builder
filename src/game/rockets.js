@@ -105,6 +105,8 @@ export function createRockets(scene, { onExplode }) {
     spawn,
     tick,
     animate,
+    /** A blast flash at `point` (for the Gumdrop and Mortar too). */
+    flash: showBlast,
     clear,
     setColliders(c) {
       colliders = c;

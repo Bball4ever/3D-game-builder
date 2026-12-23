@@ -1012,6 +1012,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
     const half = [along.width / 2, h / 2, along.depth / 2];
     const box = makeBox([x - half[0], y0, z - half[2]], [x + half[0], y0 + h, z + half[2]]);
+    box.moves = true; // doors slide: gumdrops don't stick to them
     colliders.push(box);
     // Fully open, the door's bottom reaches the top of the doorway (or as far
     // as the wall above it lets it).
@@ -1129,6 +1130,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       crack?.setEnabled(false);
       node.position.set(x, y0, z);
       const box = makeBox([x - CS / 2, y0, z - CS / 2], [x + CS / 2, wallHeight, z + CS / 2]);
+      box.moves = true; // secret walls sink: gumdrops don't stick to them
       colliders.push(box);
       return { col, row, layer, node, box, y0, tall, crack, pos: [x, y0, z] };
     });

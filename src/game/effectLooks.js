@@ -3,9 +3,12 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { createInstancePool } from './instancePool.js';
+import { CONFIG } from '../config.js';
 
 // Colors shared by shots, splats and bursts.
 export const SPRINKLE_COLORS = ['sprinkleBlue', 'sprinkleYellow', 'sprinkleGreen', 'sprinklePink'];
+export const GUM_COLORS = ['gumRed', 'gumGreen', 'gumYellow'];
+const CONFIG_GUM_SIZE = CONFIG.guns.gumdrop.size;
 const COLORS = {
   dough: [0.93, 0.82, 0.6],
   cream: [1, 0.98, 0.93],
@@ -28,9 +31,18 @@ const COLORS = {
   char: [0.2, 0.08, 0.04],
   croissant: [0.9, 0.6, 0.25], // Croissant Boomerang
   butter: [0.98, 0.84, 0.42],
+  gumRed: [0.95, 0.15, 0.2], // Gumdrop Mine Layer
+  gumGreen: [0.2, 0.8, 0.3],
+  gumYellow: [1, 0.85, 0.15],
+  gumRedLit: [1, 0.3, 0.35], // an armed gumdrop glows
+  gumGreenLit: [0.4, 1, 0.5],
+  gumYellowLit: [1, 0.95, 0.4],
+  sugar: [1, 1, 1],
+  marsh: [1, 0.97, 0.93], // Marshmallow Mortar
+  ring: [1, 1, 1],
 };
 // Looks that glow brighter than the rest (sparks and flames).
-const GLOW = { spark: 1, zap: 1, flame: 0.9 };
+const GLOW = { spark: 1, zap: 1, flame: 0.9, gumRedLit: 1, gumGreenLit: 1, gumYellowLit: 1, sugar: 0.8, ring: 1 };
 
 function mat(scene, name, color, glow = 0.35) {
   const m = new StandardMaterial(`fx_${name}`, scene);
@@ -100,6 +112,19 @@ export function createLooks(scene) {
     return c;
   };
   add('shot_croissant', Mesh.MergeMeshes([horn(0, 0, 0.11), horn(-0.2, 0.8, 0.07), horn(0.2, -0.8, 0.07)], true), 'croissant');
+  // Gumdrops: a rounded dome, in three colors, each with a glowing armed look.
+  for (const c of GUM_COLORS) {
+    for (const lit of ['', 'Lit']) {
+      const g = MeshBuilder.CreateSphere('s', { diameter: CONFIG_GUM_SIZE, segments: 8 }, scene);
+      g.scaling.y = 0.8;
+      g.bakeCurrentTransformIntoVertices();
+      add(`shot_${c}${lit}`, g, `${c}${lit}`);
+    }
+  }
+  // A marshmallow: a short fat cylinder.
+  add('shot_mortar', MeshBuilder.CreateCylinder('s', { diameter: 0.32, height: 0.28, tessellation: 12 }, scene), 'marsh');
+  // The Mortar's landing ring, lying flat (1 m across, scaled to the blast).
+  add('ring_mortar', MeshBuilder.CreateTorus('s', { diameter: 1, thickness: 0.04, tessellation: 24 }, scene), 'ring');
   // One piece of a zap's crackle line: 1 m long along +Z, stretched to fit.
   add('line_zap', MeshBuilder.CreateBox('s', { width: 0.16, height: 0.16, depth: 1 }, scene), 'zap');
 
@@ -141,6 +166,10 @@ export function createLooks(scene) {
   disc('splat_bigChar', 1.3, 'char', 11);
   disc('splat_butter', 0.45, 'butter');
   disc('splat_bigButter', 1.3, 'butter', 11);
+  disc('splat_gum', 0.5, 'gumGreen');
+  disc('splat_bigGum', 1.4, 'gumRed', 11);
+  disc('splat_marsh', 1.2, 'marsh', 12);
+  disc('splat_bigMarsh', 1.6, 'marsh', 12);
 
   // Burst bits
   add('bit_flour', MeshBuilder.CreateSphere('s', { diameter: 0.5, segments: 5 }, scene), 'flour');
@@ -152,6 +181,9 @@ export function createLooks(scene) {
   add('bit_cookie', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'cookie');
   add('bit_spark', MeshBuilder.CreateBox('s', { width: 0.04, height: 0.04, depth: 0.18 }, scene), 'spark');
   add('bit_flame', MeshBuilder.CreateSphere('s', { diameter: 0.22, segments: 5 }, scene), 'flame');
+  add('bit_sugar', MeshBuilder.CreateBox('s', { size: 0.07 }, scene), 'sugar'); // sugar crystals
+  for (const c of GUM_COLORS) add(`bit_${c}`, MeshBuilder.CreateSphere('s', { diameter: 0.12, segments: 5 }, scene), c);
+  add('bit_marsh', MeshBuilder.CreateSphere('s', { diameter: 0.3, segments: 5 }, scene), 'marsh');
   add('bit_butter', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'butter');
   for (const c of SPRINKLE_COLORS) add(`bit_${c}`, MeshBuilder.CreateBox('s', { width: 0.05, height: 0.05, depth: 0.2 }, scene), c);
 
