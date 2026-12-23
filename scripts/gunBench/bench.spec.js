@@ -25,7 +25,7 @@ const SETS = (process.env.BENCH_SETUPS || SETUP_IDS.join(',')).split(',');
 const RUNS = Number(process.env.BENCH_RUNS || 10);
 const UPS = { 0: [false], max: [true], both: [false, true] }[process.env.BENCH_UPGRADES || 'both'];
 const CAP = process.env.BENCH_CAP ? Number(process.env.BENCH_CAP) : null;
-const DIR = 'test-results/gunBench';
+const DIR = 'bench-results'; // (not test-results: Playwright empties that at the start of every run)
 
 for (const setupId of SETS) {
   for (const gun of GUNS) {

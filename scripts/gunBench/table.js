@@ -8,7 +8,7 @@ import { SETUPS, SETUP_IDS } from './setups.js';
 import { PLAY } from './aim.js';
 import { summary } from './summary.js';
 
-const src = process.argv[2] || 'test-results/gunBench';
+const src = process.argv[2] || 'bench-results';
 const rows = fs.statSync(src).isDirectory()
   ? fs.readdirSync(src).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(`${src}/${f}`, 'utf8')))
   : JSON.parse(fs.readFileSync(src, 'utf8'));
@@ -27,7 +27,7 @@ for (const up of ['0', 'max']) {
       const r = mine.find((x) => x.setup === s && x.gun === gun);
       if (!r) return '';
       if (r.cantReach) return "can't reach";
-      const m = summary(r);
+      const m = r.summary ?? summary(r); // (rows rebuilt from a log keep only their summary)
       const extra = [];
       if (m.deaths) extra.push(`${m.deaths}†`);
       if (m.switches) extra.push('P');

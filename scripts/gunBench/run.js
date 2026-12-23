@@ -94,7 +94,9 @@ window.__bench = (() => {
     const l = Math.hypot(dir[0], dir[1]) || 1;
     for (const k of [0.6, 1.2]) {
       const x = p[0] + (dir[0] / l) * k, z = p[2] + (dir[1] / l) * k;
-      const h = s.field.heightOf(Math.floor(x / 2), Math.floor(-z / 2));
+      const c = Math.floor(x / 2), r = Math.floor(-z / 2);
+      let h;
+      try { h = s.field.heightOf(c, r); } catch { continue; } // outside the map: walls, not a drop
       if (h < g.player.feetY - 1) return true;
     }
     return false;
