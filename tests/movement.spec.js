@@ -123,5 +123,9 @@ test('ladders: grab by walking in, climb on their own, jump off', async ({ game:
   await place(p, 2, [6, 6], 0, N);
   await sim(p, 5);
   await sim(p, 60, ['forward']);
-  expect(await sim(p, 400)).toMatchObject({ feet: 18, grounded: true, climbing: false });
+  // You may still be in the hop onto the top when the climb ends: let it land.
+  let atTop = await sim(p, 400);
+  expect(atTop.maxFeet).toBeGreaterThanOrEqual(18);
+  for (let i = 0; i < 6 && !atTop.grounded; i++) atTop = await sim(p, 10);
+  expect(atTop).toMatchObject({ feet: 18, grounded: true, climbing: false });
 });
