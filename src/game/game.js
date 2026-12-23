@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { createPlayer } from '../player/playerController.js';
-import { raycast } from '../physics/collision.js';
+import { raycast, raycastBox, raycastHit } from '../physics/collision.js';
 import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES, KEY_COLORS } from '../levels/parseLevel.js';
@@ -16,6 +16,9 @@ import { createParticles } from './particles.js';
 import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
 import { createPuddles } from './puddles.js';
+import { zapJumps, createZapLines } from './zaps.js';
+import { createBurns } from './burns.js';
+import { createCroissants } from './croissants.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
@@ -247,44 +250,64 @@ export function createGame({ scene, input, hud, menu }) {
   const FR = CONFIG.frost;
   /** A Cookie Cutter disc breaking into crumbs. */
   const cookieBreak = (point) => particles.burst('bit_cookie', point, 6, { speed: 4, up: 3 });
+  /**
+   * A shot reached a target (an enemy, the boss or a pressure cooker). Returns
+   * { blocked, killed, hurt }: whether a Waffle Guard's shield took it, whether
+   * it killed, and whether it did any damage.
+   */
+  function hitWithShot(shot, enemy, point) {
+    const { stats } = shot;
+    if (stats.id === 'cutter') cookieBreak(point);
+    if (enemy.isCooker) {
+      hazards.damageCooker(enemy, stats.damage * falloff(stats, shot.traveled));
+      guns.showImpact(point);
+      return { blocked: false, killed: false, hurt: true };
+    }
+    const aim = centerFactor(point, shot.dir, enemy.pos, enemy.half);
+    if (enemy.isBoss) {
+      // Before the fight it takes no damage, but shooting it starts the fight.
+      const hurt = hurtBoss(stats.damage * falloff(stats, shot.traveled) * aim.k, { point, center: aim.center }) > 0;
+      if (hurt) {
+        stepHits.hit = true;
+        stepHits.center ||= aim.center;
+        stepHits.killed ||= !boss.alive();
+      }
+      if (stats.slows) boss.frost(FR.time);
+      guns.showImpact(point);
+      return { blocked: false, killed: !boss.alive(), hurt };
+    }
+    // A Waffle Guard's shield takes most of a shot from the front.
+    const blocked = enemies.shieldBlocks(enemy, shot.dir);
+    if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
+    const share = blocked ? enemy.cfg.shieldShare : 1;
+    const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k * share, stats.id, { point, center: aim.center && !blocked });
+    stepHits.hit = true;
+    stepHits.center ||= aim.center;
+    stepHits.killed ||= killed;
+    guns.showImpact(point);
+    if (stats.id === 'whisk' && !killed) splats.onEnemy('splat_dollop', enemy, point);
+    if (stats.slows && !killed) {
+      enemy.frostTime = FR.time;
+      // Frosting builds up on it while it's slowed (one dollop every half second at most).
+      if (lvl.time - (enemy.frostMarkAt ?? -1) >= 0.5) {
+        enemy.frostMarkAt = lvl.time;
+        splats.onEnemy('splat_frostDollop', enemy, point, FR.time);
+      }
+    }
+    return { blocked, killed, hurt: true };
+  }
+
   const shots = createShots(looks, {
     onHitEnemy(shot, enemy, point) {
       const { stats } = shot;
-      if (stats.id === 'cutter') cookieBreak(point);
-      if (enemy.isCooker) {
-        hazards.damageCooker(enemy, stats.damage * falloff(stats, shot.traveled));
-        guns.showImpact(point);
-        return;
-      }
-      const aim = centerFactor(point, shot.dir, enemy.pos, enemy.half);
-      if (enemy.isBoss) {
-        // Before the fight it takes no damage, but shooting it starts the fight.
-        if (hurtBoss(stats.damage * falloff(stats, shot.traveled) * aim.k, { point, center: aim.center }) > 0) {
-          stepHits.hit = true;
-          stepHits.center ||= aim.center;
-          stepHits.killed ||= !boss.alive();
-        }
-        if (stats.slows) boss.frost(FR.time);
-        guns.showImpact(point);
-        return;
-      }
-      // A Waffle Guard's shield takes most of a shot from the front.
-      const blocked = enemies.shieldBlocks(enemy, shot.dir);
-      if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
-      const share = blocked ? enemy.cfg.shieldShare : 1;
-      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k * share, stats.id, { point, center: aim.center && !blocked });
-      stepHits.hit = true;
-      stepHits.center ||= aim.center;
-      stepHits.killed ||= killed;
-      guns.showImpact(point);
-      if (stats.id === 'whisk' && !killed) splats.onEnemy('splat_dollop', enemy, point);
-      if (stats.slows && !killed) {
-        enemy.frostTime = FR.time;
-        // Frosting builds up on it while it's slowed (one dollop every half second at most).
-        if (lvl.time - (enemy.frostMarkAt ?? -1) >= 0.5) {
-          enemy.frostMarkAt = lvl.time;
-          splats.onEnemy('splat_frostDollop', enemy, point, FR.time);
-        }
+      const res = hitWithShot(shot, enemy, point);
+      if (stats.id === 'zapper') {
+        particles.burst('bit_spark', point, 5, { speed: 4, up: 2, gravity: 4, size: 0.8 });
+        zapOn(enemy, point, stats);
+      } else if (stats.id === 'chili') {
+        particles.burst('bit_flame', point, 4, { speed: 2, up: 2.5, gravity: 2, size: 0.8 });
+        // A pepper the shield blocks doesn't light it; cookers only take the hit.
+        if (res.hurt && !res.killed && !res.blocked && !enemy.isCooker) burns.ignite(enemy, burnRate(stats), !!enemy.isBoss);
       }
     },
     onHitSurface(shot, point, normal) {
@@ -295,6 +318,10 @@ export function createGame({ scene, input, hud, menu }) {
       else if (id === 'shotgun') splats.onSurface(shot.look.replace('shot_', 'splat_'), point, normal);
       else if (id === 'sniper') splats.onSurface('splat_icing', point, normal);
       else if (id === 'frosting') splats.onSurface('splat_frosting', point, normal);
+      else if (id === 'zapper') {
+        splats.onSurface('splat_scorch', point, normal);
+        particles.burst('bit_spark', point, 4, { speed: 4, up: 2, gravity: 4, size: 0.8 });
+      } else if (id === 'chili') splats.onSurface('splat_chili', point, normal);
       else if (id === 'cutter') {
         // Out of bounces: it breaks against the surface.
         cookieBreak(point);
@@ -306,6 +333,126 @@ export function createGame({ scene, input, hud, menu }) {
     },
     onExpire(shot) {
       if (shot.stats.id === 'cutter') cookieBreak(shot.pos);
+    },
+  });
+
+  // --- Toaster Zapper: the zap jumps on from its first hit ----------------------
+  const zapLines = createZapLines(looks);
+  /** Living targets a zap can jump to: enemies and the boss (never cookers). */
+  function zapTargets() {
+    const out = [];
+    for (const e of enemies.list) if (!e.dead) out.push({ ref: e, pos: e.pos });
+    if (boss.alive()) out.push({ ref: boss.boss, pos: boss.boss.pos });
+    return out;
+  }
+  function zapOn(first, point, stats) {
+    const start = first.isCooker ? point : first.pos;
+    const hops = zapJumps(start, zapTargets(), new Set([first]), stats, clearLine);
+    let from = point;
+    let amount = stats.damage;
+    for (const t of hops) {
+      amount *= stats.jumpShare;
+      zapLines.line(from, t.pos);
+      const d = t.pos.map((v, i) => v - from[i]);
+      const len = Math.hypot(...d) || 1;
+      directHit(t.ref, amount, 'zapper', t.pos, d.map((v) => v / len));
+      particles.burst('bit_spark', t.pos, 4, { speed: 4, up: 2, gravity: 4, size: 0.8 });
+      from = t.pos;
+    }
+  }
+
+  /**
+   * Damage with no center bonus (zap jumps, croissants): a Waffle Guard's shield
+   * still takes its share from the front. `dir` is the way it's travelling.
+   */
+  function directHit(ref, amount, gunId, point, dir) {
+    if (ref.isCooker) {
+      hazards.damageCooker(ref, amount);
+      return;
+    }
+    if (ref.isBoss) {
+      if (hurtBoss(amount, { point }) > 0) {
+        stepHits.hit = true;
+        stepHits.killed ||= !boss.alive();
+      }
+      return;
+    }
+    const blocked = enemies.shieldBlocks(ref, dir);
+    if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
+    const killed = damageEnemy(ref, amount * (blocked ? ref.cfg.shieldShare : 1), gunId, { point });
+    stepHits.hit = true;
+    stepHits.killed ||= killed;
+  }
+
+  // --- Chili Pepper Popper: burns --------------------------------------------
+  /** A pepper's burn per second, scaled by the Chili's damage upgrade like its hit. */
+  const burnRate = (stats) => stats.burnDps * (stats.damage / CONFIG.guns.chili.damage);
+  const burns = createBurns({
+    damage(ref, amount) {
+      if (ref.isBoss) hurtBoss(amount, { point: ref.pos });
+      else damageEnemy(ref, amount, 'chili', { point: ref.pos });
+    },
+    neighbor(ref, range) {
+      let best = null;
+      let bestD = range;
+      for (const e of enemies.list) {
+        if (e === ref || e.dead || burns.isBurning(e)) continue;
+        const d = distToBox(ref.pos, e.pos, e.half);
+        if (d <= bestD) {
+          best = e;
+          bestD = d;
+        }
+      }
+      return best;
+    },
+    puff(ref) {
+      particles.burst('bit_flame', [ref.pos[0], ref.pos[1] + ref.half[1] * 0.5, ref.pos[2]], 2, { speed: 0.8, up: 2.5, gravity: 1, size: 0.8 });
+    },
+    gone: (ref) => (ref.isBoss ? ref !== boss.boss || !boss.alive() : !!ref.dead),
+  });
+
+  // --- Croissant Boomerang: out and back ---------------------------------------
+  const croissants = createCroissants(looks, {
+    segmentHits(a, b, r) {
+      const d = b.map((v, i) => v - a[i]);
+      const len = Math.hypot(...d);
+      if (len < 1e-6) return [];
+      const dir = d.map((v) => v / len);
+      const out = [];
+      const test = (ref, min, max) => {
+        const t = raycastBox(a, dir, { min: min.map((v) => v - r), max: max.map((v) => v + r) });
+        if (t <= len) out.push({ ref, t, point: a.map((v, i) => v + dir[i] * t) });
+      };
+      for (const e of enemies.list) {
+        if (e.dead) continue;
+        test(e, e.pos.map((v, i) => v - e.half[i]), e.pos.map((v, i) => v + e.half[i]));
+      }
+      if (boss.alive()) {
+        const bb = boss.boss;
+        test(bb, bb.pos.map((v, i) => v - bb.half[i]), bb.pos.map((v, i) => v + bb.half[i]));
+      }
+      for (const c of lvl.built?.cookers ?? []) if (c.alive) test(c, c.box.min, c.box.max);
+      return out.sort((x, y) => x.t - y.t);
+    },
+    wallHit(a, dir, len) {
+      const hit = raycastHit(a, dir, lvl.built.colliders);
+      return hit && hit.t <= len ? hit : null;
+    },
+    home() {
+      const o = player.aim().origin;
+      return [o[0], o[1] - 0.4, o[2]];
+    },
+    onHit(c, ref, point) {
+      if (ref.isCooker || ref.isBoss || !ref.dead) directHit(ref, c.stats.damage, 'croissant', point, c.dir);
+      particles.burst('bit_flour', point, 3, { speed: 2, up: 1.5, gravity: 2, size: 0.35 });
+    },
+    onWall(c, point, normal) {
+      secrets.shotAt(point, normal);
+      splats.onSurface('splat_butter', point, normal);
+      particles.burst('bit_butter', point, 4, { speed: 3, up: 2 });
+    },
+    onBack() {
+      guns.caught('croissant');
     },
   });
 
@@ -392,6 +539,16 @@ export function createGame({ scene, input, hud, menu }) {
         const r = 0.2 + Math.random() * 1;
         splats.onFloor('splat_cookie', [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
       }
+    } else if (gunId === 'zapper') {
+      splats.onFloor('splat_bigScorch', feet);
+      particles.burst('bit_spark', e.pos, 10, { speed: 6, up: 4, gravity: 4 });
+      particles.burst('bit_crumb', e.pos, 6, { speed: 4, up: 3 });
+    } else if (gunId === 'chili') {
+      splats.onFloor('splat_bigChar', feet);
+      particles.burst('bit_flame', e.pos, 8, { speed: 2, up: 4, gravity: 1 });
+    } else if (gunId === 'croissant') {
+      splats.onFloor('splat_bigButter', feet);
+      particles.burst('bit_butter', e.pos, 10, { speed: 5, up: 4 });
     } else if (gunId === 'bomb') {
       splats.onFloor('splat_jam', feet, 1.6);
       particles.burst('bit_jam', e.pos, 8, { speed: 5, up: 4 });
@@ -526,6 +683,9 @@ export function createGame({ scene, input, hud, menu }) {
     throwState.hold = null;
     throwState.wait = 0;
     shots.clear();
+    croissants.clear(); // re-equipping gives you all your croissants back
+    zapLines.clear();
+    burns.clear();
     splats.clear();
     particles.clear();
     guns.equip(getLoadout());
@@ -704,7 +864,7 @@ export function createGame({ scene, input, hud, menu }) {
   function aimOnCenter() {
     if (!playing() || !lvl.built) return false;
     const stats = guns.carried[guns.active.slot]?.stats;
-    if (!stats || stats.splashRadius || !stats.range) return false;
+    if (!stats || stats.splashRadius || stats.noCenter || !stats.range) return false;
     const { origin, dir } = player.aim();
     const e = enemies.raycastEnemies(origin, dir);
     const bb = boss.alive() ? boss.raycastBoss(origin, dir) : null;
@@ -769,6 +929,10 @@ export function createGame({ scene, input, hud, menu }) {
     }
     if (stats.splashRadius) {
       rockets.spawn(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
+      return;
+    }
+    if (stats.returns) {
+      croissants.throwOne(origin.map((o, i) => o + dir[i] * 0.6), dir, stats);
       return;
     }
     const muzzle = guns.muzzleWorld();
@@ -1032,7 +1196,11 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.screen) return; // your own blast can kill you
     stepHits.hit = stepHits.killed = stepHits.center = false;
     shots.tick(dt, hitTarget);
+    croissants.tick(dt);
     if (stepHits.hit) hud.hitMarker(stepHits.killed, stepHits.center);
+    zapLines.tick(dt);
+    if (run.screen) return;
+    burns.tick(dt); // burn damage shows no hit marker
     enemies.tick(dt, player);
     if (run.screen) return;
     boss.tick(dt, player);
@@ -1209,6 +1377,9 @@ export function createGame({ scene, input, hud, menu }) {
     crumbs,
     pickups,
     puddles,
+    burns,
+    croissants,
+    zapLines,
     /** For tests: seconds left of the Cinnamon Swirl slow. */
     icing: () => icingTime,
     guns,

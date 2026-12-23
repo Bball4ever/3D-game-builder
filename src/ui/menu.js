@@ -260,6 +260,9 @@ export function createMenu(
     frosting: 'Hold to spray frosting. Short range and low damage, but it slows enemies down.',
     sniper: 'Slow, powerful and long range. Scope in for a big zoom.',
     cutter: 'Throws star cookie discs that bounce off walls, so you can hit around corners.',
+    zapper: 'A zap that jumps on to 2 more enemies close by. Great against groups.',
+    chili: 'Peppers set enemies on fire for a few seconds, and the fire can spread to one next to them.',
+    croissant: 'Throw it and it comes back, hitting every enemy it passes going out and coming back. Never runs out.',
   };
 
   function shopRow({ name, desc, item }) {
@@ -320,7 +323,8 @@ export function createMenu(
     if (shopTab === 'guns') {
       for (const id of GUN_IDS.filter((g) => g !== 'pistol')) {
         const g = G[id];
-        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${g.mag}-shot magazine, ${g.mag + g.reserve} ammo.`, item: `gun:${id}` }));
+        const ammo = g.returns ? `${g.mag} croissant, unlimited.` : `${g.mag}-shot magazine, ${g.mag + g.reserve} ammo.`;
+        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${ammo}`, item: `gun:${id}` }));
       }
       rows.push(heading('Bombs'));
       const B = CONFIG.bomb;
@@ -335,8 +339,17 @@ export function createMenu(
       for (const id of ownedGuns()) {
         rows.push(heading(G[id].name));
         rows.push(shopRow({ name: 'Damage', desc: `${levelText(`up:${id}:damage`)} · +${pct(U.damageStep)} damage per level`, item: `up:${id}:damage` }));
-        rows.push(shopRow({ name: 'Fire rate', desc: `${levelText(`up:${id}:fireRate`)} · +${pct(U.fireRateStep)} fire rate per level`, item: `up:${id}:fireRate` }));
         const now = gunStats(id);
+        if (G[id].returns) {
+          // The Croissant: thrown and caught, so its upgrades read differently.
+          const B = G[id];
+          rows.push(shopRow({ name: 'Throw speed', desc: `${levelText(`up:${id}:fireRate`)} · now ${+now.flySpeed.toFixed(1)} m/s, +${pct(U.fireRateStep)} flight speed per level`, item: `up:${id}:fireRate` }));
+          rows.push(shopRow({ name: 'More croissants', desc: `${levelText(`up:${id}:ammo`)} · now ${now.mag} croissant${now.mag > 1 ? 's' : ''}, ${+now.outRange.toFixed(1)} m out · level 1 adds a second croissant, levels 2 and 3 add ${B.rangeStep} m of range`, item: `up:${id}:ammo` }));
+          rows.push(shopRow({ name: 'Catch speed', desc: `${levelText(`up:${id}:reload`)} · ready ${now.reloadTime.toFixed(2)} s after a catch, ${pct(U.reloadStep)} faster per level`, item: `up:${id}:reload` }));
+          rows.push(shopRow({ name: 'Accuracy', desc: `${levelText(`up:${id}:accuracy`)} · now ${+now.accuracy.moving.toFixed(2)}° moving, ${pct(U.accuracyStep)} less moving and firing spread per level`, item: `up:${id}:accuracy` }));
+          continue;
+        }
+        rows.push(shopRow({ name: 'Fire rate', desc: `${levelText(`up:${id}:fireRate`)} · +${pct(U.fireRateStep)} fire rate per level`, item: `up:${id}:fireRate` }));
         const magGrowth = G[id].mag <= U.smallMag ? '+1 magazine round' : `+${pct(U.ammoStep)} magazine`;
         const ammoDesc = now.reserve === null
           ? `now ${now.mag}-shot magazine, ${magGrowth} per level`
@@ -513,14 +526,31 @@ export function createMenu(
     const head = (text) => Object.assign(document.createElement('h3'), { textContent: text });
     const out = [head('Guns')];
     const owned = ownedGuns();
+    let extra;
     for (const id of GUN_IDS) {
       const s = gunStats(id);
       const damage = s.splashRadius
         ? `${num(s.damage)} blast, ${num(s.splashRadius)} m radius`
         : s.pellets ? `${num(s.damage)} × ${s.pellets} pellets` : num(s.damage);
+      if (s.returns) {
+        out.push(
+          card(s.name, [
+            ['Damage', `${num(s.damage)} each way, through every enemy`],
+            ['Throws', `${num(s.mag)} croissant${s.mag > 1 ? 's' : ''}, ${num(s.flySpeed)} m/s, ${num(s.outRange)} m out and back`],
+            ['Catch', `ready ${num(s.reloadTime, 2)} s after it's back`],
+            ['Ammo', '∞ (it always comes back)'],
+            ['Accuracy', `${num(s.accuracy.standing, 2)}° standing · ${num(s.accuracy.moving, 2)}° moving`],
+          ], owned.includes(id) ? '' : 'Not owned'),
+        );
+        continue;
+      }
+      if (id === 'zapper') extra = ['Jumps', `${s.jumps} more enemies within ${num(s.jumpRange)} m (${num(s.damage * s.jumpShare)}, ${num(s.damage * s.jumpShare ** 2)})`];
+      else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to one more enemy`];
+      else extra = null;
       out.push(
         card(s.name, [
           ['Damage', damage],
+          ...(extra ? [extra] : []),
           ['Fire rate', `${num(1 / s.fireInterval)} shots/s`],
           ['Magazine', String(s.mag)],
           ['Reserve', s.reserve === null ? '∞' : String(s.reserve)],

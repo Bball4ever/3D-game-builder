@@ -116,9 +116,10 @@ export function createHud() {
         armorFill.style.width = armorPct;
       }
       set(gunName, 'gun', gun.name);
-      // Magazine / reserve, like "2 / 22" (the pistol's reserve is unlimited).
+      // Magazine / reserve, like "2 / 22" (the pistol's reserve is unlimited);
+      // the Croissant shows how many are in hand / how many you own.
       set(magText, 'mag', String(gun.mag));
-      set(reserveText, 'reserve', gun.reserve === null ? '∞' : String(gun.reserve));
+      set(reserveText, 'reserve', gun.returns ? String(gun.magSize) : gun.reserve === null ? '∞' : String(gun.reserve));
       magText.classList.toggle('empty', gun.mag === 0);
       ammoText.classList.toggle('empty', gun.mag === 0 && gun.reserve === 0);
       // Reload circle around the crosshair.

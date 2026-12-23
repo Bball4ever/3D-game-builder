@@ -39,6 +39,13 @@ function gunModels(scene) {
     crumb: material(scene, 'gunCrumb', [0.96, 0.85, 0.6]),
     frost: material(scene, 'gunFrost', [0.55, 0.8, 1]),
     cookie: material(scene, 'gunCookie', [0.86, 0.6, 0.3]),
+    chrome: material(scene, 'gunChrome', [0.82, 0.84, 0.88]),
+    toast: material(scene, 'gunToast', [0.8, 0.55, 0.25]),
+    zap: material(scene, 'gunZap', [1, 0.95, 0.5], true),
+    chili: material(scene, 'gunChili', [0.85, 0.12, 0.08]),
+    stem: material(scene, 'gunStem', [0.25, 0.6, 0.2]),
+    flake: material(scene, 'gunFlake', [1, 0.8, 0.3], true),
+    croissant: material(scene, 'gunCroissant', [0.9, 0.6, 0.25]),
     sprinkles: [
       material(scene, 'sprinkleBlue', [0.3, 0.6, 1], true),
       material(scene, 'sprinkleYellow', [1, 0.85, 0.2], true),
@@ -138,6 +145,44 @@ function gunModels(scene) {
         [box(0.06, 0.12, 0.07), [0, -0.09, -0.05], m.grip],
       ],
     },
+    zapper: {
+      muzzle: [0, 0.02, 0.36],
+      parts: [
+        [box(0.13, 0.11, 0.2), [0, 0.01, 0.06], m.chrome], // the toaster
+        [box(0.02, 0.012, 0.15), [-0.03, 0.066, 0.06], m.metal], // its two slots
+        [box(0.02, 0.012, 0.15), [0.03, 0.066, 0.06], m.metal],
+        [box(0.016, 0.02, 0.12), [-0.03, 0.07, 0.06], m.toast], // toast peeking out
+        [box(0.016, 0.02, 0.12), [0.03, 0.07, 0.06], m.toast],
+        [box(0.02, 0.05, 0.02), [0.075, 0.03, 0.02], m.metal], // the lever
+        [box(0.012, 0.012, 0.12), [0, 0.02, 0.22], m.wire], // the fork sticking out
+        [box(0.05, 0.008, 0.02), [0, 0.02, 0.28], m.wire],
+        [box(0.008, 0.008, 0.06), [-0.02, 0.02, 0.31], m.wire],
+        [box(0.008, 0.008, 0.06), [0, 0.02, 0.31], m.wire],
+        [box(0.008, 0.008, 0.06), [0.02, 0.02, 0.31], m.wire],
+        [['sphere', { diameter: 0.035, segments: 6 }], [0, 0.02, 0.35], m.zap], // spark on the tines
+        [box(0.05, 0.11, 0.06), [0, -0.09, -0.02], m.grip],
+      ],
+    },
+    chili: {
+      muzzle: [0, 0.01, 0.37],
+      parts: [
+        [cone(0.11, 0.03, 0.34), [0, 0.01, 0.17], m.chili, X], // the pepper
+        [cyl(0.07, 0.04), [0, 0.01, -0.02], m.stem, X], // stem cap
+        [cyl(0.015, 0.07), [0, 0.04, -0.06], m.stem, [0.6, 0, 0]],
+        [['sphere', { diameter: 0.025, segments: 6 }], [0.03, 0.05, 0.12], m.flake],
+        [['sphere', { diameter: 0.02, segments: 6 }], [-0.03, 0.045, 0.2], m.flake],
+        [box(0.05, 0.11, 0.06), [0, -0.08, -0.03], m.grip],
+      ],
+    },
+    croissant: {
+      muzzle: [0, 0.02, 0.2],
+      parts: [
+        [['capsule', { radius: 0.045, height: 0.16, tessellation: 10 }], [0, 0, 0.12], m.croissant, [0, 0, Math.PI / 2]], // middle
+        [['capsule', { radius: 0.032, height: 0.12, tessellation: 10 }], [-0.085, 0, 0.09], m.croissant, [0, 0.9, Math.PI / 2]], // horns
+        [['capsule', { radius: 0.032, height: 0.12, tessellation: 10 }], [0.085, 0, 0.09], m.croissant, [0, -0.9, Math.PI / 2]],
+        [cyl(0.095, 0.012), [0, 0, 0.12], m.toast, [0, 0, Math.PI / 2]], // a darker fold
+      ],
+    },
   };
 }
 
@@ -145,6 +190,7 @@ function makeShape(scene, [shape, opts]) {
   if (shape === 'box') return MeshBuilder.CreateBox('gunPart', opts, scene);
   if (shape === 'cyl') return MeshBuilder.CreateCylinder('gunPart', opts, scene);
   if (shape === 'torus') return MeshBuilder.CreateTorus('gunPart', opts, scene);
+  if (shape === 'sphere') return MeshBuilder.CreateSphere('gunPart', opts, scene);
   return MeshBuilder.CreateCapsule('gunPart', opts, scene);
 }
 
@@ -193,7 +239,7 @@ export function createGuns(scene, camera) {
   impact.isPickable = false;
   impact.isVisible = false;
 
-  let carried = []; // [{ id, stats, mag, reserve, reloadLeft }] (reserve null = unlimited)
+  let carried = []; // [{ id, stats, mag, reserve, reloadLeft, catching }] (reserve null = unlimited)
   let activeIndex = 0;
   let visible = true;
   let cooldown = 0;
@@ -210,7 +256,7 @@ export function createGuns(scene, camera) {
 
   function showActive() {
     for (const [id, model] of Object.entries(models)) {
-      model.root.setEnabled(visible && id === carried[activeIndex]?.id && !hiddenByScope());
+      model.root.setEnabled(visible && id === carried[activeIndex]?.id && !hiddenByScope() && !emptyHand());
     }
     const model = models[carried[activeIndex]?.id];
     if (model) {
@@ -219,8 +265,11 @@ export function createGuns(scene, camera) {
     }
   }
 
-  /** Can this gun reload: a magazine that isn't full and some reserve left? */
-  const canReload = (gun) => gun.mag < gun.stats.mag && (gun.reserve === null || gun.reserve > 0);
+  /** A thrown gun with none in hand (every Croissant is out): the hand is empty. */
+  const emptyHand = () => !!carried[activeIndex]?.stats.returns && carried[activeIndex].mag === 0;
+
+  /** Can this gun reload: a magazine that isn't full and some reserve left? (Thrown guns never reload: they come back.) */
+  const canReload = (gun) => !gun.stats.returns && gun.mag < gun.stats.mag && (gun.reserve === null || gun.reserve > 0);
 
   function startReload(gun) {
     gun.reloadLeft = gun.stats.reloadTime;
@@ -276,7 +325,7 @@ export function createGuns(scene, camera) {
         .filter(Boolean)
         .map((id) => {
           const stats = gunStats(id);
-          return { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0 };
+          return { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [] };
         });
       activeIndex = 0;
       reset();
@@ -303,6 +352,18 @@ export function createGuns(scene, camera) {
      */
     tick(dt, pressed, held, reloadPressed = false) {
       cooldown = Math.max(0, cooldown - dt);
+      // Caught croissants are ready again after their catch time, in hand or not.
+      for (const g of carried) {
+        if (!g.catching.length) continue;
+        for (let i = g.catching.length - 1; i >= 0; i--) {
+          g.catching[i] -= dt;
+          if (g.catching[i] <= 0) {
+            g.catching.splice(i, 1);
+            g.mag = Math.min(g.stats.mag, g.mag + 1);
+            showActive();
+          }
+        }
+      }
       if (pressed) shotBuffer = G.shotBuffer;
       const gun = carried[activeIndex];
       let fired = null;
@@ -324,6 +385,7 @@ export function createGuns(scene, camera) {
           recoil = 1;
           // The last shot in the magazine starts a reload on its own.
           if (gun.mag === 0 && canReload(gun)) startReload(gun);
+          if (gun.stats.returns) showActive(); // the last croissant left your hand
         } else if (pressed && gun.mag === 0 && canReload(gun)) {
           // Shoot on an empty magazine (after a cancelled reload, say) reloads.
           shotBuffer = 0;
@@ -360,6 +422,7 @@ export function createGuns(scene, camera) {
      */
     get active() {
       const gun = carried[activeIndex];
+      const catchLeft = gun.catching.length ? Math.min(...gun.catching) : 0;
       return {
         id: gun.id,
         name: gun.stats.name,
@@ -367,12 +430,22 @@ export function createGuns(scene, camera) {
         magSize: gun.stats.mag,
         reserve: gun.reserve,
         maxReserve: gun.stats.reserve,
-        reload: gun.reloadLeft > 0 ? 1 - gun.reloadLeft / gun.stats.reloadTime : null,
+        reload: gun.reloadLeft > 0 ? 1 - gun.reloadLeft / gun.stats.reloadTime : catchLeft > 0 ? 1 - catchLeft / gun.stats.reloadTime : null,
+        returns: !!gun.stats.returns,
         slot: activeIndex,
       };
     },
     get carried() {
       return carried;
+    },
+    /**
+     * A thrown croissant came back to you (caught, or popped back when stuck):
+     * one more is ready after the catch time.
+     */
+    caught(gunId) {
+      const gun = carried.find((g) => g.id === gunId);
+      if (!gun || gun.mag + gun.catching.length >= gun.stats.mag) return;
+      gun.catching.push(gun.stats.reloadTime);
     },
     /** Can an ammo pickup be used (carrying a second gun whose reserve isn't full)? */
     canTakeAmmo() {

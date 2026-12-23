@@ -20,7 +20,16 @@ const COLORS = {
   ice: [0.86, 0.96, 1],
   cookie: [0.86, 0.6, 0.3],
   jam: [0.72, 0.04, 0.1],
+  spark: [1, 0.95, 0.55], // Toaster Zapper
+  scorch: [0.12, 0.1, 0.08],
+  chili: [0.85, 0.12, 0.08], // Chili Pepper Popper
+  flame: [1, 0.5, 0.1],
+  char: [0.2, 0.08, 0.04],
+  croissant: [0.9, 0.6, 0.25], // Croissant Boomerang
+  butter: [0.98, 0.84, 0.42],
 };
+// Looks that glow brighter than the rest (sparks and flames).
+const GLOW = { spark: 1, flame: 0.9 };
 
 function mat(scene, name, color, glow = 0.35) {
   const m = new StandardMaterial(`fx_${name}`, scene);
@@ -37,7 +46,7 @@ function mat(scene, name, color, glow = 0.35) {
  */
 export function createLooks(scene) {
   const mats = {};
-  const getMat = (color) => (mats[color] ??= mat(scene, color, COLORS[color]));
+  const getMat = (color) => (mats[color] ??= mat(scene, color, COLORS[color], GLOW[color]));
   const pools = {};
   const add = (name, mesh, color) => {
     mesh.name = `fx_${name}`;
@@ -72,6 +81,26 @@ export function createLooks(scene) {
   star.rotation.x = Math.PI / 2;
   star.bakeCurrentTransformIntoVertices();
   add('shot_cutter', star, 'cookie');
+  const bolt = MeshBuilder.CreateSphere('s', { diameter: 0.1, segments: 6 }, scene);
+  bolt.scaling.set(1, 1, 10);
+  bolt.bakeCurrentTransformIntoVertices();
+  add('shot_zapper', bolt, 'spark');
+  const pepper = MeshBuilder.CreateCylinder('s', { diameterBottom: 0.16, diameterTop: 0.03, height: 0.32, tessellation: 8 }, scene);
+  pepper.rotation.x = Math.PI / 2;
+  pepper.bakeCurrentTransformIntoVertices();
+  add('shot_chili', pepper, 'chili');
+  // A croissant: a fat middle and two bent horns, lying flat so it spins like a boomerang.
+  const horn = (x, a, r) => {
+    const c = MeshBuilder.CreateCapsule('s', { radius: r, height: 0.34, tessellation: 8 }, scene);
+    c.rotation.set(0, a, Math.PI / 2);
+    c.position.x = x;
+    c.position.z = x === 0 ? 0 : -0.08;
+    c.bakeCurrentTransformIntoVertices();
+    return c;
+  };
+  add('shot_croissant', Mesh.MergeMeshes([horn(0, 0, 0.11), horn(-0.2, 0.8, 0.07), horn(0.2, -0.8, 0.07)], true), 'croissant');
+  // One piece of a zap's crackle line: 1 m long along +Z, stretched to fit.
+  add('line_zap', MeshBuilder.CreateBox('s', { width: 0.06, height: 0.06, depth: 1 }, scene), 'spark');
 
   // Splats (flat, facing +Y)
   const disc = (name, diameter, color, tessellation = 9) => {
@@ -105,6 +134,12 @@ export function createLooks(scene) {
   frostDollop.scaling.y = 0.55;
   frostDollop.bakeCurrentTransformIntoVertices();
   add('splat_frostDollop', frostDollop, 'frosting'); // frosting on a slowed enemy
+  disc('splat_scorch', 0.45, 'scorch');
+  disc('splat_bigScorch', 1.3, 'scorch', 11);
+  disc('splat_chili', 0.4, 'chili');
+  disc('splat_bigChar', 1.3, 'char', 11);
+  disc('splat_butter', 0.45, 'butter');
+  disc('splat_bigButter', 1.3, 'butter', 11);
 
   // Burst bits
   add('bit_flour', MeshBuilder.CreateSphere('s', { diameter: 0.5, segments: 5 }, scene), 'flour');
@@ -114,6 +149,9 @@ export function createLooks(scene) {
   add('bit_ice', MeshBuilder.CreateBox('s', { width: 0.08, height: 0.2, depth: 0.08 }, scene), 'ice'); // icicle shards
   add('bit_jam', MeshBuilder.CreateSphere('s', { diameter: 0.16, segments: 5 }, scene), 'jam');
   add('bit_cookie', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'cookie');
+  add('bit_spark', MeshBuilder.CreateBox('s', { width: 0.04, height: 0.04, depth: 0.18 }, scene), 'spark');
+  add('bit_flame', MeshBuilder.CreateSphere('s', { diameter: 0.22, segments: 5 }, scene), 'flame');
+  add('bit_butter', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'butter');
   for (const c of SPRINKLE_COLORS) add(`bit_${c}`, MeshBuilder.CreateBox('s', { width: 0.05, height: 0.05, depth: 0.2 }, scene), c);
 
   return pools;

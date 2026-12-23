@@ -456,6 +456,74 @@ export const CONFIG = {
       recoilKick: 0.1,
       scopeZoom: 1.5,
     },
+    zapper: {
+      name: 'Toaster Zapper',
+      accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.4, max: 2 },
+      price: 55,
+      damage: 30, // the first enemy (with the usual center-hit bonus)
+      jumps: 2, // then it jumps on to this many more enemies...
+      jumpRange: 6, // ...the nearest one within this many meters, with a clear line from the last
+      jumpShare: 0.7, // each jump does this share of the one before: 30, 21, 14.7 (no center bonus)
+      lineTime: 0.12, // seconds a crackle line shows
+      maxLines: 12, // crackle line pieces at once
+      fireInterval: 0.5,
+      auto: false,
+      mag: 8,
+      reserve: 24,
+      reloadTime: 1.3,
+      projectileSpeed: 200,
+      range: 40,
+      recoilKick: 0.08,
+      scopeZoom: 1.5,
+    },
+    chili: {
+      name: 'Chili Pepper Popper',
+      accuracy: { standing: 0.4, moving: 2, air: 5, perShot: 0.4, max: 2 },
+      price: 50,
+      damage: 15, // the pepper's hit (with the center-hit bonus)
+      burnTime: 3, // then it burns this long (a new hit sets it back to this; burns never stack)...
+      burnDps: 24, // ...at this much a second, no center bonus (72 in all)
+      burnTicks: 4, // burn damage lands this many times a second (6 each)
+      bossBurnScale: 0.5, // the boss burns at half rate
+      spreadEvery: 1, // a burn from a direct hit can light one more enemy this often...
+      spreadMax: 2, // ...at most this many times...
+      spreadRange: 2, // ...within this many meters
+      spreadTime: 1.5, // a spread burn lasts this long and can't spread again (36)
+      puffEvery: 0.25, // flame puffs from a burning enemy, at most this often
+      fireInterval: 0.45,
+      auto: false,
+      mag: 6,
+      reserve: 24,
+      reloadTime: 1.2,
+      projectileSpeed: 40,
+      range: 35,
+      recoilKick: 0.08,
+      scopeZoom: 1.5,
+    },
+    croissant: {
+      name: 'Croissant Boomerang',
+      accuracy: { standing: 0.5, moving: 2.5, air: 6, perShot: 0, max: 0.5 },
+      price: 60,
+      damage: 35, // every enemy it passes through, once going out and once coming back (no center bonus)
+      returns: true, // thrown and caught: no spare ammo, no reload, can't be lost
+      noCenter: true, // no center-hit bonus, so no gold crosshair
+      flySpeed: 26, // m/s (the Fire rate upgrade makes it faster)
+      outRange: 18, // meters out before it turns back (a wall turns it back sooner)
+      rangeStep: 3, // Ammo levels 2 and 3 add this much range each
+      maxCount: 2, // Ammo level 1 adds a second croissant; never more
+      catchRadius: 1.2, // caught automatically this close to you
+      maxFlight: 3, // seconds: still out after this, it pops back into your hand
+      size: 0.35, // how wide it is when it hits things
+      fireInterval: 0.3, // time between throws
+      auto: false,
+      mag: 1, // croissants you own
+      reserve: null,
+      reloadTime: 0.3, // catch time: ready again this long after it's caught (Reload shortens it)
+      range: 18, // for the Stats page
+      spinSpeed: 20,
+      recoilKick: 0.05,
+      scopeZoom: 1.5,
+    },
   },
 
   // Frosting Thrower slow: each hit sets the timer back to `time`.

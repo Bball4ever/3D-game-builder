@@ -12,7 +12,7 @@ const A = CONFIG.armor;
 const BOMB = CONFIG.bomb;
 
 /** Shop guns in display order (the pistol is always owned). */
-export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter'];
+export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant'];
 export const GUN_STATS = ['damage', 'fireRate', 'ammo', 'reload', 'accuracy'];
 export const MAX_UPGRADE = 3;
 const listeners = new Set();
@@ -156,6 +156,7 @@ export function magSize(mag, level) {
 export function gunStats(gunId) {
   const base = G[gunId];
   const ammoLevel = gunLevel(gunId, 'ammo');
+  if (base.returns) return returnerStats(gunId, base, ammoLevel);
   return {
     ...base,
     id: gunId,
@@ -163,6 +164,25 @@ export function gunStats(gunId) {
     fireInterval: base.fireInterval / (1 + U.fireRateStep * gunLevel(gunId, 'fireRate')),
     mag: magSize(base.mag, ammoLevel),
     reserve: base.reserve === null ? null : Math.round(base.reserve * (1 + U.ammoStep * ammoLevel)),
+    reloadTime: base.reloadTime * (1 - U.reloadStep * gunLevel(gunId, 'reload')),
+    accuracy: steadier(base.accuracy, gunLevel(gunId, 'accuracy')),
+  };
+}
+
+/**
+ * A thrown gun that comes back (the Croissant Boomerang): `mag` is how many you
+ * own. Fire rate makes it fly faster (the time between throws stays), Ammo
+ * gives a second one and then more range, Reload shortens the catch time.
+ */
+function returnerStats(gunId, base, ammoLevel) {
+  return {
+    ...base,
+    id: gunId,
+    damage: base.damage * (1 + U.damageStep * gunLevel(gunId, 'damage')),
+    flySpeed: base.flySpeed * (1 + U.fireRateStep * gunLevel(gunId, 'fireRate')),
+    mag: Math.min(base.maxCount, base.mag + (ammoLevel > 0 ? 1 : 0)),
+    reserve: null,
+    outRange: base.outRange + base.rangeStep * Math.max(0, ammoLevel - 1),
     reloadTime: base.reloadTime * (1 - U.reloadStep * gunLevel(gunId, 'reload')),
     accuracy: steadier(base.accuracy, gunLevel(gunId, 'accuracy')),
   };

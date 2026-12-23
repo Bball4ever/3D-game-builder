@@ -180,7 +180,7 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBtn');
   await expect(p.locator('#statsPanel')).toBeVisible();
   const c1 = await cards(p);
-  expect(Object.keys(c1)).toEqual(["Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
+  expect(Object.keys(c1)).toEqual(["Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
   expect(c1).toMatchObject({
     Pistol: 'Damage: 22 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 2° moving',
     Armor: 'Level: 0 of 4 | Each life: 0 armor | Absorbs: 67% of damage until it runs out | Next level: 15 coins',
