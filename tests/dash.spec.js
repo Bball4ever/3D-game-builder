@@ -1,4 +1,4 @@
-// Dash: distance, direction from the keys, cooldown and its HUD, once per
+// Dash: distance, direction (where you look, not the keys), cooldown and its HUD, once per
 // jump, not on ladders, stops at walls, shorter when slowed, the FOV kick.
 // Uses the Dash Test map. Stepped by hand, so the numbers are exact.
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ test('dash', async ({ game: p }) => {
     run(80); // 2 s after the first dash
     o.hudReady = { text: document.getElementById('dashText').textContent, ready: document.getElementById('dashBox').classList.contains('ready') };
     a = flat(); run(40, [], ['dash']); o.after2s = moved(a);
-    // 3. Holding right (strafe) and back: the dash follows the keys. Compare with walking the same time.
+    // 3. Holding right (strafe) and back: the dash still goes where you look (+x). Compare with walking the same time.
     at(8, 6, Math.PI / 2); a = flat(); run(12, ['right'], ['dash']); o.strafeDash = { moved: moved(a), dir: dirOf(a) };
     at(8, 6, Math.PI / 2); a = flat(); run(12, ['right']); o.strafeWalk = moved(a);
     at(10, 6, Math.PI / 2); a = flat(); run(12, ['back'], ['dash']); o.backDash = { moved: moved(a), dir: dirOf(a) };
@@ -79,15 +79,15 @@ test('dash', async ({ game: p }) => {
   "strafeDash": {
     "moved": 5,
     "dir": [
-      0,
-      -5
+      5,
+      0
     ]
   },
   "strafeWalk": 0.95,
   "backDash": {
     "moved": 5,
     "dir": [
-      -5,
+      5,
       0
     ]
   },

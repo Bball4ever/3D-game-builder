@@ -112,7 +112,7 @@ test("Level 3 shelf: stairs up, walking under, the door, and secret 3 (walk in, 
   for (const k of ['shoot secret 3 twice', 'bomb secret 3']) expect(L[k], k).toEqual({ opened: [3], stashItems: pileLeft ? [...supplies, 'coinPile'] : supplies });
   expect(R).toEqual({
   "built": {
-    "wallHeight": 29,
+    "wallHeight": 30.5,
     "doors": [
       [
         27,
@@ -256,7 +256,7 @@ test("Level 2 shelf: toaster pad up, walking across and under", async ({ game: p
   await sim(p, 2, []);
   await render(p);  expect(R).toEqual({
   "built": {
-    "wallHeight": 21,
+    "wallHeight": 22.5,
     "toasters": [
       [
         6,
@@ -431,7 +431,7 @@ test("toaster pads and enemies on and under a shelf", async ({ game: p }) => {
   expect(puff.underside).toBe(7.6);
   expect(puff.maxTopUnderShelf).toBeLessThan(puff.underside);
   expect(R).toEqual({
-  "wall height (shelf 8 m, pad on floor)": 19,
+  "wall height (shelf 8 m, pad on floor)": 20.5,
   "dough rides pad up to you": {
     "end": [
       10.9,
@@ -482,11 +482,11 @@ test("toaster pads and enemies on and under a shelf", async ({ game: p }) => {
     "ceilingFromFloor": 7.6,
     "bombY": 8.22
   },
-  "wall height (pad on 8 m shelf)": 19,
+  "wall height (pad on 8 m shelf)": 20.5,
   "ride pad on shelf": {
     "peakFeet": 16.82,
     "headTop": 18.62,
-    "wallHeight": 19,
+    "wallHeight": 20.5,
     "end": [
       9,
       2.63,
@@ -620,7 +620,7 @@ test("hazards, floating ramp, exit and switch on shelves", async ({ game: p }) =
     "icicles": [
       [
         8,
-        17.7
+        19.2
       ]
     ]
   },
