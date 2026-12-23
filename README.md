@@ -188,6 +188,9 @@ npm run dev
 
 `npm run build` outputs to `dist/`. Every push to `main` builds and deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
+### Tests
+After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, and `npm run test:smoke` runs the quick smoke test (every level loads, you can move, shoot and get hit). Every pull request runs `npm run check-levels`, `npm run build` and the whole suite on GitHub (`.github/workflows/tests.yml`). See `tests/README.md` for how the tests work.
+
 ## Code layout
 | File | What it does |
 | --- | --- |

@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check-levels": "node scripts/checkLevels.js"
+    "check-levels": "node scripts/checkLevels.js",
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "vite": "^8.4.4"
   }
 }
