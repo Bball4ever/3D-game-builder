@@ -1,7 +1,7 @@
 // Show stats: health bars and damage numbers (gold center, white edge, red
 // kill), off by default, saved when turned on, hidden behind walls and off
 // screen. And the Stats page on the main menu.
-import { test, expect, play, freezeSim, cell } from './helpers.js';
+import { test, expect, play, freezeSim, cell, startClick } from './helpers.js';
 
 test('health bars and damage numbers', async ({ game: p }) => {
   const R = {};
@@ -16,7 +16,7 @@ test('health bars and damage numbers', async ({ game: p }) => {
   await p.waitForFunction(() => window.game?.update);
   out('toggle default', await g(() => JSON.parse(localStorage.getItem('3dgb.settings.v1') || '{}').showStats ?? false));
   await play(p);
-  if (await p.isVisible('#loadoutPanel')) await p.click('#loadoutList button:has-text("Sprinkle Shotgun")');
+  if (await p.isVisible('#loadoutPanel')) await startClick(p, '#loadoutList button:has-text("Sprinkle Shotgun")');
   await freezeSim(p);
   const state = () => g(() => {
     const bars = [...document.querySelectorAll('#statsLayer .stat-bar')].filter((x) => !x.hidden).map((x) => ({ name: x.querySelector('.sb-name').textContent, text: x.querySelector('.sb-text').textContent, attack: x.querySelector('.sb-attack').textContent, fill: x.querySelector('.sb-fill').style.width, boss: x.classList.contains('boss') }));

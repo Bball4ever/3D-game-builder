@@ -2,7 +2,7 @@
 // look; switching guns, dying and pausing un-scope; Hold or Toggle mode;
 // rebinding it in Settings. The real-key parts run in real time, so this
 // file gets one retry.
-import { test, expect, play, freezeSim, menuClick } from './helpers.js';
+import { test, expect, play, freezeSim, menuClick, startClick } from './helpers.js';
 
 test.describe.configure({ retries: 1 });
 
@@ -15,7 +15,7 @@ async function withGuns(p, guns, loadout) {
 }
 async function playWith(p, name) {
   await play(p);
-  if (await p.isVisible('#loadoutPanel')) await p.click(`#loadoutList button:has-text("${name}")`);
+  if (await p.isVisible('#loadoutPanel')) await startClick(p, `#loadoutList button:has-text("${name}")`);
   await expect.poll(() => p.evaluate(() => window.game.run.screen)).toBe(null);
   // (Mouse lock comes and goes headless: turn input on directly.)
   await p.evaluate(() => {
@@ -104,8 +104,8 @@ test('zoom per gun; switching, dying and Toggle mode', async ({ game: p }) => {
       g.scene.render();
     });
   });
-  await menuClick(p, '#tryAgainBtn');
-  if (await p.isVisible('#loadoutPanel')) await p.click('#loadoutList button:has-text("Piping Bag Sniper")');
+  await startClick(p, '#tryAgainBtn');
+  if (await p.isVisible('#loadoutPanel')) await startClick(p, '#loadoutList button:has-text("Piping Bag Sniper")');
   await expect.poll(() => p.evaluate(() => [window.game.run.screen, window.game.scope.k])).toEqual([null, 0]);
   await freezeSim(p);
   await ev(() => { const g = window.game; g.enemies.clear(); g.crumbs.clear(); g.run.health = 1e9; });
