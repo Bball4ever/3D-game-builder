@@ -4,8 +4,8 @@
 // Everyone can walk between cells at the same height, go up and down ramps
 // and stairs (long runs of cells that rise a bit per cell), and drop off ledges.
 // Enemies can also climb ladders and ride toaster pads, if their type's
-// `climbs` in the config says so. Only the player can jump up or jump a
-// one-cell gap.
+// `climbs` in the config says so. Only the player can jump up (a jump plus an
+// upward dash) or jump gaps (a jump plus a flat dash).
 //
 // Floating shelves: a cell can have its floor plus shelves above it (the
 // level's `layers`). Each of those is a "spot". A spot's row is
@@ -25,6 +25,9 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  * `level` is a parsed level. Options (meters, cells):
  *   step           height difference that counts as level ground (default 0.3)
  *   jumpUp         how high the player can jump onto something (default 2)
+ *   dashLift       how much higher an upward air dash gets the player (default 0)
+ *   dashCells      a jump plus a flat air dash lands this many cells away,
+ *                  at the same height or lower (default 2: a one-cell gap, no dash)
  *   toasterHeight  how high a toaster pad launches you (default 6)
  *   toasterCells   how far (in cells) you can steer during a launch (default 3)
  *   shelfThickness how thick a floating shelf is (default 0.4)
@@ -37,7 +40,7 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  */
 export function createNav(
   level,
-  { step = 0.3, jumpUp = 2, toasterHeight = 6, toasterCells = 3, shelfThickness = 0.4, clearance = 1.8, doorOpen = () => false, locked = () => false } = {},
+  { step = 0.3, jumpUp = 2, dashLift = 0, dashCells = 2, toasterHeight = 6, toasterCells = 3, shelfThickness = 0.4, clearance = 1.8, doorOpen = () => false, locked = () => false } = {},
 ) {
   const { width, links } = level;
   const rows = level.height;
@@ -47,6 +50,8 @@ export function createNav(
   const heights = [...level.heights, ...layers.flatMap((l) => l.heights)];
   const height = cells.length;
   const jumpHeight = jumpUp + 0.4; // how high your feet get in a jump
+  const reachUp = jumpUp + dashLift; // a jump with an upward dash at the top
+  const gapReach = Math.max(2, Math.floor(dashCells)); // cells away a jump (with a flat dash) lands
   const inside = (c, r) => c >= 0 && r >= 0 && c < width && r < height;
   const cell = (c, r) => (inside(c, r) ? cells[r][c] : 'void');
   const isSurface = (c, r) => SURFACES.includes(cell(c, r));
@@ -231,25 +236,36 @@ export function createNav(
       const nc = c + dc;
       const nrow = row + dr;
       if (!inMap(nc, nrow)) continue;
-      // Jump up onto a neighbor (no shelf over either cell in the way of your head).
-      const up = highest(nc, nrow, hA + jumpUp);
+      // Jump (and dash up) onto a neighbor (no shelf over either cell in the way of your head).
+      const up = highest(nc, nrow, hA + reachUp);
       if (up >= 0 && isSurface(nc, up) && !RAMPISH.includes(cell(nc, up))) {
         const land = Math.max(hA, h(nc, up));
         if (!shelfBetween(c, row, land, land + clearance) && !shelfBetween(nc, nrow, land, land + clearance)) add(nc, up);
       }
-      // Jump a one-cell gap to the same height or lower.
-      const gc = c + 2 * dc;
-      const grow = row + 2 * dr;
-      if (!inMap(gc, grow)) continue;
-      const far = highest(gc, grow, hA + step);
-      // What you jump over: the highest spot in the middle cell that isn't
-      // taller than where you jump from (no jumping through blocks), on the
-      // map or a floating shelf. Not a wall, outside or a tall cereal box.
-      const midV = highest(nc, nrow, hA + step);
-      const midOk = midV >= 0 && !['wall', 'void', 'shelf', 'secret'].includes(cell(nc, midV)) && !lockedDoor(nc, midV);
-      const arc = hA + jumpHeight + clearance;
-      const clear = ![[c, row], [nc, nrow], [gc, grow]].some(([x, y]) => shelfBetween(x, y, hA + step, arc));
-      if (far >= 0 && isSurface(gc, far) && midOk && clear) add(gc, far);
+      // Jump a gap to the same height or lower: one cell with a plain jump,
+      // more with a flat dash in the air (up to gapReach cells away). Every
+      // cell you pass over has to be something you can fly over: the highest
+      // spot there that isn't taller than where you jump from (no jumping
+      // through blocks), on the map or a floating shelf. Not a wall, outside
+      // or a tall cereal box. And no shelf in the way of the arc.
+      const arc = hA + jumpHeight + clearance; // (a flat dash adds no height)
+      for (let k = 2; k <= gapReach; k++) {
+        const gc = c + k * dc;
+        const grow = row + k * dr;
+        if (!inMap(gc, grow)) break;
+        let midOk = true;
+        for (let j = 1; j < k && midOk; j++) {
+          const mc = c + j * dc;
+          const mrow = row + j * dr;
+          const midV = highest(mc, mrow, hA + step);
+          midOk = midV >= 0 && !['wall', 'void', 'shelf', 'secret'].includes(cell(mc, midV)) && !lockedDoor(mc, midV);
+        }
+        if (!midOk) break; // nothing further this way either
+        const path = Array.from({ length: k + 1 }, (_, j) => [c + j * dc, row + j * dr]);
+        if (path.some(([x, y]) => shelfBetween(x, y, hA + step, arc))) break;
+        const far = highest(gc, grow, hA + step);
+        if (far >= 0 && isSurface(gc, far)) add(gc, far);
+      }
     }
     return out;
   }

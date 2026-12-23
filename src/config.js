@@ -18,9 +18,13 @@ export const CONFIG = {
     eyeHeight: 1.6, // above the feet
     mouseRadiansPerPixel: 0.002, // at sensitivity 1
     maxPitch: (89 * Math.PI) / 180,
-    // Dash (Tab by default): a quick burst the way you're moving (or facing, with no move keys held).
+    // Dash (Tab by default): a quick burst where you're looking, up and down too.
+    // Looking up lifts you, like a double jump in the air (once per jump). On the
+    // ground, looking down stays flat.
     dash: {
       distance: 5, // meters on flat floor (slows like frost shorten it, like they slow your walking)
+      lift: 1.5, // m: the most one dash can raise you (jump + dash: over mixers, not onto a 4 m ledge)
+      gapCells: 3, // for the level checker: a jump + flat air dash surely lands this many cells away (same height or lower)
       time: 0.2, // seconds the burst lasts
       cooldown: 2, // seconds until it's ready again (the shop's Dash cooldown upgrade lowers it)
       airDashes: 1, // dashes per jump (or fall); landing gives them back
@@ -748,6 +752,8 @@ export const CONFIG = {
 export const NAV_OPTIONS = {
   step: CONFIG.level.stepHeight,
   jumpUp: CONFIG.move.jumpHeight - 0.4, // with a little margin so the checker never asks for a perfect jump
+  dashLift: CONFIG.move.dash.lift, // a dash at the top of a jump lifts you this much more
+  dashCells: CONFIG.move.dash.gapCells, // a jump + flat dash lands this many cells away
   toasterHeight: CONFIG.level.toasterHeight,
   toasterCells: CONFIG.level.toasterSteer,
   shelfThickness: CONFIG.level.shelfThickness,

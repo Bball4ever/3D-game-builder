@@ -38,7 +38,8 @@ export function createPlayer(scene, input, colliders = []) {
     onIce: false, // standing on ice: even less grip
     lookScale: 1, // mouse turns slower while scoped, so aiming feels the same
     dashTime: 0, // seconds left in the current dash burst (0 = not dashing)
-    dashDir: [0, 0], // the burst's flat direction
+    dashDir: [0, 0, 0], // the burst's direction (x, y, z): where you looked
+    dashRise: 0, // meters this burst has lifted you so far (at most dash.lift)
     dashWait: 0, // seconds until Dash is ready again
     airDashes: DASH.airDashes, // dashes left before you land again
     dashes: 0, // dashes so far (for effects and tests)
@@ -114,17 +115,27 @@ export function createPlayer(scene, input, colliders = []) {
       wishZ = 0;
     }
 
-    // Dash: a short burst the way you're moving (or facing, with no move
-    // keys held). On the ground any time it's ready; in the air once per
-    // jump or fall, given back when you land. Not on a ladder.
+    // Dash: a short burst where you're looking, up and down too. Looking up
+    // lifts you (at most dash.lift), like a double jump in the air; looking
+    // down in the air drives you down, but on the ground it stays flat. On the
+    // ground any time it's ready; in the air once per jump or fall, given back
+    // when you land. Not on a ladder.
     state.dashWait = Math.max(0, state.dashWait - dt);
     if (state.grounded) state.airDashes = DASH.airDashes;
     if (state.climbing) state.dashTime = 0;
     if (input.pressed('dash') && !state.climbing && state.dashWait <= 0 && (state.grounded || state.airDashes > 0)) {
-      const dx = len > 0 ? wishX : Math.sin(state.yaw);
-      const dz = len > 0 ? wishZ : Math.cos(state.yaw);
-      const d = Math.hypot(dx, dz) || 1;
-      state.dashDir = [dx / d, dz / d];
+      const flat = Math.cos(state.pitch);
+      let dx = Math.sin(state.yaw) * flat;
+      let dz = Math.cos(state.yaw) * flat;
+      let dy = -Math.sin(state.pitch); // (positive pitch looks down)
+      if (state.grounded && dy < 0) {
+        // On the ground, looking down: flat, the full distance (not into the floor).
+        dy = 0;
+        dx = Math.sin(state.yaw);
+        dz = Math.cos(state.yaw);
+      }
+      state.dashDir = [dx, dy, dz];
+      state.dashRise = 0;
       state.dashTime = DASH.time;
       state.dashWait = dashCooldown;
       if (!state.grounded) state.airDashes--;
@@ -135,9 +146,19 @@ export function createPlayer(scene, input, colliders = []) {
       // Slows (frost, the fridge) shorten it, like they slow your walking.
       const burst = (DASH.distance / DASH.time) * state.speedScale;
       v[0] = state.dashDir[0] * burst;
-      v[2] = state.dashDir[1] * burst;
+      v[2] = state.dashDir[2] * burst;
+      if (state.dashDir[1] !== 0) {
+        // Up or down: the burst replaces gravity. Rising stops at dash.lift.
+        let vy = state.dashDir[1] * burst;
+        if (vy > 0) {
+          vy = Math.min(vy, Math.max(0, DASH.lift - state.dashRise) / dt);
+          state.dashRise += vy * dt;
+        }
+        v[1] = vy;
+      }
       state.dashTime = Math.max(0, state.dashTime - dt);
       if (state.dashTime === 0) {
+        if (v[1] > 0) v[1] = 0; // no keeping the lift either: you fall from where it took you
         // Back to normal speed: no keeping the burst across ice or through the air.
         const h = Math.hypot(v[0], v[2]);
         if (h > speed) {
@@ -192,8 +213,9 @@ export function createPlayer(scene, input, colliders = []) {
       v[1] = feet >= l.top + 0.15 ? 0 : LV.climbSpeed;
       if (v[1] > 0 && feet + v[1] * dt > l.top + 0.15) v[1] = (l.top + 0.15 - feet) / dt;
     } else {
-      // Gravity always pulls; landing on something zeroes it again.
-      v[1] = Math.max(v[1] - MOVE.gravity * dt, -MOVE.maxFallSpeed);
+      // Gravity always pulls (except during an up or down dash, which sets its
+      // own speed); landing on something zeroes it again.
+      if (!(dashing && state.dashDir[1] !== 0)) v[1] = Math.max(v[1] - MOVE.gravity * dt, -MOVE.maxFallSpeed);
     }
 
     // Move one axis at a time against the level.

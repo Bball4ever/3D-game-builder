@@ -298,8 +298,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   let maxFloor = 0;
   for (const g of grids) for (const r of g.heights) for (const h of r) maxFloor = Math.max(maxFloor, h);
   // Walls are always taller than anything you can reach, even with a toaster
-  // pad on the highest floor or shelf.
-  const wallHeight = Math.max(L.wallHeight, maxFloor + L.toasterHeight + L.wallMargin);
+  // pad on the highest floor or shelf and an upward dash at the top of the launch.
+  const wallHeight = Math.max(L.wallHeight, maxFloor + L.toasterHeight + CONFIG.move.dash.lift + L.wallMargin);
 
   // Ceiling with a few big glowing light panels.
   if (!preview) {
