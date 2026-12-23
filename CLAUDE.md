@@ -21,3 +21,20 @@ PLAN.md says what to build. This file says how to work.
 - Follow the "Rules for building" section in PLAN.md.
 - Never remove levels, maps or features unless the step says to.
 - Keep plans easy to read: short sections and plain words.
+
+## Plan review
+Before showing me any plan, start a separate reviewer subagent that didn't write the plan. It checks the plan against this list, and you fix everything it finds. Then show me the fixed plan with a short "Review notes" section saying what was caught and changed.
+- It matches the PLAN.md step and my picks, with nothing from later steps.
+- No exploits: no farming coins, upgrades or bombs, no safe spots to cheese a boss or enemies, and no new movement that skips what a level is built around.
+- Reachability: any new movement or map piece is counted in the level checker, the trap check (at every key stage) and the automatic wall height, so I can never get trapped or launched out of a level.
+- Effects that could stack, like slows, have a rule such as the strongest one wins.
+- Every enemy, boss and hazard attack has a clear warning I can react to.
+- The math is checked, and every number a test expects matches the formula.
+- Chromebook speed: pools, caps, instances, nothing heavy every frame, and anything made for a screen gets cleaned up when I leave it.
+- Map symbols don't clash, including the same letter meaning two things in different grids.
+- Old saves and old maps keep working, and Reset Progress clears anything new.
+- Custom levels can't be used to break the main game's economy.
+- Enemies are never made dumber to fix balance. Use numbers and level layouts instead.
+- Test bots assume a real player misses a lot.
+- Big work gets committed and pushed early, and split into more than one PR if needed.
+- Anything the plan decided without asking me gets listed so I can change it.
