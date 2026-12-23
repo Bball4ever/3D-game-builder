@@ -291,6 +291,28 @@ Ask me to confirm the names first.
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 
+### Step 20 part 3: Pick any 2 guns
+- At the start of each level, I pick any 2 guns I own to carry. The pistol isn't required anymore. It's just one of the options.
+- I keep the same 2 guns for the whole level, including after I die. The pick happens again at the next level start (Next Level, world select, Play Again and restarting a level).
+- If I only own the pistol, I carry just the pistol.
+- 1 and 2 switch to each slot, and Next gun and Previous gun toggle between them, all rebindable in Settings.
+- Melee smack: a rolling pin smack I can always use, on its own key (pick a free default, rebindable in Settings). It's short range with a cooldown, and the damage and cooldown go in the config. It works even when both guns are out of ammo, so I'm never left with nothing. A smack counts as a hit on secret walls that open by shooting.
+- Ammo pickups refill the gun in my hand. If that gun can't take ammo (the pistol, the Croissant Boomerang, or a gun that's already full), the pickup goes to the other gun instead.
+- Ammo pickups grow back in the same spot 45 seconds after I take one, like Cherry Bomb pickups. The time goes in the config.
+- Secret Stash ammo refills both guns.
+- Update the decisions in PLAN.md: I carry any 2 guns I own, picked at each level start.
+- The Stats page shows my current 2 guns and the melee smack.
+- Retune by rerunning the gun bench from part 2 with 2 gun loadouts and the melee smack, plus the fight bot, and make sure Level 1 is still beatable with just the pistol.
+
+### Step 21-1: Main menu changes
+- A Main Menu button I can reach from anywhere: in a level (the pause menu), the shop, Settings, Stats, world select and the Level Builder. It also gets its own key (pick a free default, rebindable in Settings).
+- Leaving a level in the middle asks me to confirm first, and it works just like restarting the level, with the same coin and progress rules, so it can't be used to farm coins or skip anything.
+- Leaving the Level Builder with unsaved changes asks me to confirm first.
+- The Level Builder gets its own button on the main menu instead of being in Settings. Everything builder related moves there too: making and editing levels, my saved levels, publishing, the Publisher Key box, and Zane's Levels if they're only in Settings now.
+- Settings keeps only settings.
+- Moving things doesn't reset anything. My saved levels and Publisher Key stay saved.
+- Update any tests that open the builder through Settings.
+
 ### Step 21: World 3
 - Add World 3 with 3 levels and its own boss. Ask me for the theme first.
 - Same pattern as World 2: a theme, new hazards that fit it, and a bit harder than World 2.
