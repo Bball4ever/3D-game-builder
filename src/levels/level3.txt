@@ -7,6 +7,8 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   w  Waffle Guard (shield blocks shots from the front)
+//   k  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -54,17 +56,17 @@
 // Check your map with: npm run check-levels
 
 name: The Top Shelves
-par: 240, bonus 20
+par: 250, bonus 20
 secret 2: switch 30,26
 
 ########################################
-#.R..............m.........m...........#
+#.R..............m.........o...........#
 #...............s.u.a.m.U......m....d..#####
-#..............m...m.................m.#...#
+#..............m...o.................m.#...#
 #.......G........................B.....1.$.#
 #................y......y........B.....#...#
 #.................O..............B.....#####
-#...................U..........m.......#
+#...................U..........w.......#
 #.....L.......y.BBBBB....==......*.....#
 #.......C.m........................m...#
 #..z..*..........m....z.......u...C....#
@@ -79,12 +81,12 @@ secret 2: switch 30,26
 #...L..................B............l..#
 #.............................T........#####
 #......................................#...#
-#...m........................m......m..2.$.#
+#...t........................m......t..2.$.#
 #..........................######......#...#
-#....==.......m...u........#....#......#####
+#....==.......k...u........#....#......#####
 #...............H...O......D....D.f....#
 #.........m...........m....#....#..a...#
-#.m.......................m######......#
+#.m.......................w######......#
 #...................P..................#
 ####################E###################
 

@@ -122,6 +122,22 @@ export function createGame({ scene, input, hud, menu }) {
       const Y = CONFIG.yeastBomb;
       explode(point, { damage: Y.popDamage, splashRadius: Y.popRadius, splashMin: Y.popMin, selfDamageScale: 1, quiet: true, hazard: true }); // not your hit: shown like a hazard's
     },
+    onSummon: (pos) => {
+      // A Sourdough Starter's dough: awake, and it drops nothing (no farming).
+      const e = enemies.spawn('moldyDough', pos, { awake: true });
+      e.noDrops = true;
+      particles.burst('bit_flour', [pos[0], pos[1] + 0.6, pos[2]], 6, { speed: 2, up: 2, gravity: 2, size: 0.5 });
+      return e;
+    },
+    onKernels: (center, cfg) => {
+      // A ring of hot kernels flying out flat, just off the floor: jump them or get behind cover.
+      const y = center[1] - cfg.size[1] / 2 + 0.35;
+      for (let i = 0; i < cfg.kernels; i++) {
+        const a = (i / cfg.kernels) * Math.PI * 2;
+        crumbs.spawn([center[0], y, center[2]], [Math.sin(a), 0, Math.cos(a)], { damage: cfg.kernelDamage, speed: cfg.kernelSpeed, lifetime: cfg.kernelLife, kernel: true });
+      }
+      particles.burst('bit_flour', center, 8, { speed: 4, up: 3, gravity: 3, size: 0.6 });
+    },
     onKilled: (e, { drops = true } = {}) => {
       if (e.id) lvl.deadIds.add(e.id);
       if (!drops || e.noDrops) return; // a Yeast Bomb that popped on its own, or dough the boss called in
@@ -217,7 +233,11 @@ export function createGame({ scene, input, hud, menu }) {
         guns.showImpact(point);
         return;
       }
-      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k, stats.id, { point, center: aim.center });
+      // A Waffle Guard's shield takes most of a shot from the front.
+      const blocked = enemies.shieldBlocks(enemy, shot.dir);
+      if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
+      const share = blocked ? enemy.cfg.shieldShare : 1;
+      const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k * share, stats.id, { point, center: aim.center && !blocked });
       stepHits.hit = true;
       stepHits.center ||= aim.center;
       stepHits.killed ||= killed;

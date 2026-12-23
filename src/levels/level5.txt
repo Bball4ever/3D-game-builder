@@ -7,6 +7,8 @@
 //   m  Moldy Dough        s  Crumb Spitter (spits from afar)
 //   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   w  Waffle Guard (shield blocks shots from the front)
+//   k  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -50,7 +52,7 @@
 // Check your map with: npm run check-levels
 
 name: Ice Cream Aisle
-par: 160, bonus 20
+par: 170, bonus 20
 theme: freezer
 
 ########################################
@@ -61,23 +63,23 @@ theme: freezer
 #............y..B......................#
 #.....................................z#
 #.....................s...............I#
-#m.........u.I.................l.......#
+#t.........u.I.................l.......#
 #......I..................m............#
-#......m..a..............IL.......q..m.#
+#......m..a..............IL.......q..o.#
 #...............................m......#
 #......L..*.....C.........y....I.......#
 #...s.........I...................s....#
 #m.......................m......L......#
 #.......I....m........................m#
 #l......m.................I............#
-#.I..........I.........u.......m.......#
+#.I..........I.........u.......o.......#
 #......y.................L.............#####
 #......................................#...#
 #......V..B..V...........V...B.V.....V.1.$.#
-#........lB.......U.C..m.....B.........#...#
-#...m.....B...............O..B.........#####
+#........lB.......U.C..w.....B.........#...#
+#...k.....B...............O..B.........#####
 #.........B.......*..........B.........#
-#...........m.........z................#
+#...........t.........z................#
 #.....u.......O...........##Q##........#
 #.......................==#...#........#
 #.d.......................#.a.#......a.#

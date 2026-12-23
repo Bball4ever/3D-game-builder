@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js';
 
 /** Enemy types in the order the Stats page lists them. */
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel'];
 /** Boss config keys. */
 export const BOSS_TYPES = ['boss', 'fruitcake'];
 
@@ -14,6 +14,10 @@ const NAMES = {
   staleLoaf: 'Stale Loaf',
   sprinkle: 'Sprinkle', // one of a Sprinkle Swarm
   creamPuff: 'Cream Puff',
+  pretzelRoller: 'Pretzel Roller',
+  waffleGuard: 'Waffle Guard',
+  sourdoughStarter: 'Sourdough Starter',
+  popcornKernel: 'Popcorn Kernel',
 };
 
 /** What an enemy type's attack does, e.g. "Bite 15". */
@@ -24,6 +28,10 @@ function attackText(type) {
   if (type === 'yeastBomb') return `Pop ${Math.round(c.popDamage * c.popMin)}–${c.popDamage}`;
   if (type === 'staleLoaf') return `Slam ${c.damage}`;
   if (type === 'creamPuff') return `Dive ${c.damage}`;
+  if (type === 'pretzelRoller') return `Roll ${c.damage}`;
+  if (type === 'waffleGuard') return `Swing ${c.damage} · Shield (front shots ${Math.round(c.shieldShare * 100)}%)`;
+  if (type === 'sourdoughStarter') return `Makes Moldy Dough (${c.maxAlive} at once)`;
+  if (type === 'popcornKernel') return `Pop: ${c.kernels} kernels × ${c.kernelDamage}`;
   return '';
 }
 

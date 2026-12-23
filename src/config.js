@@ -638,6 +638,76 @@ export const CONFIG = {
     coins: [3, 4],
   },
 
+  // Coils up (glows orange and shakes, a stripe on the floor shows its lane),
+  // then rolls straight at you until it's gone `rollDistance` or hits a wall.
+  // Dizzy for a moment after: your chance to hit back.
+  pretzelRoller: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
+    health: 90,
+    speed: 3, // walking
+    size: [1.2, 1.1, 1.2],
+    rollRange: [4, 14], // coils when it can see you this far away (m)
+    coilTime: 1, // the warning: seconds from coiling to rolling
+    rollSpeed: 14,
+    rollDistance: 12, // the most one roll goes (m)
+    damage: 25,
+    knockback: 9, // m/s away along the roll
+    knockUp: 3, // m/s up
+    dizzyTime: 1.5, // stopped after a roll
+    rollCooldown: 3, // seconds from the end of one roll to the next coil
+    coins: [4, 5],
+  },
+
+  // Holds a waffle shield: shots from the front (within `shieldAngle` of where
+  // it faces) only do `shieldShare` of their damage. Blasts, bombs and hazards
+  // ignore it. It lifts the shield to swing (the warning), opening its front.
+  waffleGuard: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
+    health: 120,
+    speed: 3,
+    size: [1.2, 1.6, 1.2],
+    shieldAngle: 60, // degrees each side of where it faces
+    shieldShare: 0.2, // share of a front shot's damage that gets through
+    attackRange: 2,
+    attackWindup: 0.6, // the shield lifts this long before the swing
+    attackCooldown: 1.8,
+    damage: 20,
+    coins: [5, 6],
+  },
+
+  // A jar that never moves. While you're within `range`, its lid rattles
+  // (the warning), then it spits out an awake Moldy Dough. Its doughs drop
+  // nothing, so it can't be farmed.
+  sourdoughStarter: {
+    health: 150,
+    speed: 0,
+    size: [1.4, 1.8, 1.4],
+    range: 20, // m: it only makes dough while you're this close
+    spawnInterval: 8, // seconds between doughs (counted while you're in range)
+    rattleTime: 1.2, // the warning before each dough
+    maxAlive: 3, // its doughs alive at once
+    maxTotal: 8, // doughs per jar, ever (per life of the jar)
+    coins: [8, 10],
+  },
+
+  // Small and quick; hops at you. Close up it puffs up and shakes (the warning),
+  // then pops into a ring of hot kernels. Shot before it pops, it just bursts.
+  popcornKernel: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
+    health: 15, // one pistol shot
+    speed: 5,
+    size: [0.6, 0.6, 0.6],
+    hopHeight: 0.35, // how high it bounces as it goes (just the look)
+    popRange: 3, // starts puffing when you're this close (and it can see you)
+    puffTime: 0.8, // the warning: seconds from puffing to popping
+    puffScale: 1.8,
+    kernels: 8, // hot kernels in the ring
+    kernelDamage: 8,
+    kernelSpeed: 11,
+    kernelLife: 1.2, // seconds before a kernel falls apart (about 13 m)
+    coins: [1, 2],
+  },
+
   // The level 3 boss. It stays on its platform (the connected cells around 'G'
   // at the same height) and the fight starts when you step onto it.
   boss: {
@@ -743,6 +813,7 @@ export const CONFIG = {
     damage: 10,
     radius: 0.2,
     lifetime: 6,
+    maxLive: 80, // crumbs and hot kernels flying at once, at most
   },
 
   coins: {

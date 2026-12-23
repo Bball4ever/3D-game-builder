@@ -18,6 +18,10 @@ export const SYMBOLS = {
   l: { cell: 'floor', thing: 'staleLoaf' },
   z: { cell: 'floor', thing: 'sprinkleSwarm' },
   u: { cell: 'floor', thing: 'creamPuff' },
+  t: { cell: 'floor', thing: 'pretzelRoller' },
+  w: { cell: 'floor', thing: 'waffleGuard' },
+  k: { cell: 'floor', thing: 'sourdoughStarter' },
+  o: { cell: 'floor', thing: 'popcornKernel' },
   G: { cell: 'floor', thing: 'boss', boss: 'burntLoaf' },
   K: { cell: 'floor', thing: 'boss', boss: 'fruitcake' },
   d: { cell: 'floor', thing: 'donut' },
@@ -65,6 +69,10 @@ export const PIECES = [
   { sym: 'l', group: 'Enemies', name: 'Stale Loaf', tip: 'Slow tank that slams you back.' },
   { sym: 'z', group: 'Enemies', name: 'Sprinkle Swarm', tip: 'A group of 5 small, quick sprinkles.' },
   { sym: 'u', group: 'Enemies', name: 'Cream Puff', tip: 'Flies over counters and dives at you.' },
+  { sym: 't', group: 'Enemies', name: 'Pretzel Roller', tip: 'Coils up (glows and shakes, a stripe shows its lane), then rolls straight at you until it hits a wall. Dodge sideways; it is dizzy after.' },
+  { sym: 'w', group: 'Enemies', name: 'Waffle Guard', tip: 'Its shield blocks most of your shots from the front. Hit it from the side or back, or bomb it. It lifts the shield before it swings.' },
+  { sym: 'k', group: 'Enemies', name: 'Sourdough Starter', tip: "A jar that never moves. While you're near, its lid rattles, then it spits out a Moldy Dough (3 at once, 8 in all). Break the jar to stop it." },
+  { sym: 'o', group: 'Enemies', name: 'Popcorn Kernel', tip: 'Small and quick. Close up it puffs and shakes, then pops into a ring of hot kernels. Shoot it first and it just bursts.' },
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
   { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
@@ -139,7 +147,7 @@ export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door']
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 const RAMPS_AND_STAIRS = ['ramp', 'stairs'];
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel'];
 /** Enemies that fly: they don't need a walking path to you. */
 export const FLYING_TYPES = ['creamPuff'];
 /**
