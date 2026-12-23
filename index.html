@@ -271,6 +271,7 @@
             <label>close after <input id="bDoorClose" type="number" step="0.5" /> s</label>
           </span>
           <span class="b-spacer"></span>
+          <button id="bHelpBtn">Help</button>
           <button id="bUndoBtn" title="Ctrl+Z">Undo</button>
           <button id="bRedoBtn" title="Ctrl+Y">Redo</button>
           <button id="bCopyBtn">Copy Map Text</button>
@@ -290,6 +291,7 @@
               <button class="tab" data-btab="pieces">Pieces</button>
               <button class="tab" data-btab="heights">Heights</button>
               <button class="tab" data-btab="looks">Looks</button>
+              <button class="tab" data-btab="templates">Templates</button>
             </div>
             <p id="bTip" class="b-tip"></p>
             <div id="bSecrets" class="b-secrets" hidden>
@@ -300,6 +302,7 @@
               <button id="bSwitchRemoveBtn" hidden>Remove switch</button>
               <p id="bSwitchAt" class="hint"></p>
             </div>
+            <div id="bTurnRow" class="b-turn" hidden><button id="bTurnBtn" title="R">Turn</button> <span id="bTurnAngle">0°</span></div>
             <div id="bPaletteList" class="b-palette-list"></div>
             <p class="hint">Left click or drag to paint. Right click to erase. Wheel to zoom; hold Space or the middle button and drag to move.</p>
           </div>
@@ -325,6 +328,16 @@
               <button id="bPublishRename" hidden>Rename mine</button>
               <button id="bPublishReplace" class="danger" hidden>Replace it</button>
               <button id="bPublishGo" class="primary" hidden>Publish</button>
+            </div>
+          </div>
+        </div>
+        <div id="bHelpBox" class="b-modal" hidden>
+          <div class="panel wide b-help" role="dialog" aria-labelledby="bHelpTitle">
+            <nav id="bHelpTopics" class="b-help-topics" aria-label="Help topics"></nav>
+            <div class="b-help-main">
+              <h2 id="bHelpTitle"></h2>
+              <div id="bHelpPage" class="b-help-page"></div>
+              <div class="row"><button id="bHelpClose" class="primary">Close</button></div>
             </div>
           </div>
         </div>
