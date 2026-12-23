@@ -177,7 +177,7 @@ You can also make levels in the game: **Settings → Level Builder**.
 - **Secrets:** picking Secret wall or Secret Stash (or having a secret in the map) shows the Secrets panel under the tip. It says how many secrets the level has; pick which number (1-9) the Secret wall paints. Every secret opens by walking into it, two shots or a Cherry Bomb; to give one a switch too, use Place switch, then click a plain floor cell (Remove switch takes it away). The grid shows each switch as a bottle cap with its number. The builder writes the `secret` lines for you.
 - **Checks:** the same checks as `npm run check-levels` run as you build. Problems are listed and outlined on the grid. More than 100 enemies shows a yellow warning that never blocks anything.
 - **Test Play** plays the level right away with your shop gear.
-- **No coins:** custom levels never give coins or change your level progress.
+- **Coins:** Zane's Levels give coins like a main level: enemy and boss drops (kept when you die) and the par bonus, shown on their Level Complete screen. Secret stash coin piles and gifts stay main-levels-only. Levels you build yourself, and Test Play, give no coins, so they can't be used to farm them; that includes a copy of one of Zane's Levels. Which kinds pay is `customCoins` in `src/config.js`. No custom level changes your level progress.
 - **Saving:** levels are saved in your browser, each under its own hidden id, so two levels can share a name.
 - **Sharing:**
   - Copy Map Text and Paste Map Text share a level as text.

@@ -727,8 +727,16 @@ export function createMenu(
       play();
     },
     showSettings,
-    showCustomDone({ levelName, time = 0, par = 0, source = 'mine', secrets = null }) {
+    /** A custom level beaten. `coins` is { bonus, levelCoins, totalCoins } if it pays (Zane's Levels), else null. */
+    showCustomDone({ levelName, time = 0, par = 0, source = 'mine', secrets = null, coins = null }) {
       showSecrets('customDone', secrets);
+      for (const el of customDonePanel.querySelectorAll('.pays')) el.hidden = !coins;
+      $('customDoneNoCoins').hidden = Boolean(coins);
+      if (coins) {
+        $('customDoneBonus').textContent = coins.bonus ? `+${coins.bonus}` : time <= par ? 'none for this level' : 'missed par';
+        $('customDoneLevelCoins').textContent = String(coins.levelCoins);
+        $('customDoneTotalCoins').textContent = String(coins.totalCoins);
+      }
       $('customDoneLevel').textContent = levelName;
       const t = $('customDoneTime');
       t.textContent = formatTime(time);
@@ -738,9 +746,9 @@ export function createMenu(
       showPanel(customDonePanel);
       menu.classList.remove('hidden');
     },
-    showDeath({ levelName, levelCoins, totalCoins, custom = false }) {
-      // Custom levels: no coins and no shop, and a way back to the builder.
-      for (const el of deathPanel.querySelectorAll('.main-only')) el.hidden = custom;
+    showDeath({ levelName, levelCoins, totalCoins, custom = false, coins = !custom }) {
+      // Custom levels: no shop, and a way back to the builder. Coins only show if the level pays them.
+      for (const el of deathPanel.querySelectorAll('.main-only')) el.hidden = !coins;
       $('shopBtn').hidden = custom;
       $('deathBuilderBtn').hidden = !custom;
       $('deathLevel').textContent = levelName;
