@@ -95,6 +95,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 18: the Level Builder has a Help button with 21 short how-to pages (numbers from the config), and a Templates tab with 8 ready-made pieces (fridge room, freezer room, recipe room with toaster walls, staircase with a landing, locked door and key, secret room, floating shelf, boss arena): a see-through ghost, R to turn, click to stamp, one Undo for the whole stamp.
 - Step 19 (1 of 2): four new enemies, each with a warning before it attacks: the Pretzel Roller `t` (coils with a lane stripe, rolls, dizzy after), the Waffle Guard `w` (front shield, lifts it to swing), the Sourdough Starter `k` (a jar that makes Moldy Dough, 3 at once and 8 in all, which drop nothing) and the Popcorn Kernel `o` (puffs, then pops into hot kernels; shot first it just bursts); placed in all 6 main levels in place of some Moldy Doughs, with a Help page for enemies.
 - Step 19 (2 of 2): the Cinnamon Swirl `r`, Ice Cream Scoop `p`, Jelly Donut Bouncer `v` and Fortune Cookie `x`, each with a warning first; Part 1's Waffle Guard and Sourdough Starter moved to `W` and `S`; placed in all 6 main levels with par +5 s per new enemy; and the fight bot (`npm run fight-bot`) to check how hard levels are.
+- Step 20 (1 of 2): the Toaster Zapper (55: a zap that jumps on to 2 more enemies close by), the Chili Pepper Popper (50: peppers that burn for 3 s, reset and never stack, and spread to at most 2 neighbors) and the Croissant Boomerang (60: thrown out and back through every enemy, never runs out, can't be lost), each with its own model, shots, splats, kill splats and shop upgrades. Part 2 (the Gumdrop Mine Layer, the Marshmallow Mortar and the retune) is next. For the retune, check the Croissant hardest, in crowds, in hallways and on both bosses.
 
 ## Steps
 
@@ -285,7 +286,7 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns
+### Step 20: More guns (part 1 of 2 done)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 

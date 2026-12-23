@@ -21,6 +21,7 @@ const COLORS = {
   cookie: [0.86, 0.6, 0.3],
   jam: [0.72, 0.04, 0.1],
   spark: [1, 0.95, 0.55], // Toaster Zapper
+  zap: [0.15, 0.5, 1], // its crackle lines: electric blue, so they show on light floors
   scorch: [0.12, 0.1, 0.08],
   chili: [0.85, 0.12, 0.08], // Chili Pepper Popper
   flame: [1, 0.5, 0.1],
@@ -29,7 +30,7 @@ const COLORS = {
   butter: [0.98, 0.84, 0.42],
 };
 // Looks that glow brighter than the rest (sparks and flames).
-const GLOW = { spark: 1, flame: 0.9 };
+const GLOW = { spark: 1, zap: 1, flame: 0.9 };
 
 function mat(scene, name, color, glow = 0.35) {
   const m = new StandardMaterial(`fx_${name}`, scene);
@@ -100,7 +101,7 @@ export function createLooks(scene) {
   };
   add('shot_croissant', Mesh.MergeMeshes([horn(0, 0, 0.11), horn(-0.2, 0.8, 0.07), horn(0.2, -0.8, 0.07)], true), 'croissant');
   // One piece of a zap's crackle line: 1 m long along +Z, stretched to fit.
-  add('line_zap', MeshBuilder.CreateBox('s', { width: 0.06, height: 0.06, depth: 1 }, scene), 'spark');
+  add('line_zap', MeshBuilder.CreateBox('s', { width: 0.16, height: 0.16, depth: 1 }, scene), 'zap');
 
   // Splats (flat, facing +Y)
   const disc = (name, diameter, color, tessellation = 9) => {

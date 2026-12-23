@@ -406,7 +406,7 @@ export function createGame({ scene, input, hud, menu }) {
       return best;
     },
     puff(ref) {
-      particles.burst('bit_flame', [ref.pos[0], ref.pos[1] + ref.half[1] * 0.5, ref.pos[2]], 2, { speed: 0.8, up: 2.5, gravity: 1, size: 0.8 });
+      particles.burst('bit_flame', [ref.pos[0], ref.pos[1] + ref.half[1] * 0.5, ref.pos[2]], 3, { speed: 1, up: 2.5, gravity: 1, size: 1.4 });
     },
     gone: (ref) => (ref.isBoss ? ref !== boss.boss || !boss.alive() : !!ref.dead),
   });
