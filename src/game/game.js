@@ -126,14 +126,16 @@ export function createGame({ scene, input, hud, menu }) {
       if (e.id) lvl.deadIds.add(e.id);
       if (!drops || e.noDrops) return; // a Yeast Bomb that popped on its own, or dough the boss called in
       const [min, max] = e.cfg.coins;
-      // Custom levels never give coins.
-      const n = lvl.custom ? 0 : min + Math.floor(Math.random() * (max - min + 1));
+      // Custom levels give coins only if their kind pays (customCoins).
+      const n = !paysCoins() ? 0 : min + Math.floor(Math.random() * (max - min + 1));
       for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
       if (e.cfg.donutChance && Math.random() < e.cfg.donutChance) pickups.spawn('donut', e.pos);
     },
   });
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
+  /** Does this level give coins? Main levels do; custom levels only if their kind pays (Zane's Levels). */
+  const paysCoins = () => !lvl.custom || CONFIG.customCoins[lvl.custom.source] === true;
   let progress = loadProgress(WORLDS);
   /** The LEVELS index of the level you're on in world w. */
   const placeIn = (w) => WORLDS[w].levels[progress.at[w]];
@@ -167,7 +169,7 @@ export function createGame({ scene, input, hud, menu }) {
     shatter: (point) => particles.burst('bit_ice', point, 12, { speed: 5, up: 4 }),
     onStart: (name) => hud.showBanner(`${name}!`),
     onDefeated: (pos, cfg) => {
-      if (!lvl.custom) for (let i = 0; i < cfg.coins; i++) pickups.spawn('coin', pos);
+      if (paysCoins()) for (let i = 0; i < cfg.coins; i++) pickups.spawn('coin', pos);
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
       particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
       lvl.built.recipe.setLocked(false);
@@ -356,7 +358,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.health === 0) {
       run.screen = 'dead';
       guns.setVisible(false);
-      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), custom: Boolean(lvl.custom) });
+      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), custom: Boolean(lvl.custom), coins: paysCoins() });
       if (document.pointerLockElement) document.exitPointerLock();
     }
   }
@@ -821,9 +823,19 @@ export function createGame({ scene, input, hud, menu }) {
 
   function completeLevel() {
     if (lvl.custom) {
-      // No coins, no par bonus and no progress for custom levels.
+      // No progress for custom levels. Coins and the par bonus only from ones that pay (Zane's Levels).
       run.screen = 'customDone';
-      menu.showCustomDone({ levelName: level().name, time: lvl.time, par: level().par.seconds, source: lvl.custom.source, secrets: { found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 } });
+      let coins = null;
+      if (paysCoins()) {
+        const { par } = level();
+        const bonus = lvl.time <= par.seconds ? par.bonus : 0;
+        if (bonus) {
+          lvl.coins += bonus;
+          addCoins(bonus);
+        }
+        coins = { bonus, levelCoins: lvl.coins, totalCoins: getCoins() };
+      }
+      menu.showCustomDone({ levelName: level().name, time: lvl.time, par: level().par.seconds, source: lvl.custom.source, coins, secrets: { found: lvl.secretsOpen.size, total: level().secrets?.length ?? 0 } });
       if (document.pointerLockElement) document.exitPointerLock();
       return;
     }
@@ -972,7 +984,7 @@ export function createGame({ scene, input, hud, menu }) {
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
-    if (got.coin && !lvl.custom) {
+    if (got.coin && paysCoins()) {
       lvl.coins += got.coin;
       addCoins(got.coin);
     }
@@ -1073,7 +1085,7 @@ export function createGame({ scene, input, hud, menu }) {
       armor: run.armor,
       maxArmor: run.maxArmor,
       gun: guns.active,
-      coins: lvl.custom ? 'Custom level' : getCoins(),
+      coins: paysCoins() ? getCoins() : 'Custom level',
       goal: `${lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
       par: level().par.seconds,

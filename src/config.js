@@ -262,6 +262,12 @@ export const CONFIG = {
     folder: 'src/levels/custom', // the only folder the game ever writes to
   },
 
+  // Which custom levels give coins (enemy and boss drops, and the par bonus),
+  // by where you started them. Zane's Levels come from the repo and can't be
+  // edited in the game, so they can't be farmed; levels you build can.
+  // (Secret stash coin piles and gifts stay main-levels-only.)
+  customCoins: { zane: true, mine: false },
+
   levelLimits: {
     // No limits on how many of each enemy a level has; only these.
     maxDonuts: 1, // placed donuts per level

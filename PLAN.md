@@ -83,6 +83,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16d (3 of 3): the Level Builder edits shelves: a Floor / Shelf 1-3 layer bar (add, remove), the floor faded under the shelf you edit, Delete and right click take shelf cells away, corner marks and a hover list of what's stacked, switches and problems on shelves, a 3-shelf limit, and the 3D view shows things at shelf height and hides shelves above the one you edit.
 - Step 13 follow-up: Dash goes where you look, up and down too. Looking up lifts you up to 1.5 m (a double jump in the air, over mixers), looking down on the ground stays flat, one air dash per jump. The level checker and trap check know how high and far a dash takes you, and walls are tall enough that a dash at the top of a toaster launch can't clear them.
 - Step 16d follow-up: layers with no board ('layer: things'): more things in the same cells (like ammo under an icicle), sitting on whatever is under them; checker rules for floating things and things that can't share a spot; shelves and layers share the limit of 3; the Level Builder adds Add layer, Shelf / Layer names, Move up and Move down.
+- Step 17: Zane's Levels give coins like a main level (enemy and boss drops, kept when you die, and the par bonus); levels you build yourself and Test Play still give none, so they can't be farmed (`customCoins` in the config).
 
 ## Steps
 
@@ -156,7 +157,7 @@ Things that hurt or slow you but aren't enemies:
 - Copy and paste the map text to share a level.
 - Custom levels don't give coins or count toward progress, so they can't be used to farm coins.
 - Download and Load buttons that save a custom level as a .txt file and load one back in, so levels can be backed up and shared. A downloaded level uses the same format as the real level files, so it can be added to the main game later.
-- Approved custom levels go in src/levels/custom/ in the repo and show up for everyone in a "Zane's Levels" list in the Level Builder menu, separate from the main levels. They don't give coins, like other custom levels.
+- Approved custom levels go in src/levels/custom/ in the repo and show up for everyone in a "Zane's Levels" list in the Level Builder menu, separate from the main levels. Since Step 17 they give coins (drops and the par bonus); levels you build yourself still don't.
 
 ### Step 8b: Publish levels (done)
 - A Publish button in the Level Builder that saves the level straight into src/levels/custom/ in the GitHub repo, so it shows up in Zane's Levels for everyone after the site redeploys.
@@ -261,7 +262,7 @@ Ask me to confirm the names first.
 - Old maps keep working without changes.
 - This is a big change, so split it into two PRs if needed and only mark it done in the last one.
 
-### Step 17: Coins from custom levels
+### Step 17: Coins from custom levels (done)
 - Custom levels can give coins.
 - Since enemy limits are gone, someone could build a level full of enemies just to farm coins. Ask me which rule to use to stop that, with options like: only Zane's Levels give coins, each custom level can only pay out a set number of coins ever, or only the first clear of a level pays.
 
