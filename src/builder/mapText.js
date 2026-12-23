@@ -17,8 +17,8 @@ export const LEGEND = level1
  *   looks[row][col] (a looks letter or '.'),
  *   doors: null, or { open, close } (meters, seconds) when this level sets its own door timing,
  *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too,
- *   layers: [{ map[row][col], heights[row][col], looks[row][col] }] floating shelf layers (a space is no shelf),
- *     kept as they are until the builder can edit them }.
+ *   layers: [{ map[row][col], heights[row][col], looks[row][col] }] floating shelf layers, lowest first
+ *     (a space is no shelf; heights are how high each shelf's top is) }.
  */
 export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
   const map = [];
@@ -38,6 +38,11 @@ export function starterModel(width = CONFIG.builder.newWidth, height = CONFIG.bu
   m.map[height - 2][mid] = 'P';
   m.map[1][mid] = 'R';
   return m;
+}
+
+/** An empty floating shelf layer (no shelf anywhere yet) for an editor level. */
+export function blankLayer(m) {
+  return { map: grid(m.width, m.height, ' '), heights: grid(m.width, m.height, 0), looks: grid(m.width, m.height, '.') };
 }
 
 function grid(width, height, value) {
@@ -85,8 +90,9 @@ export function safeFileName(name) {
 }
 
 /**
- * Write a level file. Returns { text, rowOfLine(lineNo) }: rowOfLine turns a
- * line number from a parser message back into a grid row (or null).
+ * Write a level file. Returns { text, rowOfLine(lineNo), layerOfLine(lineNo) }:
+ * they turn a line number from a parser message back into a grid row (or
+ * null) and the layer it's in (0 for the floor, k for shelf layer k).
  * Heights and looks grids are only written if something is set.
  */
 export function modelToText(m, { legend = true } = {}) {
@@ -108,11 +114,12 @@ export function modelToText(m, { legend = true } = {}) {
   const first = top;
   let last = m.height - 1;
   while (last > first && blank(last)) last--;
-  const rowLines = new Map(); // line number -> row
+  const rowLines = new Map(); // line number -> { row, layer }
+  let layerNow = 0;
   const section = (rows) => {
     for (let r = first; r <= last; r++) {
       lines.push(rows(r));
-      rowLines.set(lines.length, r);
+      rowLines.set(lines.length, { row: r, layer: layerNow });
     }
   };
   section((r) => m.map[r].join('').replace(/\s+$/, ''));
@@ -135,7 +142,8 @@ export function modelToText(m, { legend = true } = {}) {
       rowLines.delete(lines.length + 1);
     }
   };
-  for (const l of m.layers ?? []) {
+  for (const [i, l] of (m.layers ?? []).entries()) {
+    layerNow = i + 1;
     lines.push('', 'layer:');
     section((r) => l.map[r].join('').replace(/\s+$/, ''));
     trimEnd();
@@ -148,7 +156,7 @@ export function modelToText(m, { legend = true } = {}) {
       trimEnd();
     }
   }
-  return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n) ?? null };
+  return { text: `${lines.join('\n')}\n`, rowOfLine: (n) => rowLines.get(n)?.row ?? null, layerOfLine: (n) => rowLines.get(n)?.layer ?? 0 };
 }
 
 export class MapTextError extends Error {}

@@ -3,10 +3,10 @@
 // and Zane's Levels.
 import { CONFIG } from '../config.js';
 import { CUSTOM_LEVELS } from '../levels/index.js';
-import { HEIGHT_NAMES, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from '../levels/parseLevel.js';
-import { checkModel, levelFromText } from './checks.js';
+import { HEIGHT_NAMES, LAYER_LOOKS, LAYER_SYMBOLS, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from '../levels/parseLevel.js';
+import { checkModel, levelFromText, parseModel } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
-import { MapTextError, cloneModel, modelToText, resizeModel, safeFileName, secretsInMap, starterModel, textToModel } from './mapText.js';
+import { MapTextError, blankLayer, cloneModel, modelToText, resizeModel, safeFileName, secretsInMap, starterModel, textToModel } from './mapText.js';
 import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
 import { createPreview } from './preview3d.js';
 
@@ -81,6 +81,11 @@ const canRaise = (sym) => {
 };
 /** The palette piece for a map symbol (every secret digit is the Secret wall). */
 const pieceOf = (sym) => (/[1-9]/.test(sym) ? { ...PIECES.find((p) => p.sym === '1'), name: `Secret wall ${sym}` } : PIECES.find((p) => p.sym === sym));
+/** Pieces and looks that can go on a floating shelf ('Outside' is left out: Delete clears a shelf cell). */
+const onShelf = (sym) => sym !== ' ' && LAYER_SYMBOLS.includes(sym);
+const lookOnShelf = (sym) => sym === '.' || LAYER_LOOKS.includes(sym);
+const MAX_SHELVES = CONFIG.levelLimits.maxShelves;
+const SHELF_GAP = CONFIG.level.shelfGap; // height steps a shelf's top must be above what's under it
 
 export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   const root = $('builder');
@@ -106,7 +111,12 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   let stroke = null; // { erase, before, changed, last }
   let panning = null;
   let spaceDown = false;
-  let flash = null; // { row, col, until } after clicking a problem
+  let flash = null; // { row, col, layer, until } after clicking a problem
+  let layer = 0; // which layer you're editing: 0 is the floor, k is floating shelf k
+  let removing = false; // asking "Remove Shelf k?"
+  /** The grids (map, heights, looks) of a layer: the floor, or floating shelf k. */
+  const gridOf = (k) => (k === 0 ? model : model.layers[k - 1]);
+  const G = () => gridOf(layer);
 
   // --- Menu ----------------------------------------------------------------
   function openMenu() {
@@ -275,11 +285,14 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     id = levelId;
     undoStack = [];
     redoStack = [];
+    layer = 0;
+    removing = false;
     root.hidden = false;
     menuView.hidden = true;
     editorView.hidden = false;
     message('');
     syncFields();
+    renderLayers();
     renderPalette();
     startPreview();
     fit();
@@ -314,6 +327,11 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** Save to the browser and re-check soon. Called after every change. */
   function changed() {
     save();
+    if (layer > model.layers.length) {
+      layer = model.layers.length; // (undo can take a shelf away)
+      renderPalette();
+    }
+    renderLayers();
     updateDoorFields();
     updateSecrets();
     nameWarning();
@@ -384,7 +402,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   // numbers unless you change them; then the level file gets a 'doors:' line.
   const DOORS = CONFIG.doors;
   function updateDoorFields() {
-    const has = model.map.some((row) => row.includes('D'));
+    const has = [model, ...model.layers].some((g) => g.map.some((row) => row.includes('D')));
     $('bDoorFields').hidden = !has;
     if (document.activeElement?.id === 'bDoorOpen' || document.activeElement?.id === 'bDoorClose') return;
     $('bDoorOpen').value = model.doors?.open ?? DOORS.openDistance;
@@ -419,7 +437,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bSwitchBtn').classList.toggle('on', placingSwitch);
     $('bSwitchBtn').textContent = placingSwitch ? 'Click a floor cell…' : sw ? 'Move switch' : 'Place switch';
     $('bSwitchRemoveBtn').hidden = !sw || placingSwitch;
-    $('bSwitchAt').textContent = sw ? `Secret ${secretNum}'s switch: column ${sw.col + 1}, row ${sw.row + 1}.` : `Secret ${secretNum} has no switch (optional).`;
+    $('bSwitchAt').textContent = sw ? `Secret ${secretNum}'s switch: ${sw.layer ? `Shelf ${sw.layer}, ` : ''}column ${sw.col + 1}, row ${sw.row + 1}.` : `Secret ${secretNum} has no switch (optional).`;
   }
   $('bSecretNum').addEventListener('change', () => {
     secretNum = Number($('bSecretNum').value);
@@ -435,19 +453,20 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   });
   $('bSwitchBtn').addEventListener('click', () => {
     placingSwitch = !placingSwitch;
-    if (placingSwitch) message(`Click the floor cell for secret ${secretNum}'s switch.`);
+    if (placingSwitch) message(`Click the floor cell for secret ${secretNum}'s switch${layer ? ` (on Shelf ${layer})` : ''}.`);
     updateSecrets();
   });
   function placeSwitch({ col, row }) {
     placingSwitch = false;
-    if (row < 0 || col < 0 || row >= model.height || col >= model.width || SYMBOLS[model.map[row][col]].cell !== 'floor' || SYMBOLS[model.map[row][col]].thing) {
-      message('A switch goes on a plain floor cell.');
+    const g = G();
+    if (row < 0 || col < 0 || row >= model.height || col >= model.width || SYMBOLS[g.map[row][col]].cell !== 'floor' || SYMBOLS[g.map[row][col]].thing) {
+      message(layer ? `A switch goes on a plain shelf floor cell on Shelf ${layer}.` : 'A switch goes on a plain floor cell.');
       updateSecrets();
       return;
     }
     remember();
-    model.secrets[secretNum] = { switch: { col, row } };
-    message(`Secret ${secretNum}'s switch is at column ${col + 1}, row ${row + 1}.`);
+    model.secrets[secretNum] = { switch: { col, row, ...(layer && { layer }) } };
+    message(`Secret ${secretNum}'s switch is at ${layer ? `Shelf ${layer}, ` : ''}column ${col + 1}, row ${row + 1}.`);
     changed();
   }
 
@@ -522,6 +541,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     if (tab === 'pieces') {
       let group = null;
       for (const p of PIECES) {
+        if (layer && !onShelf(p.sym)) continue;
         if (p.group !== group) {
           group = p.group;
           list.push(Object.assign(document.createElement('div'), { className: 'b-group', textContent: group }));
@@ -534,9 +554,12 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
         const name = `${h} = ${h * UNIT} m${HEIGHT_NAMES[h] ? `, ${HEIGHT_NAMES[h]}` : ''}`;
         list.push(item(h, name, 'heights'));
       }
-      tip = `Paint floor heights: each step is ${UNIT} m. You can jump about 1 step; use ladders, ramps, stairs or toaster pads to go higher. Walls, ramps and stairs can't be raised.`;
+      tip = layer
+        ? `Shelf heights: how high each shelf's top is (each step is ${UNIT} m). A shelf needs to be at least ${SHELF_GAP} steps above what's under it, so you can walk under it. Ramps and stairs get their height from their ends.`
+        : `Paint floor heights: each step is ${UNIT} m. You can jump about 1 step; use ladders, ramps, stairs or toaster pads to go higher. Walls, ramps and stairs can't be raised.`;
     } else {
       for (const p of LOOK_PIECES) {
+        if (layer && !lookOnShelf(p.sym)) continue;
         list.push(item(p.sym, p.name, 'looks'));
         if (p.sym === picked.looks) tip = `${p.name}: ${p.tip}`;
       }
@@ -545,7 +568,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bDeleteTool').classList.toggle('on', deleting);
     $('bDeleteTool').setAttribute('aria-pressed', String(deleting));
     if (model) updateSecrets();
-    $('bTip').textContent = deleting ? 'Delete: click or drag to clear cells back to plain floor (piece, height and look). Pick anything in the palette to stop.' : tip;
+    const del = layer
+      ? `Delete: click or drag to take shelf cells away (no shelf there). Right click does the same. To clear just an item and keep the shelf, paint Floor over it.`
+      : 'Delete: click or drag to clear cells back to plain floor (piece, height and look). Pick anything in the palette to stop.';
+    $('bTip').textContent = deleting ? del : tip;
   }
 
   $('bDeleteTool').addEventListener('click', () => {
@@ -557,6 +583,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** Paint one cell with the current tool. Returns true if anything changed. */
   function paint(r, c, erase) {
     if (r < 0 || c < 0 || r >= model.height || c >= model.width) return false;
+    if (layer) return paintShelf(r, c, erase);
     const before = `${model.map[r][c]}${model.heights[r][c]}${model.looks[r][c]}`;
     if (deleting && !erase) {
       model.map[r][c] = '.';
@@ -565,14 +592,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     } else if (tab === 'pieces') {
       const sym = erase ? '.' : picked.pieces === '1' ? String(secretNum) : picked.pieces;
       if (/[1-9]/.test(sym)) model.secrets[sym] ??= { switch: null };
-      // One start, exit, recipe and boss: placing another moves it.
-      if ('PERG'.includes(sym)) {
-        for (let rr = 0; rr < model.height; rr++) {
-          for (let cc = 0; cc < model.width; cc++) {
-            if (model.map[rr][cc] === sym && (rr !== r || cc !== c)) model.map[rr][cc] = sym === 'E' ? '#' : '.';
-          }
-        }
-      }
+      moveOnly(sym, r, c, 0);
       model.map[r][c] = sym;
       if (!canRaise(sym)) model.heights[r][c] = 0;
       const cell = SYMBOLS[sym].cell;
@@ -589,6 +609,150 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       model.looks[r][c] = erase ? '.' : picked.looks;
     }
     return before !== `${model.map[r][c]}${model.heights[r][c]}${model.looks[r][c]}`;
+  }
+
+  /** One start, exit, recipe and boss in the whole level: placing another moves it (from any layer). */
+  function moveOnly(sym, r, c, k) {
+    if (!'PERG'.includes(sym)) return;
+    for (let j = 0; j <= model.layers.length; j++) {
+      const g = gridOf(j);
+      for (let rr = 0; rr < model.height; rr++) {
+        for (let cc = 0; cc < model.width; cc++) {
+          if (g.map[rr][cc] === sym && (rr !== r || cc !== c || j !== k)) g.map[rr][cc] = sym === 'E' && j === 0 ? '#' : '.';
+        }
+      }
+    }
+  }
+
+  /** The lowest top a shelf at (r, c) on the current layer can have and still leave room to walk under it. */
+  function lowestShelf(r, c) {
+    let under = model.heights[r][c];
+    for (let j = 1; j < layer; j++) if (gridOf(j).map[r][c] !== ' ') under = Math.max(under, gridOf(j).heights[r][c]);
+    return Math.min(9, under + SHELF_GAP);
+  }
+
+  /**
+   * Paint one cell of the floating shelf you're editing. Delete and right
+   * click take the shelf cell away (no shelf there); to clear an item and
+   * keep the shelf, paint Floor over it.
+   */
+  function paintShelf(r, c, erase) {
+    const g = G();
+    const before = `${g.map[r][c]}${g.heights[r][c]}${g.looks[r][c]}`;
+    if (deleting || erase) {
+      g.map[r][c] = ' ';
+      g.heights[r][c] = 0;
+      g.looks[r][c] = '.';
+    } else if (tab === 'pieces') {
+      const sym = picked.pieces === '1' ? String(secretNum) : picked.pieces;
+      if (!onShelf(sym)) {
+        message(`${pieceOf(sym).name} can't go on a floating shelf.`);
+        return false;
+      }
+      if (/[1-9]/.test(sym)) model.secrets[sym] ??= { switch: null };
+      moveOnly(sym, r, c, layer);
+      const wasShelf = g.map[r][c] !== ' ';
+      g.map[r][c] = sym;
+      if (!canRaise(sym)) g.heights[r][c] = 0;
+      else if (!wasShelf || g.heights[r][c] === 0) g.heights[r][c] = lowestShelf(r, c); // a new shelf cell
+      const cell = SYMBOLS[sym].cell;
+      const lookOk = cell === 'floor' || cell === 'mixer' || cell === 'cooker' || (cell === 'door' && g.looks[r][c] === 'w');
+      if ('wge'.includes(g.looks[r][c]) && !lookOk) g.looks[r][c] = '.';
+    } else if (g.map[r][c] === ' ') {
+      message(`There's no shelf here on Shelf ${layer}: paint a piece first.`);
+      return false;
+    } else if (tab === 'heights') {
+      if (!canRaise(g.map[r][c])) {
+        message(`${pieceOf(g.map[r][c]).name} cells get their height from their ends.`);
+        return false;
+      }
+      if (picked.heights === 0) {
+        message('A shelf needs a height above 0. To take it away, use Delete or right click.');
+        return false;
+      }
+      g.heights[r][c] = picked.heights;
+    } else {
+      if (!lookOnShelf(picked.looks)) return false;
+      g.looks[r][c] = picked.looks;
+    }
+    return before !== `${g.map[r][c]}${g.heights[r][c]}${g.looks[r][c]}`;
+  }
+
+  // --- Layers: the floor and up to MAX_SHELVES floating shelves ---------------
+  function setLayer(k) {
+    if (k === layer) return;
+    layer = k;
+    removing = false;
+    placingSwitch = false;
+    renderLayers();
+    renderPalette();
+    showHover();
+    updatePreview();
+    draw();
+  }
+
+  function renderLayers() {
+    if (!model) return;
+    const bar = $('bLayers');
+    const parts = [];
+    for (let k = 0; k <= model.layers.length; k++) {
+      const b = button(k === 0 ? 'Floor' : `Shelf ${k}`, () => setLayer(k), 'b-layer');
+      b.dataset.layer = String(k);
+      b.classList.toggle('active', k === layer);
+      b.setAttribute('aria-pressed', String(k === layer));
+      parts.push(b);
+    }
+    const add = button('+ Add shelf', () => {
+      if (model.layers.length >= MAX_SHELVES) return;
+      remember();
+      model.layers.push(blankLayer(model));
+      layer = model.layers.length;
+      message(`Shelf ${layer} added. Paint pieces on it to make shelves; the floor shows faded underneath.`);
+      renderPalette();
+      changed();
+      updatePreview();
+    }, 'b-layer-add');
+    add.id = 'bAddShelfBtn';
+    add.disabled = model.layers.length >= MAX_SHELVES;
+    add.title = add.disabled ? `A level can have up to ${MAX_SHELVES} shelves.` : 'Add a floating shelf layer above the others';
+    parts.push(add);
+    if (layer > 0 && !removing) {
+      const rm = button('Remove shelf', () => {
+        removing = true;
+        renderLayers();
+      }, 'b-layer-remove');
+      rm.id = 'bRemoveShelfBtn';
+      parts.push(rm);
+    }
+    if (layer > 0 && removing) {
+      const ask = Object.assign(document.createElement('span'), { className: 'b-layer-ask', textContent: `Remove Shelf ${layer} and everything on it?` });
+      const yes = button('Yes, remove', () => removeShelf(layer), 'danger');
+      yes.id = 'bRemoveShelfYes';
+      const no = button('Cancel', () => {
+        removing = false;
+        renderLayers();
+      });
+      no.id = 'bRemoveShelfNo';
+      parts.push(ask, yes, no);
+    }
+    bar.replaceChildren(...parts);
+  }
+
+  /** Take shelf layer k away; the shelves above move down a slot, and their switches with them. */
+  function removeShelf(k) {
+    remember();
+    model.layers.splice(k - 1, 1);
+    for (const s of Object.values(model.secrets)) {
+      if (!s.switch?.layer) continue;
+      if (s.switch.layer === k) s.switch = null;
+      else if (s.switch.layer > k) s.switch.layer--;
+    }
+    removing = false;
+    layer = k - 1;
+    message(`Shelf ${k} is gone.`);
+    renderPalette();
+    changed();
+    updatePreview();
   }
 
   function cellAt(e) {
@@ -708,21 +872,30 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   $('bUndoBtn').addEventListener('click', undo);
   $('bRedoBtn').addEventListener('click', redo);
 
+  /** How one layer's cell reads in the hover line: 'Floor, height 3 (6 m), stove look'. */
+  function describe(g, r, c) {
+    const piece = pieceOf(g.map[r][c]);
+    const h = g.heights[r][c];
+    const look = LOOK_PIECES.find((p) => p.sym === g.looks[r][c]);
+    return `${piece.name}${h ? `, height ${h} (${h * UNIT} m)` : ''}${look && look.sym !== '.' ? `, ${look.name.toLowerCase()} look` : ''}`;
+  }
+
   function showHover() {
     const el = $('bHover');
-    if (preview) preview.hover(hover && hover.row >= 0 && hover.col >= 0 ? hover.row : null, hover?.col ?? -1);
+    if (preview) preview.hover(hover && hover.row >= 0 && hover.col >= 0 ? hover.row : null, hover?.col ?? -1, layer);
     if (!hover || hover.row < 0 || hover.col < 0 || hover.row >= model.height || hover.col >= model.width) {
-      el.textContent = `${model.width}×${model.height} cells`;
+      el.textContent = `${model.width}×${model.height} cells${layer ? ` · editing Shelf ${layer}` : ''}`;
       return;
     }
     const { row: r, col: c } = hover;
-    const piece = pieceOf(model.map[r][c]);
-    const h = model.heights[r][c];
-    const look = LOOK_PIECES.find((p) => p.sym === model.looks[r][c]);
-    el.textContent =
-      `Row ${r + 1}, column ${c + 1}: ${piece.name}` +
-      (h ? `, height ${h} (${h * UNIT} m)` : '') +
-      (look.sym !== '.' ? `, ${look.name.toLowerCase()} look` : '');
+    // Everything stacked in this cell: the floor, then each shelf over it.
+    const shelves = model.layers.map((l, i) => [i + 1, l]).filter(([k, l]) => l.map[r][c] !== ' ' || k === layer);
+    if (!shelves.length) {
+      el.textContent = `Row ${r + 1}, column ${c + 1}: ${describe(model, r, c)}`;
+      return;
+    }
+    const stack = [`Floor: ${describe(model, r, c)}`, ...shelves.map(([k, l]) => `Shelf ${k}: ${l.map[r][c] === ' ' ? 'no shelf' : describe(l, r, c)}`)];
+    el.textContent = `Row ${r + 1}, column ${c + 1} · ${stack.join(' · ')}`;
   }
 
   // --- Drawing ---------------------------------------------------------------
@@ -761,8 +934,36 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const r1 = Math.min(model.height - 1, Math.ceil((canvas.clientHeight - view.oy) / z));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const g = G();
     for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) drawCell(r, c, view.ox + c * z, view.oy + r * z, z);
+      for (let c = c0; c <= c1; c++) {
+        const x = view.ox + c * z;
+        const y = view.oy + r * z;
+        if (layer === 0) {
+          drawCell(model, r, c, x, y, z);
+        } else {
+          // On a shelf: the floor faded underneath, the shelf's own cells on top.
+          drawCell(model, r, c, x, y, z);
+          ctx.fillStyle = `rgba(14,17,23,${B.shelfFade})`;
+          ctx.fillRect(x, y, z, z);
+          if (g.map[r][c] !== ' ') {
+            drawCell(g, r, c, x, y, z);
+            ctx.strokeStyle = B.shelfEdge;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, z - 1, z - 1);
+          }
+        }
+        // A corner stripe where a shelf above this layer covers the cell.
+        if (model.layers.some((l, i) => i + 1 > layer && l.map[r][c] !== ' ')) {
+          ctx.fillStyle = B.shelfMark;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + z * 0.34, y);
+          ctx.lineTo(x, y + z * 0.34);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
     }
     // Grid lines when zoomed in enough to see them.
     if (z >= 10) {
@@ -781,7 +982,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
     // Secret switches: a bottle cap with its secret's number.
     for (const [n, s] of Object.entries(model.secrets ?? {})) {
-      if (!s.switch || !secretsInMap(model).includes(Number(n))) continue;
+      if (!s.switch || !secretsInMap(model).includes(Number(n)) || (s.switch.layer ?? 0) !== layer) continue;
       const x = view.ox + (s.switch.col + 0.5) * z;
       const y = view.oy + (s.switch.row + 0.5) * z;
       ctx.fillStyle = '#c9ccd2';
@@ -798,7 +999,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     // Problems: a red outline and a pulsing ring on each problem cell.
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
     for (const p of result.problems) {
-      if (p.row === null || p.col === null) continue;
+      if (p.row === null || p.col === null || (p.layer ?? 0) !== layer) continue;
       const x = view.ox + p.col * z;
       const y = view.oy + p.row * z;
       ctx.strokeStyle = '#ff3b30';
@@ -810,7 +1011,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       ctx.arc(x + z / 2, y + z / 2, z * (0.8 + 0.4 * pulse), 0, Math.PI * 2);
       ctx.stroke();
     }
-    if (flash && performance.now() < flash.until) {
+    if (flash && performance.now() < flash.until && (flash.layer ?? 0) === layer) {
       ctx.strokeStyle = '#ffd479';
       ctx.lineWidth = 3;
       ctx.strokeRect(view.ox + flash.col * z - 3, view.oy + flash.row * z - 3, z + 6, z + 6);
@@ -822,11 +1023,12 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
   }
 
-  function drawCell(r, c, x, y, z) {
-    const sym = model.map[r][c];
-    const h = model.heights[r][c];
+  /** Draw one cell of a layer's grids `g` (the floor, or a floating shelf). */
+  function drawCell(g, r, c, x, y, z) {
+    const sym = g.map[r][c];
+    const h = g.heights[r][c];
     const lk = LOOK[sym];
-    const look = model.looks[r][c];
+    const look = g.looks[r][c];
     // Base: floor shade by height (walls and outside have their own colour).
     ctx.fillStyle = lk.fill ?? floorColor(h);
     ctx.fillRect(x, y, z, z);
@@ -949,8 +1151,9 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
     $('bProblems').replaceChildren(
       ...result.problems.map((p) => {
-        const b = button(p.text, () => p.row !== null && jumpTo(p.row, p.col), 'b-problem');
+        const b = button(p.text, () => p.row !== null && jumpTo(p.row, p.col, p.layer ?? 0), 'b-problem');
         if (p.row !== null) b.dataset.cell = `${p.row},${p.col}`;
+        if (p.layer) b.dataset.layer = String(p.layer);
         return b;
       }),
       ...result.warnings.map((w) => Object.assign(document.createElement('p'), { className: 'b-warning', textContent: `⚠ ${w}` })),
@@ -965,14 +1168,15 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     return result;
   }
 
-  /** Center the view on a cell and flash it. */
-  function jumpTo(row, col) {
+  /** Center the view on a cell (on its layer) and flash it. */
+  function jumpTo(row, col, k = 0) {
+    setLayer(Math.min(k, model.layers.length));
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     view.zoom = Math.max(view.zoom, 18);
     view.ox = Math.round(w / 2 - (col + 0.5) * view.zoom);
     view.oy = Math.round(h / 2 - (row + 0.5) * view.zoom);
-    flash = { row, col, until: performance.now() + 1500 };
+    flash = { row, col, layer, until: performance.now() + 1500 };
     setTimeout(draw, 1600);
     draw();
   }
@@ -1029,14 +1233,23 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
   function updatePreview() {
     if (!preview || !result) return;
-    const key = modelToText(model, { legend: false }).text;
+    const key = `${modelToText(model, { legend: false }).text}|${layer}`;
     if (key === previewKey) return;
     let ok = false;
     if (result.level) {
       // Rows of all-outside at the top aren't in the level text.
       let offset = 0;
       while (offset < model.height - 1 && model.map[offset].every((ch) => ch === ' ')) offset++;
-      ok = preview.setLevel(result.level, offset);
+      // While you edit a shelf, the shelves above it are left out so you can see
+      // it (on the floor, everything shows).
+      let level = result.level;
+      if (layer > 0 && layer < model.layers.length) {
+        const lower = cloneModel(model);
+        lower.layers = lower.layers.slice(0, layer);
+        for (const sc of Object.values(lower.secrets)) if ((sc.switch?.layer ?? 0) > layer) sc.switch = null;
+        level = parseModel(lower) ?? result.level;
+      }
+      ok = preview.setLevel(level, offset);
     }
     $('b3dNote').hidden = ok;
     if (ok) previewKey = key;
@@ -1284,7 +1497,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     isOpen: () => !root.hidden,
     /** For tests: the editor's level and check results. */
     get state() {
-      return { id, model, result, view, tab, picked, deleting, undo: undoStack.length, redo: redoStack.length };
+      return { id, model, result, view, tab, picked, deleting, layer, undo: undoStack.length, redo: redoStack.length };
     },
     /** For tests: the live 3D view (null while it's hidden or you're not in the editor). */
     get preview() {

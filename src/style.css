@@ -260,6 +260,12 @@ button.danger:hover { background: #a8332c; }
 .b-canvas-wrap { flex: 3 1 0; position: relative; min-width: 0; background: #0e1117; }
 #bCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 .b-hover { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,0.6); font-size: 12px; pointer-events: none; }
+.b-layers { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; pointer-events: none; z-index: 1; }
+.b-layers > * { pointer-events: auto; }
+.b-layers button { padding: 3px 9px; font-size: 12px; }
+.b-layers .b-layer.active { background: #2f6fa8; border-color: #7fd6ff; color: #fff; }
+.b-layers .b-layer-add:disabled { opacity: 0.5; }
+.b-layer-ask { padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,0.7); font-size: 12px; }
 .b-side { width: 260px; padding: 8px 10px; background: #1b2029; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .b-side h3 { margin: 0; font-size: 15px; }
 .b-status { margin: 0; font-weight: 600; }

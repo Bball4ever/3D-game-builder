@@ -45,7 +45,7 @@ const MARKERS = {
 
 /**
  * Make the 3D view inside `host` (an element). Returns
- * { setLevel(level, rowOffset), hover(row, col), resize(), dispose(), stats }.
+ * { setLevel(level, rowOffset), hover(row, col, layer), resize(), dispose(), stats }.
  */
 export function createPreview(host) {
   const canvas = document.createElement('canvas');
@@ -156,7 +156,8 @@ export function createPreview(host) {
       if (!MARKERS[kind]) continue; // exit, recipe and checkpoints are built by buildLevel
       const [x, , z] = cellCenter(thing.col, thing.row);
       const m = baseFor(kind).createInstance(`m:${kind}`);
-      const h = level.heights[thing.row][thing.col] + (FLYING_TYPES.includes(thing.type) ? 4 : 0);
+      // On its floating shelf if it's on one (its layer), else on the floor or counter.
+      const h = built.cellHeight(thing.col, thing.row, thing.layer ?? 0) + (FLYING_TYPES.includes(thing.type) ? PV.flyerLift : 0);
       m.position.set(x, h + (m.sourceMesh ?? m).getBoundingInfo().boundingBox.extendSize.y, z);
       m.isPickable = false;
       markers.push(m);
@@ -183,8 +184,8 @@ export function createPreview(host) {
     return true;
   }
 
-  /** Highlight an editor cell (or nothing with row null). */
-  function hover(row, col) {
+  /** Highlight an editor cell (or nothing with row null), on the floor or on floating shelf layer `layer`. */
+  function hover(row, col, layer = 0) {
     const level = built?.level;
     const r = row === null ? -1 : row - rowOffset;
     if (!level || r < 0 || col < 0 || r >= level.height || col >= level.width) {
@@ -196,7 +197,8 @@ export function createPreview(host) {
     }
     const [x, , z] = cellCenter(col, r);
     const cell = level.cells[r][col];
-    const top = cell === 'wall' ? built.wallHeight : cell === 'void' ? 0 : level.heights[r][col];
+    const shelf = layer > 0 ? level.layers?.[layer - 1]?.cells[r][col] : null;
+    const top = shelf && shelf !== 'void' ? built.cellHeight(col, r, layer) : cell === 'wall' ? built.wallHeight : cell === 'void' ? 0 : level.heights[r][col];
     hoverBox.position.set(x, top + 0.5, z);
     hoverBox.setEnabled(true);
     dirty = true;
@@ -232,6 +234,14 @@ export function createPreview(host) {
     },
     get markerCount() {
       return markers.length;
+    },
+    /** Each marker's kind and position, for tests. */
+    get markerSpots() {
+      return markers.map((m) => ({ kind: m.name.slice(2), at: [m.position.x, m.position.y, m.position.z] }));
+    },
+    /** How many floating shelf layers the 3D view is showing, for tests. */
+    get shelvesShown() {
+      return built?.level?.layers?.length ?? 0;
     },
   };
 }

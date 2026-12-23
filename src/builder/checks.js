@@ -4,6 +4,15 @@ import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../config.js';
 import { ENEMY_TYPES, LevelError, checkLevel, parseLevel } from '../levels/parseLevel.js';
 import { modelToText, safeFileName } from './mapText.js';
 
+/** An editor level, parsed but not checked (or null if it can't be read). Used by the 3D view. */
+export function parseModel(model) {
+  try {
+    return parseLevel(modelToText(model, { legend: false }).text, safeFileName(model.name), PARSE_OPTIONS);
+  } catch {
+    return null;
+  }
+}
+
 /** A parsed and checked custom level (or null), from level file text. Used to play one. */
 export function levelFromText(text, file = 'custom.txt') {
   try {
@@ -16,22 +25,26 @@ export function levelFromText(text, file = 'custom.txt') {
 
 /**
  * Check an editor level. Returns { level (parsed, or null if it can't be read),
- * problems: [{ text, row, col }] (row/col null for whole-level problems),
+ * problems: [{ text, row, col, layer }] (row/col null for whole-level problems;
+ * layer 0 is the floor, k is shelf layer k),
  * enemies }.
  */
 export function checkModel(model) {
   const file = safeFileName(model.name);
-  const { text, rowOfLine } = modelToText(model, { legend: false });
+  const { text, rowOfLine, layerOfLine } = modelToText(model, { legend: false });
   const toProblem = (msg) => {
     // "<file>, line N, column C: what's wrong" or "<file>: what's wrong"
-    const at = /^[^,:]*, line (\d+)(?:, column (\d+))?: ([\s\S]*)$/.exec(msg);
+    // (on a floating shelf: "<file>, line N, column C (shelf layer K): what's wrong").
+    const at = /^[^,:]*, line (\d+)(?:, column (\d+))?(?: \(shelf layer (\d+)\))?: ([\s\S]*)$/.exec(msg);
     if (at) {
       const row = rowOfLine(Number(at[1]));
       const col = at[2] ? Number(at[2]) - 1 : null;
-      const where = row !== null && col !== null ? `Row ${row + 1}, column ${col + 1}: ` : '';
-      return { text: `${where}${cap(at[3])}`, row: col === null ? null : row, col };
+      const layer = at[3] ? Number(at[3]) : layerOfLine(Number(at[1]));
+      const shelf = layer ? `Shelf ${layer}, row` : 'Row';
+      const where = row !== null && col !== null ? `${shelf} ${row + 1}, column ${col + 1}: ` : '';
+      return { text: `${where}${cap(at[4])}`, row: col === null ? null : row, col, layer };
     }
-    return { text: cap(msg.startsWith(`${file}:`) ? msg.slice(file.length + 1).trim() : msg), row: null, col: null };
+    return { text: cap(msg.startsWith(`${file}:`) ? msg.slice(file.length + 1).trim() : msg), row: null, col: null, layer: 0 };
   };
   let level;
   try {

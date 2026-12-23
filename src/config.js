@@ -229,11 +229,17 @@ export const CONFIG = {
     checkDelay: 0.5, // seconds after you stop painting before the checks run
     undoDepth: 100, // how many changes Undo remembers
     cellPixels: 22, // starting zoom: pixels per cell
+    // Floating shelves in the grid: while you edit a shelf the floor shows
+    // faded under it; a corner stripe marks cells with a shelf above.
+    shelfFade: 0.62, // how much the floor fades (0 none, 1 hidden)
+    shelfEdge: 'rgba(191,230,255,0.55)', // outline of each shelf cell
+    shelfMark: '#7fd6ff', // the corner stripe
     minZoom: 6,
     maxZoom: 60,
     enemyWarning: 100, // more enemies than this gets a yellow "might run slow" warning (never blocks anything)
     // The live 3D view next to the grid.
     preview: {
+      flyerLift: 4, // m: Cream Puff markers float this high over their cell
       renderScale: 1, // 1 = full resolution; raise to draw fewer pixels (e.g. 1.5)
       minRadius: 8, // closest zoom, meters from the center
       maxRadius: 400, // farthest zoom (a 60×60 level fits)
@@ -258,6 +264,7 @@ export const CONFIG = {
     minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
     maxVents: 40, // frost vents ('V') per level
     maxIcicles: 40, // icicles ('I') per level
+    maxShelves: 3, // floating shelf layers ('layer:' blocks) per level
   },
 
   enemies: {

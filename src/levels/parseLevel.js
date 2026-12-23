@@ -831,6 +831,10 @@ export function isWalkable(cell) {
  */
 export function checkLevel(level, limits, moves = {}) {
   const problems = [];
+  const shelves = level.layers?.length ?? 0;
+  if (limits.maxShelves !== undefined && shelves > limits.maxShelves) {
+    problems.push(`${level.file}: ${shelves} floating shelf layers ('layer:' blocks); the limit is ${limits.maxShelves} per level.`);
+  }
   const W = level.width;
   const H = level.height;
   /** A thing's spot row: its row, plus layer * height on a floating shelf. */

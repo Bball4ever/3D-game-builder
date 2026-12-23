@@ -80,6 +80,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 16c: Stats: a Show stats toggle for health bars (name, health numbers and attack) and damage numbers (gold center, red kill, orange hazards), and a Stats page on the main menu with every gun, armor, bombs, you, and every enemy and boss.
 - Step 16d (1 of 3): floating shelves: `layer:` blocks in maps, shelves you can walk under and stand on (floor, enemies, pickups, clutter, checkpoints, ladders and toaster pads), enemies path over and under them, checker rules for headroom, walls count shelves, and a shelf with a Cherry Bomb on Level 2 reached by a toaster pad.
 - Step 16d (2 of 3): walls, doors, secrets (with switches on shelves), the exit, ramps and stairs, hazards and looks on floating shelves; stoves on shelves get burners but no ovens; a shelf with a door and a secret stash on Level 3, up stairs.
+- Step 16d (3 of 3): the Level Builder edits shelves: a Floor / Shelf 1-3 layer bar (add, remove), the floor faded under the shelf you edit, Delete and right click take shelf cells away, corner marks and a hover list of what's stacked, switches and problems on shelves, a 3-shelf limit, and the 3D view shows things at shelf height and hides shelves above the one you edit.
 
 ## Steps
 
@@ -251,7 +252,7 @@ Ask me to confirm the names first.
 - A "Show stats" toggle in Settings. When it's on, enemies and bosses show a health bar above them, and hits show damage numbers.
 - The main menu gets a Stats page that always works, even with the toggle off. It lists every gun (damage, fire rate, magazine, reserve, reload time, range, accuracy standing and moving), armor and Cherry Bombs, with my current upgrades applied.
 
-### Step 16d: Floating shelves and layers
+### Step 16d: Floating shelves and layers (done)
 - A cell can hold more than one thing at different heights: a floor, plus one or more floating platforms above it, like a floating shelf I can walk under and reach with a toaster pad or a ladder.
 - Update the map format, the parser, the level checker and trap check, pathfinding (enemies too), level building, the 3D preview and the Level Builder. In the builder I pick which layer I'm editing and can see what's stacked in a cell.
 - Make sure there's enough headroom to walk under a floating platform, and the checker flags spots where there isn't.
