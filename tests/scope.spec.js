@@ -2,7 +2,7 @@
 // look; switching guns, dying and pausing un-scope; Hold or Toggle mode;
 // rebinding it in Settings. The real-key parts run in real time, so this
 // file gets one retry.
-import { test, expect, play, freezeSim } from './helpers.js';
+import { test, expect, play, freezeSim, menuClick } from './helpers.js';
 
 test.describe.configure({ retries: 1 });
 
@@ -31,7 +31,7 @@ const state = (p) =>
 
 test('holding Left Shift scopes the sniper', async ({ game: p }) => {
   await withGuns(p, ALL, 'sniper');
-  await p.click('#settingsBtn');
+  await menuClick(p, '#settingsBtn');
   await expect(p.locator('.binding:has(button[data-action=scope])')).toHaveText('Scope (zoom)Left Shift');
   expect(await p.inputValue('#scopeMode')).toBe('hold');
   await expect(p.locator('#controlsHint')).toContainText('Left Shift to scope');
@@ -104,7 +104,7 @@ test('zoom per gun; switching, dying and Toggle mode', async ({ game: p }) => {
       g.scene.render();
     });
   });
-  await p.click('#tryAgainBtn');
+  await menuClick(p, '#tryAgainBtn');
   if (await p.isVisible('#loadoutPanel')) await p.click('#loadoutList button:has-text("Piping Bag Sniper")');
   await expect.poll(() => p.evaluate(() => [window.game.run.screen, window.game.scope.k])).toEqual([null, 0]);
   await freezeSim(p);
@@ -133,7 +133,7 @@ test('zoom per gun; switching, dying and Toggle mode', async ({ game: p }) => {
 
 test('rebinding the scope to Z, and pausing un-scopes', async ({ game: p }) => {
   await withGuns(p, ['pistol', 'whisk'], 'whisk');
-  await p.click('#settingsBtn');
+  await menuClick(p, '#settingsBtn');
   await p.click('button[data-action=scope]');
   await p.keyboard.press('KeyZ');
   await expect(p.locator('button[data-action=scope]')).toHaveText('Z');

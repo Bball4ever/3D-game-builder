@@ -139,3 +139,16 @@ export function fireOnce(p) {
     inp.pressed = (a) => (a === 'shoot' && fire ? !(fire = false) : inp.__realPressed(a));
   });
 }
+
+/**
+ * Click a menu button once the mouse is free. When a level ends or you die,
+ * the game shows its screen and then releases the mouse, which lands a moment
+ * later. Until it does, clicks go to the locked game view, not the button,
+ * and the late release can re-show the screen's own panel over the gun pick.
+ * On a slow machine a quick test click can land in that gap.
+ */
+export async function menuClick(p, selector) {
+  await expect.poll(() => p.evaluate(() => document.pointerLockElement === null && !document.getElementById('menu').classList.contains('hidden'))).toBe(true);
+  await expect(p.locator(selector)).toBeVisible();
+  await p.click(selector);
+}

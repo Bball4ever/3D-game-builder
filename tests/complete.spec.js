@@ -1,5 +1,5 @@
 // Level Complete: the shop there, Next Level, and the gun pick.
-import { test, expect, play } from './helpers.js';
+import { test, expect, play, menuClick } from './helpers.js';
 
 async function finish(p) {
   await p.evaluate(() => {
@@ -20,15 +20,15 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await finish(p);
   await expect(p.locator('#completeShopBtn')).toBeVisible();
   await expect(p.locator('#completeTotalCoins')).toHaveText('110'); // + the par bonus
-  await p.click('#completeShopBtn');
+  await menuClick(p, '#completeShopBtn');
   await expect(p.locator('#shopPanel')).toBeVisible();
-  await p.click('.tab[data-tab=upgrades]');
-  await p.click('button[data-item="health"]');
-  await p.click('#shopBackBtn');
+  await menuClick(p, '.tab[data-tab=upgrades]');
+  await menuClick(p, 'button[data-item="health"]');
+  await menuClick(p, '#shopBackBtn');
   await expect(p.locator('#completePanel')).toBeVisible();
   await expect(p.locator('#completeTotalCoins')).toHaveText('95');
   // Only the pistol: Next Level goes straight in.
-  await p.click('#nextLevelBtn');
+  await menuClick(p, '#nextLevelBtn');
   await expect.poll(() => p.evaluate(() => [window.game.run.screen, window.game.lvl.index, window.game.run.maxHealth])).toEqual([null, 1, 125]);
   await expect(p.locator('#loadoutPanel')).toBeHidden();
   await p.evaluate(() => {
@@ -36,19 +36,19 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   });
   // Buy two guns: Next Level asks which to carry. Back returns to Level Complete.
   await finish(p);
-  await p.click('#completeShopBtn');
-  await p.click('.tab[data-tab=guns]'); // (it opens on the tab you used last)
-  await p.click('button[data-item="gun:shotgun"]');
-  await p.click('button[data-item="gun:whisk"]');
-  await p.click('#shopBackBtn');
+  await menuClick(p, '#completeShopBtn');
+  await menuClick(p, '.tab[data-tab=guns]'); // (it opens on the tab you used last)
+  await menuClick(p, 'button[data-item="gun:shotgun"]');
+  await menuClick(p, 'button[data-item="gun:whisk"]');
+  await menuClick(p, '#shopBackBtn');
   await expect(p.locator('#completeTotalCoins')).toHaveText('40');
-  await p.click('#nextLevelBtn');
+  await menuClick(p, '#nextLevelBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
   expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent + (b.classList.contains('picked') ? ' (picked)' : '')))).toEqual(['Sprinkle Shotgun (picked)', 'Whisk Blaster']);
-  await p.click('#loadoutBackBtn');
+  await menuClick(p, '#loadoutBackBtn');
   await expect(p.locator('#completePanel')).toBeVisible();
-  await p.click('#nextLevelBtn');
-  await p.click('#loadoutList button[data-gun=whisk]');
+  await menuClick(p, '#nextLevelBtn');
+  await menuClick(p, '#loadoutList button[data-gun=whisk]');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(2);
   expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`))).toEqual(['pistol:15/null', 'whisk:40/110']);
   expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toBe('whisk');
@@ -59,16 +59,12 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
     window.game.input._setEnabled(true);
   });
   const active = () => p.evaluate(() => window.game.guns.active.id);
-  for (const [dy, want] of [
-    [100, 'whisk'],
-    [100, 'pistol'],
-    [-100, 'whisk'],
-    [-100, 'pistol'],
-  ]) {
+  // Each notch, down or up, swaps to the other carried gun.
+  for (const dy of [100, 100, -100, -100]) {
     const before = await active();
+    expect(['pistol', 'whisk']).toContain(before);
     await p.mouse.wheel(0, dy);
-    await expect.poll(active).toBe(want);
-    expect(before).not.toBe(want);
+    await expect.poll(active).toBe(before === 'pistol' ? 'whisk' : 'pistol');
     await p.waitForTimeout(300);
   }
 });

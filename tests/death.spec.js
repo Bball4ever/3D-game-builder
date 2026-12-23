@@ -1,7 +1,7 @@
 // The death rule: after dying you go back to your last checkpoint; enemies
 // killed before it stay dead, ones killed after it come back. Also the
 // healing donut drop rate.
-import { test, expect, play, freezeSim } from './helpers.js';
+import { test, expect, play, freezeSim, menuClick } from './helpers.js';
 
 test('Try Again: back at the checkpoint, only enemies killed after it return', async ({ game: p }) => {
   await play(p);
@@ -33,7 +33,7 @@ test('Try Again: back at the checkpoint, only enemies killed after it return', a
   const aliveBefore = await p.evaluate(() => window.game.enemies.list.length);
   await p.evaluate(() => window.game.damagePlayer(9999));
   await expect(p.locator('#tryAgainBtn')).toBeVisible();
-  await p.click('#tryAgainBtn');
+  await menuClick(p, '#tryAgainBtn');
   await p.waitForTimeout(500);
   const after = await p.evaluate(() => {
     const g = window.game;

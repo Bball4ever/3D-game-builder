@@ -37,6 +37,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Playwright tests
         run: npx playwright test --shard=${{ matrix.shard }}/2
+      - name: Show the page snapshot of each failed test
+        if: failure()
+        run: for f in test-results/*/error-context.md; do [ -f "$f" ] && { echo "=== $f"; cat "$f"; }; done; true
       - name: Save the test report
         if: failure()
         uses: actions/upload-artifact@v4

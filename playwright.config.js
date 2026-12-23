@@ -15,7 +15,8 @@ export default defineConfig({
   // Retries are per file: only the timing-sensitive ones ask for one (see tests/README.md).
   retries: 0,
   timeout: 120_000,
-  expect: { timeout: 10_000 },
+  // GitHub's machines are slower than a laptop: give state checks longer there.
+  expect: { timeout: CI ? 20_000 : 10_000 },
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/3D-game-builder/`,

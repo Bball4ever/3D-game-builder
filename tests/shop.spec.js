@@ -1,6 +1,6 @@
 // The shop (on the death screen), the gun pick on Try Again, gun switching,
 // saving, and Reset Progress.
-import { test, expect, play } from './helpers.js';
+import { test, expect, play, menuClick } from './helpers.js';
 
 const rows = (p) =>
   p.$$eval('#shopList .shop-item', (els) => els.map((e) => `${e.querySelector('.name').textContent} | ${e.querySelector('button').textContent}${e.querySelector('button').disabled ? ' (disabled)' : ''}`));
@@ -12,7 +12,7 @@ async function openShop(p, coins) {
   await play(p);
   await p.evaluate(() => window.game.damagePlayer(1e9));
   await expect(p.locator('#shopBtn')).toBeVisible();
-  await p.click('#shopBtn');
+  await menuClick(p, '#shopBtn');
 }
 
 test('with no coins every item is too expensive', async ({ game: p }) => {
@@ -50,10 +50,10 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   await p.click('#shopBackBtn');
   await expect(p.locator('#deathTotalCoins')).toHaveText('45');
   // Try Again: pick the gun to carry.
-  await p.click('#tryAgainBtn');
+  await menuClick(p, '#tryAgainBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
   expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent))).toEqual(['Sprinkle Shotgun']);
-  await p.click('#loadoutList button[data-gun=shotgun]');
+  await menuClick(p, '#loadoutList button[data-gun=shotgun]');
   await p.waitForTimeout(300);
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
@@ -83,13 +83,13 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   expect(await p.evaluate(() => [window.game.guns.carried.map((c) => c.id), window.game.run.maxHealth, window.game.run.armor])).toEqual([['pistol', 'shotgun'], 125, 50]);
   // Reset Progress: No keeps everything, Yes wipes it but keeps the controls.
   await p.evaluate(() => window.game.startLevel(1));
-  await p.click('#settingsBtn');
-  await p.click('#resetProgressBtn');
+  await menuClick(p, '#settingsBtn');
+  await menuClick(p, '#resetProgressBtn');
   await expect(p.locator('#resetConfirm')).toBeVisible();
-  await p.click('#resetNoBtn');
+  await menuClick(p, '#resetNoBtn');
   expect(await p.evaluate(() => localStorage.getItem('doughm.shop.v1'))).toContain('shotgun');
-  await p.click('#resetProgressBtn');
-  await p.click('#resetYesBtn');
+  await menuClick(p, '#resetProgressBtn');
+  await menuClick(p, '#resetYesBtn');
   await expect(p.locator('#resetMessage')).toHaveText('Progress reset. Back to level 1 with 0 coins.');
   const after = await p.evaluate(() => ({
     coins: localStorage.getItem('doughm.coins.v1'),

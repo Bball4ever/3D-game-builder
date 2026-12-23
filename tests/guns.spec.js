@@ -1,6 +1,6 @@
 // Guns from the shop: the sniper's reach and damage, the frosting thrower's
 // range and slow, ammo pickups, and frost on the boss.
-import { test, expect, play, freezeSim } from './helpers.js';
+import { test, expect, play, freezeSim, menuClick } from './helpers.js';
 
 async function setUp(p) {
   await p.evaluate(() => localStorage.setItem('doughm.coins.v1', '300'));
@@ -8,15 +8,15 @@ async function setUp(p) {
   await p.waitForFunction(() => window.game?.update);
   await play(p);
   await p.evaluate(() => window.game.damagePlayer(1e9));
-  await p.click('#shopBtn');
+  await menuClick(p, '#shopBtn');
   for (const id of ['frosting', 'sniper', 'cutter']) await p.click(`button[data-item="gun:${id}"]`);
   await p.click('.tab[data-tab=upgrades]');
   await p.click('button[data-item="up:sniper:damage"]');
   await expect(p.locator('#shopCoins')).toHaveText('125');
   await p.click('#shopBackBtn');
-  await p.click('#tryAgainBtn');
+  await menuClick(p, '#tryAgainBtn');
   expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent))).toEqual(['Frosting Thrower', 'Piping Bag Sniper', 'Cookie Cutter Launcher']);
-  await p.click('#loadoutList button:has-text("Piping Bag Sniper")');
+  await menuClick(p, '#loadoutList button:has-text("Piping Bag Sniper")');
   await p.waitForTimeout(300);
   await freezeSim(p);
 }
