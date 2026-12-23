@@ -11,10 +11,11 @@ import { CONFIG } from '../config.js';
 export function createPuddles(scene) {
   const C = CONFIG.iceCreamScoop;
   const mat = new StandardMaterial('puddleMat', scene);
-  mat.diffuseColor = new Color3(1, 0.78, 0.86);
-  mat.emissiveColor = new Color3(0.45, 0.3, 0.35);
+  mat.diffuseColor = new Color3(1, 0.45, 0.68);
+  mat.emissiveColor = new Color3(0.75, 0.3, 0.5);
   mat.specularColor = new Color3(0.6, 0.6, 0.6);
-  mat.alpha = 0.8;
+  mat.alpha = 0.85;
+  mat.backFaceCulling = false;
   const src = MeshBuilder.CreateDisc('puddleSrc', { radius: 1, tessellation: 20 }, scene);
   src.rotation.x = Math.PI / 2;
   src.bakeCurrentTransformIntoVertices();

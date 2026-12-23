@@ -1,5 +1,5 @@
 // The fight bot. For each main level it plays a few runs and prints a table:
-// whether it killed every enemy (bosses aside), deaths, health lost and time.
+// whether it killed every enemy it could get to, deaths, health lost and time.
 //
 // How it plays, like an average player:
 // - walks the level with its own flow field to the nearest live enemy it can reach
@@ -238,7 +238,8 @@ for (const n of LEVELS) {
         if (process.env.BOT_DEBUG) console.log(JSON.stringify(r), JSON.stringify(await p.evaluate(() => (window.__botLog ?? []).splice(0))));
       } while (!r.done);
       delete r.dbg;
-      const row = { level: n, run: run + 1, cleared: r.left === 0, ...r };
+      // Cleared: it killed every enemy it could get to, in time (it can't jump up onto counters, so it leaves the ones up there).
+      const row = { level: n, run: run + 1, cleared: r.left <= r.skipped && r.time < LIMIT, ...r };
       results.push(row);
       console.log(JSON.stringify(row));
     });

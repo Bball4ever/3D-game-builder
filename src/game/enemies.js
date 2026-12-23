@@ -103,7 +103,7 @@ function makeTypes(scene) {
   arcSrc.bakeCurrentTransformIntoVertices();
   arcSrc.rotation.z = 0;
   arcSrc.rotation.x = Math.PI / 2;
-  floorMark('icingArc', arcSrc, [1, 0.93, 0.85], 0.45);
+  floorMark('icingArc', arcSrc, [1, 0.55, 0.15], 0.5); // caramel orange: shows on light and dark tiles
   // Landing rings: pink for a Scoop's lob, red for a Bouncer's landing (1 m across; scaled).
   const ringOf = (name, color) => {
     const r = MeshBuilder.CreateTorus(name, { diameter: 1, thickness: 0.08, tessellation: 28 }, scene);
