@@ -25,6 +25,9 @@ test('with no coins every item is too expensive', async ({ game: p }) => {
     'Frosting Thrower | Buy · 45 (disabled)',
     'Piping Bag Sniper | Buy · 50 (disabled)',
     'Cookie Cutter Launcher | Buy · 70 (disabled)',
+    'Toaster Zapper | Buy · 55 (disabled)',
+    'Chili Pepper Popper | Buy · 50 (disabled)',
+    'Croissant Boomerang | Buy · 60 (disabled)',
     'Cherry Bomb | Buy · 10 (disabled)',
   ]);
 });

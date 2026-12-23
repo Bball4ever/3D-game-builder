@@ -23,6 +23,17 @@ Both get faster and angrier at half health.
 - **Reloading:** every gun fires from a magazine, then reloads from its spare ammo (the pistol's spare ammo never runs out). R reloads (rebindable in Settings). Emptying the magazine, or pressing Shoot on an empty one, reloads on its own. You can't fire while reloading, and switching guns cancels it. The HUD shows magazine / spare ammo, like `2 / 22`, and a circle fills around the crosshair while you reload. Ammo pickups add spare ammo.
 - **Upgrades** for each gun: damage, fire rate, ammo capacity (a bigger magazine, plus more spare ammo) and reload speed.
 - **Guns** in the shop: Sprinkle Shotgun (30), Whisk Blaster (40), Frosting Thrower (45: short-range spray that slows enemies to half speed for 2 s; the boss only to 80%), Piping Bag Sniper (50: slow, strong, long range), Baguette Launcher (60) and Cookie Cutter Launcher (70: star discs that bounce off walls up to 3 times, so you can hit around corners; your own discs never hurt you).
+- **More guns (Step 20, part 1):**
+  - **Toaster Zapper (55):** a zap hits one enemy for 30, then jumps to the nearest enemy within 6 m with a clear line, and once more from there (70%, then 49%: 21 and 14.7). Never the same enemy twice. It can start on a pressure cooker or the boss, but never jumps to a cooker.
+  - **Chili Pepper Popper (50):** a pepper hits for 15, then the enemy burns for 3 s at 24 a second, in 4 ticks a second.
+    - A new hit resets the burn, and burns never stack.
+    - A burn from a direct hit can light one unburnt enemy within 2 m, at 1 s and at 2 s. Those spread burns last 1.5 s and can't spread again.
+    - The boss burns at half rate and never catches a spread. Cookers only take the hit, and a shield-blocked pepper doesn't light the enemy.
+  - **Croissant Boomerang (60):**
+    - Thrown out at 26 m/s for up to 18 m, it curves back to you. It passes through every enemy on the way: 35 each, once going out and once coming back, with no center bonus.
+    - A wall turns it back. You catch it within 1.2 m, and it's ready again 0.3 s later. If it's stuck it pops back after 3 s, so it can't be lost.
+    - No spare ammo and no reloading. The HUD shows ready / owned.
+    - Upgrades: Fire rate makes it fly faster, Ammo level 1 gives a second croissant (never more) and levels 2 and 3 add 3 m of range each, and Reload shortens the catch time.
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
@@ -164,6 +175,9 @@ looks:
 | Whisk Blaster (on top of its spray) | 0.4 | 2 | 5 | 0.15, 3 |
 | Cookie Cutter Launcher | 0.3 | 2 | 5 | 0.6, 2 |
 | Baguette Launcher | 0.5 | 2.5 | 6 | 0.5, 1.5 |
+| Toaster Zapper | 0.3 | 2 | 5 | 0.4, 2 |
+| Chili Pepper Popper | 0.4 | 2 | 5 | 0.4, 2 |
+| Croissant Boomerang | 0.5 | 2.5 | 6 | 0, 0.5 |
 
 Spray guns keep their own pattern around the shot's direction. Each gun has an Accuracy upgrade in the shop (3 levels, 15% less moving, air and firing spread per level; standing doesn't change). Settings are each gun's `accuracy` and the `accuracy` section of `src/config.js`.
 
@@ -244,6 +258,9 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/boss.js` | What every boss shares: its platform, starting the fight, health bar, damage, phase 2, walking, picking attacks, contact damage and resetting when you die. |
 | `src/game/bosses/` | One file per boss with its look and attacks: `burntLoaf.js` (rolling pins, shockwave slams, calling Moldy Dough) and `fruitcake.js` (fruit lobs with landing markers, frost slams and patches, calling a Sprinkle Swarm). Their numbers are in the `boss` and `fruitcake` sections of `src/config.js`. |
 | `src/game/projectiles.js` | Crumbs spat by Crumb Spitters. |
+| `src/game/zaps.js` | Toaster Zapper: where a zap jumps, and its pooled crackle lines. |
+| `src/game/burns.js` | Chili Pepper Popper burns: timers, ticks and spreading. |
+| `src/game/croissants.js` | Croissant Boomerang throws: out, back and caught. |
 | `src/game/puddles.js` | Ice Cream Scoop puddles: slippery patches that fade (pooled, at most 6). |
 | `scripts/fightBot/` | The fight bot (`npm run fight-bot`): plays the main levels like an average player who misses a lot, to see how hard they are. Not part of `npm test`. |
 | `src/game/pickups.js` | Coins, healing donuts, ammo, Cherry Bombs, cookie-cutter keys and a Secret Stash's coin pile and gift box. |
