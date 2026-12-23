@@ -69,7 +69,8 @@ const spitter = (x, z, track) => ({ type: 'crumbSpitter', pos: [x, 0, z], track 
  * - enemies: what's there at the start (awake unless the setup is a job one);
  * - waves: more groups that come once the last one is gone;
  * - cap: seconds;
- * - checkpoint: for a boss, the arena's checkpoint cell (col, row) the bot starts at;
+ * - arena: for a boss, the cell (col, row) on its raised arena floor where the bot
+ *   starts, about 12 m from the boss, as if it had just climbed up;
  * - bounce: for the Cookie Cutter's one-bounce shot, the wall plane to bounce off.
  */
 export const SETUPS = {
@@ -115,8 +116,8 @@ export const SETUPS = {
     enemies: [spitter(14, -20, [1.5, 0]), spitter(24, -20, [1.5, 0]), spitter(12, -16, [1.5, 0]), spitter(26, -16, [1.5, 0])],
     counter: { min: [8, 0, -32], max: [32, 4, -28] },
   },
-  burntLoaf: { n: 8, label: 'Burnt Loaf boss', kind: 'general', level: 2, cap: 120, boss: true, checkpoint: [8, 9] },
-  fruitcake: { n: 9, label: 'Frozen Fruitcake boss', kind: 'general', level: 5, cap: 120, boss: true, checkpoint: [22, 15] },
+  burntLoaf: { n: 8, label: 'Burnt Loaf boss', kind: 'general', level: 2, cap: 120, boss: true, arena: [2, 7] },
+  fruitcake: { n: 9, label: 'Frozen Fruitcake boss', kind: 'general', level: 5, cap: 120, boss: true, arena: [14, 7] },
 };
 
 export const SETUP_IDS = Object.keys(SETUPS);

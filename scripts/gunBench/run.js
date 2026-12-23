@@ -48,8 +48,8 @@ window.__bench = (() => {
     if (setup.boss) {
       g.startLevel(setup.level);
       g.enemies.clear();
-      // Start at the arena's checkpoint (setups.js).
-      const [c, r] = setup.checkpoint;
+      // Start on the arena floor (setups.js).
+      const [c, r] = setup.arena;
       const f = g.bot.field(6);
       const cc = f.centerOf(c, r);
       g.player.reset([cc[0], f.heightOf(c, r) + 0.05, cc[2]], Math.atan2(g.boss.boss.pos[0] - cc[0], g.boss.boss.pos[2] - cc[2]));
@@ -88,8 +88,21 @@ window.__bench = (() => {
     return out;
   }
 
-  function move(dir, held) {
+  // Would a step this way walk off a ledge (a drop of more than 1 m)? A person doesn't.
+  function offLedge(dir) {
+    const p = P();
+    const l = Math.hypot(dir[0], dir[1]) || 1;
+    for (const k of [0.6, 1.2]) {
+      const x = p[0] + (dir[0] / l) * k, z = p[2] + (dir[1] / l) * k;
+      const h = s.field.heightOf(Math.floor(x / 2), Math.floor(-z / 2));
+      if (h < g.player.feetY - 1) return true;
+    }
+    return false;
+  }
+
+  function move(dir, held, walking = false) {
     if (!dir) return;
+    if (!walking && offLedge(dir)) return; // (the flow field knows its own drops)
     const y = g.player.state.yaw;
     const f = dir[0] * Math.sin(y) + dir[1] * Math.cos(y);
     const r = dir[0] * Math.cos(y) - dir[1] * Math.sin(y);
@@ -137,7 +150,11 @@ window.__bench = (() => {
       const prev = s.lastPos?.get(e);
       e.vel = prev ? [(e.pos[0] - prev[0]) / H, 0, (e.pos[2] - prev[2]) / H] : [0, 0, 0];
       const play = PLAY[id];
-      const inReach = d <= Math.max(play.far, job ? 40 : play.far) + 0.5;
+      // Like a person: it shoots whenever it can (seen, and within the gun's real reach);
+      // its best distance only says where it walks. (Lobbed guns check their own reach.)
+      const S = g.guns.carried[g.guns.active.slot].stats;
+      const d3 = Math.hypot(e.pos[0] - eye()[0], e.pos[1] - eye()[1], e.pos[2] - eye()[2]);
+      const inReach = play.lob || d3 <= (job ? 40 : Math.max(play.far, S.range ?? 0)) + 0.5;
       if (inReach) firing = aimGun(id, e, { eye: eye(), sees, job: job ? s.setup : null });
       if (firing && !job && play.lob !== true && !sees(e.pos)) firing = false;
     }
@@ -156,18 +173,22 @@ window.__bench = (() => {
         move(s.dodgeDir, held);
       } else if (firing && d < play.near) {
         move([(p[0] - e.pos[0]) / d, (p[2] - e.pos[2]) / d], held);
-      } else if (firing && d < play.far) {
+      } else if (firing && (d < play.far || e === g.boss.boss)) {
+        // (A boss stays on its own platform: once it can shoot one, it holds its ground and strafes.)
         s.strafeT -= H;
         if (s.strafeT <= 0) { s.strafe = -s.strafe; s.strafeT = 1 + rand(); }
         move([-(e.pos[2] - p[2]) / d * s.strafe, (e.pos[0] - p[0]) / d * s.strafe], held);
-      } else if (!firing) {
+      } else {
+        // Walk closer with the flow field (aiming stays on the target while it fires).
         const key = s.field.keyAt(e.pos[0], e.pos[1], e.pos[2]);
         if (key !== s.fieldFor) { s.field.update(e.pos[0], e.pos[2], e.pos[1] + 0.9); s.fieldFor = key; }
         const n = s.field.next(p[0], g.player.feetY, p[2]);
         const dir = n?.dir ?? [(e.pos[0] - p[0]) / (d || 1), (e.pos[2] - p[2]) / (d || 1)];
-        g.player.state.yaw = Math.atan2(dir[0], dir[1]);
-        g.player.state.pitch = 0;
-        move(dir, held);
+        if (!firing) {
+          g.player.state.yaw = Math.atan2(dir[0], dir[1]);
+          g.player.state.pitch = 0;
+        }
+        move(dir, held, true);
         // Stuck (as the fight bot): jump; still stuck after 3 s, move it on a cell.
         if (s.lastP && Math.hypot(p[0] - s.lastP[0], p[2] - s.lastP[2]) < 0.02) s.stuck += H; else s.stuck = 0;
         if ((s.stuck > 0.5 && s.stuck < 0.52) || (s.stuck > 1.5 && s.stuck < 1.52)) g.__press.add('jump');
@@ -179,7 +200,7 @@ window.__bench = (() => {
           s.assists++;
           s.stuck = 0;
         }
-      } else s.stuck = 0;
+      }
       s.lastP = [...p];
     }
     g.__held = held;
