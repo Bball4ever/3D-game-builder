@@ -239,6 +239,8 @@ export const CONFIG = {
     shelfEdge: 'rgba(191,230,255,0.55)', // outline of each shelf cell
     shelfMark: '#7fd6ff', // the corner stripe
     layerMark: '#ffb35c', // dots in the corner: another layer with no board has a thing in this cell
+    ghostAlpha: 0.7, // how solid a template looks before you stamp it
+    ghostEdge: '#5ce08a', // the dashed outline around a template that fits
     minZoom: 6,
     maxZoom: 60,
     enemyWarning: 100, // more enemies than this gets a yellow "might run slow" warning (never blocks anything)

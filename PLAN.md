@@ -84,6 +84,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 13 follow-up: Dash goes where you look, up and down too. Looking up lifts you up to 1.5 m (a double jump in the air, over mixers), looking down on the ground stays flat, one air dash per jump. The level checker and trap check know how high and far a dash takes you, and walls are tall enough that a dash at the top of a toaster launch can't clear them.
 - Step 16d follow-up: layers with no board ('layer: things'): more things in the same cells (like ammo under an icicle), sitting on whatever is under them; checker rules for floating things and things that can't share a spot; shelves and layers share the limit of 3; the Level Builder adds Add layer, Shelf / Layer names, Move up and Move down.
 - Step 17: Zane's Levels give coins like a main level (enemy and boss drops, kept when you die, and the par bonus); levels you build yourself and Test Play still give none, so they can't be farmed (`customCoins` in the config).
+- Step 18: the Level Builder has a Help button with 21 short how-to pages (numbers from the config), and a Templates tab with 8 ready-made pieces (fridge room, freezer room, recipe room with toaster walls, staircase with a landing, locked door and key, secret room, floating shelf, boss arena): a see-through ghost, R to turn, click to stamp, one Undo for the whole stamp.
 
 ## Steps
 
@@ -266,7 +267,7 @@ Ask me to confirm the names first.
 - Custom levels can give coins.
 - Since enemy limits are gone, someone could build a level full of enemies just to farm coins. Ask me which rule to use to stop that, with options like: only Zane's Levels give coins, each custom level can only pay out a set number of coins ever, or only the first clear of a level pays.
 
-### Step 18: Level Builder help and templates
+### Step 18: Level Builder help and templates (done)
 - A Help button in the Level Builder with short how-to pages: walls and floors, heights, ramps and stairs runs, ladders, toaster pads, walls you can launch over with a toaster pad, walk-in fridges and freezers, stoves and ovens, hazards, doors, locked doors and keys, secret rooms, floating shelves and layers, checkpoints, the recipe and exit, boss arenas, themes, testing, saving, downloading and publishing.
 - A Templates tab in the palette with ready made pieces I can stamp onto the grid, like a walk-in fridge room, a freezer room, a recipe room with toaster walls, a staircase with a landing, a locked door with its key, a secret room, a floating shelf, and a boss arena.
 

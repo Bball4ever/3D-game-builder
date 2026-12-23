@@ -9,6 +9,8 @@ import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from '.
 import { MapTextError, blankLayer, cloneModel, modelToText, resizeModel, safeFileName, secretsInMap, starterModel, textToModel } from './mapText.js';
 import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
 import { createPreview } from './preview3d.js';
+import { TEMPLATES, stampTemplate, templateCorner, turnTemplate } from './templates.js';
+import { HELP_TOPICS } from './help.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -102,7 +104,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   let undoStack = [];
   let redoStack = [];
   let tab = 'pieces';
-  const picked = { pieces: '#', heights: 3, looks: 's' };
+  const picked = { pieces: '#', heights: 3, looks: 's', templates: TEMPLATES[0].id };
+  let turns = 0; // quarter turns clockwise for the template you stamp (R turns it)
+  let version = 0; // counts changes, so the template ghost knows when to redo itself
+  let ghost = null; // { key, res }: the level with the template stamped where the mouse is
   let deleting = false; // the Delete tool: clears cells back to plain floor
   let secretNum = 1; // which secret the Secret wall piece paints
   let placingSwitch = false; // the next click places the switch for secretNum
@@ -146,6 +151,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   function close() {
     stopPreview();
+    closeHelp();
     stopChecks();
     root.hidden = true;
     onClose();
@@ -342,6 +348,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   /** Save to the browser and re-check soon. Called after every change. */
   function changed() {
+    version++;
     save();
     if (layer > model.layers.length) {
       layer = model.layers.length; // (undo can take a shelf away)
@@ -522,6 +529,13 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     if (kind === 'heights') {
       s.style.background = floorColor(sym);
       s.textContent = String(sym);
+    } else if (kind === 'templates') {
+      const t = TEMPLATES.find((x) => x.id === sym);
+      const shown = [...t.map.join('')].find((ch) => 'RGTDJ1BIa'.includes(ch)) ?? '#';
+      const l = LOOK[shown];
+      s.style.background = l.fill ?? l.dot ?? l.box ?? (l.stairs ? '#8e5c3a' : '#6b4f3a');
+      s.textContent = '▦';
+      s.style.color = '#fff';
     } else if (kind === 'looks') {
       s.style.background = LOOK_TINT[sym] ?? floorColor(3);
       s.textContent = sym === '.' ? '' : sym;
@@ -552,11 +566,14 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
 
   function renderPalette() {
-    // A layer with no board has only pieces: no heights or looks.
-    if (model && thingsLayer() && tab !== 'pieces') tab = 'pieces';
+    // A layer with no board has only pieces: no heights or looks. Templates
+    // are stamped on the floor (a shelf part goes on its shelf by itself).
+    const off = (t) => Boolean(model && ((thingsLayer() && t !== 'pieces') || (layer && t === 'templates')));
+    if (off(tab)) tab = 'pieces';
     for (const t of document.querySelectorAll('[data-btab]')) {
       t.classList.toggle('active', t.dataset.btab === tab);
-      t.disabled = Boolean(model && thingsLayer() && t.dataset.btab !== 'pieces');
+      t.disabled = off(t.dataset.btab);
+      t.title = t.dataset.btab === 'templates' && t.disabled ? 'Templates go on the Floor: pick Floor in the bar over the grid.' : '';
     }
     const list = [];
     let tip = '';
@@ -579,6 +596,12 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       tip = layer
         ? `Shelf heights: how high each shelf's top is (each step is ${UNIT} m). A shelf needs to be at least ${SHELF_GAP} steps above what's under it, so you can walk under it. Ramps and stairs get their height from their ends.`
         : `Paint floor heights: each step is ${UNIT} m. You can jump about 1 step; use ladders, ramps, stairs or toaster pads to go higher. Walls, ramps and stairs can't be raised.`;
+    } else if (tab === 'templates') {
+      for (const t of TEMPLATES) {
+        list.push(item(t.id, t.name, 'templates'));
+        if (t.id === picked.templates) tip = `${t.name}: ${t.tip}`;
+      }
+      tip += ` Click the grid to stamp it there; it replaces what's under it. R or Turn turns it (${turns * 90}°). Undo takes the whole stamp away.`;
     } else {
       for (const p of LOOK_PIECES) {
         if (layer && !lookOnShelf(p.sym)) continue;
@@ -587,6 +610,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       }
     }
     $('bPaletteList').replaceChildren(...list);
+    $('bTurnRow').hidden = tab !== 'templates' || deleting;
+    $('bTurnAngle').textContent = `${turns * 90}°`;
     $('bDeleteTool').classList.toggle('on', deleting);
     $('bDeleteTool').setAttribute('aria-pressed', String(deleting));
     if (model) updateSecrets();
@@ -724,6 +749,72 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
     return before !== g.map[r][c];
   }
+
+  // --- Templates --------------------------------------------------------------
+  const templating = () => tab === 'templates' && !deleting && layer === 0 && !placingSwitch;
+  const pickedTemplate = () => TEMPLATES.find((t) => t.id === picked.templates);
+
+  /** The level with the picked template stamped at the mouse (cached until something changes). */
+  function ghostAt(at) {
+    const key = `${picked.templates}|${turns}|${at.row},${at.col}|${version}`;
+    if (ghost?.key !== key) ghost = { key, res: stampTemplate(model, pickedTemplate(), at.row, at.col, turns) };
+    return ghost.res;
+  }
+
+  /** Stamp the picked template centered on a cell: one step for Undo. */
+  function stampAt(at) {
+    const t = pickedTemplate();
+    const res = stampTemplate(model, t, at.row, at.col, turns);
+    if (res.problem) {
+      message(res.problem);
+      return;
+    }
+    remember();
+    model = res.model;
+    const added = res.shelf && res.shelf > (undoStack.at(-1).layers?.length ?? 0) ? ` It added ${label(res.shelf)} for its shelf.` : '';
+    message(`Stamped ${t.name}.${res.secret ? ` It's secret ${res.secret}.` : ''}${added}`);
+    changed();
+  }
+
+  function turn() {
+    turns = (turns + 1) % 4;
+    renderPalette();
+    draw();
+  }
+  $('bTurnBtn').addEventListener('click', turn);
+
+  // --- Help -------------------------------------------------------------------
+  let helpTopic = HELP_TOPICS[0].id;
+  function showHelpTopic(topicId) {
+    helpTopic = topicId;
+    const t = HELP_TOPICS.find((x) => x.id === topicId);
+    $('bHelpTitle').textContent = t.title;
+    $('bHelpPage').innerHTML = t.html;
+    $('bHelpPage').scrollTop = 0;
+    for (const b of $('bHelpTopics').children) b.classList.toggle('active', b.dataset.topic === topicId);
+  }
+  $('bHelpTopics').replaceChildren(
+    ...HELP_TOPICS.map((t) => {
+      const b = document.createElement('button');
+      b.dataset.topic = t.id;
+      b.textContent = t.title;
+      b.addEventListener('click', () => showHelpTopic(t.id));
+      return b;
+    }),
+  );
+  function openHelp() {
+    $('bHelpBox').hidden = false;
+    showHelpTopic(helpTopic);
+    $('bHelpTopics').querySelector('.active')?.focus();
+  }
+  const closeHelp = () => {
+    $('bHelpBox').hidden = true;
+  };
+  $('bHelpBtn').addEventListener('click', openHelp);
+  $('bHelpClose').addEventListener('click', closeHelp);
+  $('bHelpBox').addEventListener('pointerdown', (e) => {
+    if (e.target === $('bHelpBox')) closeHelp(); // a click outside the page closes it too
+  });
 
   // --- Layers: the floor and up to MAX_SHELVES shelves and layers -------------
   function setLayer(k) {
@@ -879,6 +970,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       placeSwitch(at);
       return;
     }
+    if (templating()) {
+      if (e.button === 0) stampAt(at);
+      return;
+    }
     stroke = { erase: e.button === 2, before: cloneModel(model), changed: false, last: at };
     if (paintLine(at, at, stroke.erase)) stroke.changed = true;
     draw();
@@ -938,8 +1033,20 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
   window.addEventListener('keydown', (e) => {
     if (root.hidden || editorView.hidden || !$('bPasteBox').hidden || !$('bPublishBox').hidden) return;
+    if (!$('bHelpBox').hidden) {
+      if (e.code === 'Escape') {
+        closeHelp();
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
     if (e.code === 'Space' && !typing()) {
       spaceDown = true;
+      e.preventDefault();
+    }
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing() && tab === 'templates') {
+      turn();
       e.preventDefault();
     }
     if ((e.ctrlKey || e.metaKey) && !typing()) {
@@ -1124,11 +1231,56 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       ctx.lineWidth = 3;
       ctx.strokeRect(view.ox + flash.col * z - 3, view.oy + flash.row * z - 3, z + 6, z + 6);
     }
+    if (hover && templating() && hover.row >= 0 && hover.col >= 0 && hover.row < model.height && hover.col < model.width) drawGhost(hover, z);
     if (hover && hover.row >= 0 && hover.col >= 0 && hover.row < model.height && hover.col < model.width) {
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.strokeRect(view.ox + hover.col * z + 1, view.oy + hover.row * z + 1, z - 2, z - 2);
     }
+  }
+
+  /**
+   * The template you're about to stamp, see-through over the grid where it
+   * would go, with a dashed outline: green when it fits, red when it doesn't.
+   */
+  function drawGhost(at, z) {
+    const res = ghostAt(at);
+    const s = res.turned ?? turnTemplate(pickedTemplate(), turns);
+    const top = res.corner ?? templateCorner(s, at.row, at.col);
+    ctx.save();
+    for (let r = 0; r < s.height; r++) {
+      for (let c = 0; c < s.width; c++) {
+        const R = top.row + r;
+        const C = top.col + c;
+        const inside = R >= 0 && C >= 0 && R < model.height && C < model.width;
+        const used = s.map[r][c] !== '~' || (s.shelf && s.shelf.map[r][c] !== '~');
+        if (!inside || !used) continue;
+        const x = view.ox + C * z;
+        const y = view.oy + R * z;
+        if (res.model) {
+          ctx.globalAlpha = B.ghostAlpha;
+          drawCell(res.model, R, C, x, y, z);
+          const shelf = res.shelf && res.model.layers[res.shelf - 1];
+          if (shelf && s.shelf.map[r][c] !== '~' && shelf.map[R][C] !== ' ') {
+            drawCell(shelf, R, C, x, y, z);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = B.shelfEdge;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, z - 1, z - 1);
+          }
+        } else {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = '#ff3b30';
+          ctx.fillRect(x, y, z, z);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = res.model ? B.ghostEdge : '#ff3b30';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(view.ox + top.col * z + 1, view.oy + top.row * z + 1, s.width * z - 2, s.height * z - 2);
+    ctx.restore();
   }
 
   /** Draw one cell of a layer's grids `g` (the floor, or a floating shelf). */
@@ -1612,8 +1764,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     isOpen: () => !root.hidden,
     /** For tests: the editor's level and check results. */
     get state() {
-      return { id, model, result, view, tab, picked, deleting, layer, undo: undoStack.length, redo: redoStack.length };
+      return { id, model, result, view, tab, picked, turns, deleting, layer, undo: undoStack.length, redo: redoStack.length };
     },
+    /** For tests: the templates and what's needed to check one stamped into a new level. */
+    templates: { TEMPLATES, stampTemplate, checkModel, starterModel, blankLayer },
     /** For tests: the live 3D view (null while it's hidden or you're not in the editor). */
     get preview() {
       return preview;

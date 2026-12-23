@@ -341,3 +341,17 @@ label.check { display: flex; gap: 8px; align-items: center; text-align: left; ma
 .stats-card dt { color: #b8c0cc; }
 .stats-card dd { margin: 0; }
 .tab:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Level Builder: templates and Help */
+.b-palette .tabs { flex-wrap: wrap; }
+.b-palette .tab { padding: 6px 4px; font-size: 13px; }
+.b-turn { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.panel.wide.b-help { display: flex; flex-direction: row; align-items: stretch; gap: 14px; width: min(860px, 94vw); max-width: none; height: min(560px, 86vh); text-align: left; }
+.b-help-topics { display: flex; flex-direction: column; gap: 3px; flex: 0 0 210px; overflow-y: auto; }
+.b-help-topics button { text-align: left; padding: 5px 8px; font-size: 13px; background: #2a303c; }
+.b-help-topics button.active { background: #2f7de1; border-color: #3d8cf0; }
+.b-help-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.b-help-page { flex: 1; overflow-y: auto; font-size: 14px; line-height: 1.45; }
+.b-help-page p, .b-help-page ul { margin: 0 0 10px; }
+.b-help-page code { font: 13px ui-monospace, monospace; background: #11151c; padding: 0 4px; border-radius: 4px; }
+.b-help-grid { display: inline-block; margin: 0 0 10px; padding: 6px 10px; font: 14px/1.2 ui-monospace, monospace; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; }
