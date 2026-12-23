@@ -38,7 +38,7 @@ window.__bot = (() => {
   const ALL = { ladders: true, toasters: true };
   let rng = 1;
   const rand = () => ((rng = (rng * 16807) % 2147483647) - 1) / 2147483646;
-  const s = { field: null, fieldFor: null, target: null, retarget: 0, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null,
+  const s = { hurtBy: {}, field: null, fieldFor: null, target: null, retarget: 0, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null,
     pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, shotT: 0, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: 0 };
   const P = () => g.player.state.position;
   const feet = () => g.player.feetY;
@@ -190,7 +190,13 @@ window.__bot = (() => {
     g.__held = held;
     const before = g.run.health;
     g.update(H);
-    if (g.run.health < before) s.lost += before - g.run.health;
+    if (g.run.health < before) {
+      s.lost += before - g.run.health;
+      // Who hurt it: the nearest enemy (good enough to see which kind does the damage).
+      let who = 'other', best = 10;
+      for (const x of g.enemies.list) { const dd = Math.hypot(x.pos[0] - P()[0], x.pos[2] - P()[2]); if (dd < best) { best = dd; who = x.type; } }
+      s.hurtBy[who] = (s.hurtBy[who] ?? 0) + before - g.run.health;
+    }
     if (s.time >= ${LIMIT}) s.done = true;
   }
   return {
@@ -199,7 +205,7 @@ window.__bot = (() => {
       for (let i = 0; i < steps && !s.done; i++) step();
       const t = s.target;
       const dbg = { pos: P().map((v) => +v.toFixed(1)), target: t ? (t.donut ? 'donut' : t.type) + '@' + t.pos.map((v) => +v.toFixed(1)) : null, screen: g.run.screen, next: t ? s.field.next(P()[0], feet(), P()[2]) : null, sees: t && !t.donut ? sees(t) : null };
-      return { dbg, done: s.done, time: +s.time.toFixed(1), deaths: s.deaths, lost: Math.round(s.lost), assists: s.assists, left: alive().length, skipped: s.skipped ?? 0 };
+      return { dbg, done: s.done, time: +s.time.toFixed(1), deaths: s.deaths, lost: Math.round(s.lost), assists: s.assists, left: alive().length, skipped: s.skipped ?? 0, hurtBy: Object.fromEntries(Object.entries(s.hurtBy).map(([k, v]) => [k, Math.round(v)])) };
     },
   };
 })();
