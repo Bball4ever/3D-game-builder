@@ -289,6 +289,8 @@ export function createBoss(scene, hooks) {
     damage,
     raycastBoss,
     clear,
+    /** Can the boss see the point `p` (your eyes)? */
+    canSee: (p) => Boolean(boss) && canSee(p),
     get boss() {
       return boss;
     },

@@ -42,6 +42,7 @@ export function createHud() {
   const ammoText = $('ammoText');
   const magText = $('magText');
   const reserveText = $('reserveText');
+  const outText = $('outText');
   const reloadRing = $('reloadRing');
   const bossBar = $('bossBar');
   const bossName = $('bossName');
@@ -82,7 +83,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [], aimCenter = false, spreadPx = 0 }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [], aimCenter = false, spreadPx = 0, out = null }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -120,6 +121,9 @@ export function createHud() {
       // the Croissant shows how many are in hand / how many you own.
       set(magText, 'mag', String(gun.mag));
       set(reserveText, 'reserve', gun.returns ? String(gun.magSize) : gun.reserve === null ? '∞' : String(gun.reserve));
+      // Gumdrops: how many are out of the most you can have out.
+      outText.hidden = out === undefined || out === null;
+      if (!outText.hidden) set(outText, 'out', `Out ${out.count} / ${out.max}`);
       magText.classList.toggle('empty', gun.mag === 0);
       ammoText.classList.toggle('empty', gun.mag === 0 && gun.reserve === 0);
       // Reload circle around the crosshair.

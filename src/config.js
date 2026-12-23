@@ -524,6 +524,63 @@ export const CONFIG = {
       recoilKick: 0.05,
       scopeZoom: 1.5,
     },
+    gumdrop: {
+      name: 'Gumdrop Mine Layer',
+      accuracy: { standing: 0.5, moving: 2.5, air: 6, perShot: 0.3, max: 1.5 },
+      price: 65,
+      lobbed: 'gumdrop', // a sticky mine, not a flying shot (see gumdrops.js)
+      damage: 70, // at the middle of the blast
+      splashRadius: 3,
+      splashMin: 0.3, // share of the damage at the edge
+      selfDamageScale: 0, // your own gumdrops never hurt you
+      throwSpeed: 12, // m/s, a low lob
+      lift: 0.05, // extra upward aim so a level throw arcs a little (about 5.5 m on flat ground)
+      gravity: 18,
+      size: 0.3,
+      range: 5, // about how far a level lob goes (for the Stats page)
+      armTime: 0.6, // seconds after it sticks before it's armed
+      triggerRadius: 1.8, // an enemy this close (with a clear line) sets it off
+      blinkTime: 0.25, // it blinks this long, then pops
+      checkEvery: 0.1, // seconds between trigger checks
+      maxOut: 5, // most gumdrops out at once; one more makes the oldest fizzle
+      lifetime: 30, // seconds before it fizzles
+      clearRadius: 3, // one going off fizzles the others this close (no stacking)
+      fireInterval: 0.5,
+      auto: false,
+      mag: 5,
+      reserve: 15,
+      reloadTime: 1.5,
+      recoilKick: 0.1,
+      scopeZoom: 1.5,
+    },
+    mortar: {
+      name: 'Marshmallow Mortar',
+      accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.5, max: 1.5 },
+      price: 75,
+      lobbed: 'mortar', // a high arc to a spot on the floor (see mortars.js)
+      damage: 80, // at the middle of the blast
+      splashRadius: 3.5,
+      splashMin: 0.25,
+      selfDamageScale: 0.5, // your own shells hurt you this much
+      minRange: 8, // meters, looking level
+      maxRange: 30, // meters, looking up this much or more:
+      maxRangePitch: 45, // degrees up
+      nearRange: 3, // looking down, it lands where you aim but never closer than this
+      flightTime: 1.1, // seconds in the air
+      arcHeight: 5, // the top of the arc is this far above the higher end
+      size: 0.32,
+      ringTime: 0.4, // a landed shell's ring fades over this long
+      ringEvery: 0.1, // seconds between updates of the aiming ring
+      fireInterval: 1.2,
+      auto: false,
+      mag: 3,
+      reserve: 6,
+      reloadTime: 2,
+      range: 30, // for the Stats page
+      spinSpeed: 6,
+      recoilKick: 0.14,
+      scopeZoom: 1.5,
+    },
   },
 
   // Frosting Thrower slow: each hit sets the timer back to `time`.

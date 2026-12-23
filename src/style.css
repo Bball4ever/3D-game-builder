@@ -90,6 +90,7 @@ button.primary:hover { background: #3d8cf0; }
 #hud .gun-box { flex-direction: column; align-items: flex-end; gap: 2px; }
 #ammoText { font-size: 26px; font-variant-numeric: tabular-nums; }
 #ammoText.empty { color: #ff6b5a; }
+#outText { margin-top: 2px; }
 #magText.empty { color: #ffae42; }
 /* Reload circle around the crosshair: fills clockwise as --k goes 0 -> 1. */
 #reloadRing { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%;

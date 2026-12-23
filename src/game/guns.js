@@ -46,6 +46,11 @@ function gunModels(scene) {
     stem: material(scene, 'gunStem', [0.25, 0.6, 0.2]),
     flake: material(scene, 'gunFlake', [1, 0.8, 0.3], true),
     croissant: material(scene, 'gunCroissant', [0.9, 0.6, 0.25]),
+    gumGreen: material(scene, 'gunGumGreen', [0.25, 0.7, 0.3]),
+    gumRed: material(scene, 'gunGumRed', [0.95, 0.2, 0.25], true),
+    gumYellow: material(scene, 'gunGumYellow', [1, 0.85, 0.2], true),
+    sugar: material(scene, 'gunSugar', [1, 1, 1], true),
+    marsh: material(scene, 'gunMarsh', [1, 0.97, 0.94]),
     sprinkles: [
       material(scene, 'sprinkleBlue', [0.3, 0.6, 1], true),
       material(scene, 'sprinkleYellow', [1, 0.85, 0.2], true),
@@ -181,6 +186,28 @@ function gunModels(scene) {
         [['capsule', { radius: 0.032, height: 0.12, tessellation: 10 }], [-0.085, 0, 0.09], m.croissant, [0, 0.9, Math.PI / 2]], // horns
         [['capsule', { radius: 0.032, height: 0.12, tessellation: 10 }], [0.085, 0, 0.09], m.croissant, [0, -0.9, Math.PI / 2]],
         [cyl(0.095, 0.012), [0, 0, 0.12], m.toast, [0, 0, Math.PI / 2]], // a darker fold
+      ],
+    },
+    gumdrop: {
+      muzzle: [0, 0.01, 0.3],
+      parts: [
+        [cyl(0.1, 0.3), [0, 0.01, 0.1], m.gumGreen, X], // the launcher tube
+        [cyl(0.105, 0.03), [0, 0.01, 0.25], m.cream, X],
+        [['sphere', { diameter: 0.07, segments: 8 }], [0, 0.01, 0.27], m.gumRed], // a gumdrop, loaded
+        [['sphere', { diameter: 0.022, segments: 5 }], [0.045, 0.05, 0.05], m.sugar], // sugar dots
+        [['sphere', { diameter: 0.022, segments: 5 }], [-0.04, 0.05, 0.12], m.sugar],
+        [['sphere', { diameter: 0.022, segments: 5 }], [0.02, 0.06, 0.18], m.gumYellow],
+        [box(0.05, 0.11, 0.06), [0, -0.09, -0.02], m.grip],
+      ],
+    },
+    mortar: {
+      muzzle: [0, 0.05, 0.22],
+      parts: [
+        [cyl(0.15, 0.2), [0, 0.03, 0.08], m.pink, [1.1, 0, 0]], // a stubby tube, tipped up
+        [cyl(0.16, 0.04), [0, 0.07, 0.15], m.marsh, [1.1, 0, 0]], // white rim
+        [cyl(0.16, 0.04), [0, 0, 0.02], m.marsh, [1.1, 0, 0]],
+        [['sphere', { diameter: 0.1, segments: 8 }], [0, 0.08, 0.17], m.marsh], // a marshmallow, loaded
+        [box(0.06, 0.11, 0.07), [0, -0.09, -0.04], m.grip],
       ],
     },
   };

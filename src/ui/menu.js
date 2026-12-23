@@ -263,6 +263,8 @@ export function createMenu(
     zapper: 'A zap that jumps on to 2 more enemies close by. Great against groups.',
     chili: 'Peppers set enemies on fire for a few seconds, and the fire can spread to one next to them.',
     croissant: 'Throw it and it comes back, hitting every enemy it passes going out and coming back. Never runs out.',
+    gumdrop: `Lob sticky gumdrop mines. An armed one pops when an enemy comes within ${CONFIG.guns.gumdrop.triggerRadius} m, and one stuck on an enemy pops soon after. At most ${CONFIG.guns.gumdrop.maxOut} out, each lasts ${CONFIG.guns.gumdrop.lifetime} s. Your gumdrops don't hurt you.`,
+    mortar: `Lobs a marshmallow high over cover. Look higher to land farther (${CONFIG.guns.mortar.minRange}–${CONFIG.guns.mortar.maxRange} m); a ring shows where. Its blast hurts you at ${Math.round(CONFIG.guns.mortar.selfDamageScale * 100)}%.`,
   };
 
   function shopRow({ name, desc, item }) {
@@ -350,7 +352,7 @@ export function createMenu(
           continue;
         }
         rows.push(shopRow({ name: 'Fire rate', desc: `${levelText(`up:${id}:fireRate`)} · +${pct(U.fireRateStep)} fire rate per level`, item: `up:${id}:fireRate` }));
-        const magGrowth = G[id].mag <= U.smallMag ? '+1 magazine round' : `+${pct(U.ammoStep)} magazine`;
+        const magGrowth = (G[id].mag <= U.smallMag ? '+1 magazine round' : `+${pct(U.ammoStep)} magazine`) + (G[id].maxOut ? ` (still at most ${G[id].maxOut} out at once)` : '');
         const ammoDesc = now.reserve === null
           ? `now ${now.mag}-shot magazine, ${magGrowth} per level`
           : `now ${now.mag} / ${now.reserve} · ${magGrowth} and +${pct(U.ammoStep)} reserve per level`;
@@ -546,6 +548,8 @@ export function createMenu(
       }
       if (id === 'zapper') extra = ['Jumps', `${s.jumps} more enemies within ${num(s.jumpRange)} m (${num(s.damage * s.jumpShare)}, ${num(s.damage * s.jumpShare ** 2)})`];
       else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to one more enemy`];
+      else if (id === 'gumdrop') extra = ['Mines', `trigger ${num(s.triggerRadius)} m, at most ${s.maxOut} out, last ${num(s.lifetime, 0)} s; your gumdrops don't hurt you`];
+      else if (id === 'mortar') extra = ['Lob', `${num(s.minRange, 0)}–${num(s.maxRange, 0)} m (look higher to go farther); hurts you at ${num(s.selfDamageScale * 100, 0)}%`];
       else extra = null;
       out.push(
         card(s.name, [

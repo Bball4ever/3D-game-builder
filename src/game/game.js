@@ -9,7 +9,7 @@ import { createDoors } from './doors.js';
 import { createGuns } from './guns.js';
 import { createRockets } from './rockets.js';
 import { createBombs } from './bombs.js';
-import { createLooks, randomSprinkle } from './effectLooks.js';
+import { createLooks, randomSprinkle, GUM_COLORS } from './effectLooks.js';
 import { createShots } from './shots.js';
 import { createSplats } from './splats.js';
 import { createParticles } from './particles.js';
@@ -19,6 +19,8 @@ import { createPuddles } from './puddles.js';
 import { zapJumps, createZapLines } from './zaps.js';
 import { createBurns } from './burns.js';
 import { createCroissants } from './croissants.js';
+import { createGumdrops } from './gumdrops.js';
+import { createMortars } from './mortars.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
@@ -221,7 +223,10 @@ export function createGame({ scene, input, hud, menu }) {
       return e;
     },
     shatter: (point) => particles.burst('bit_ice', point, 12, { speed: 5, up: 4 }),
-    onStart: (name) => hud.showBanner(`${name}!`),
+    onStart: (name) => {
+      hud.showBanner(`${name}!`);
+      gumdrops.clear(); // no traps laid before the fight
+    },
     onDefeated: (pos, cfg) => {
       if (paysCoins()) for (let i = 0; i < cfg.coins; i++) pickups.spawn('coin', pos);
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
@@ -456,6 +461,113 @@ export function createGame({ scene, input, hud, menu }) {
     },
   });
 
+  // --- Gumdrop Mine Layer and Marshmallow Mortar: lobbed blasts --------------
+  /** The first collider along a→a+dir*len: { t, normal, box } or null. */
+  function colliderHit(a, dir, len) {
+    let best = null;
+    let bestT = len;
+    for (const box of lvl.built.colliders) {
+      const t = raycastBox(a, dir, box);
+      if (t <= bestT) {
+        best = box;
+        bestT = t;
+      }
+    }
+    if (!best) return null;
+    return { t: bestT, normal: raycastHit(a, dir, [best])?.normal ?? [0, 1, 0], box: best };
+  }
+  /** The first enemy or boss along a→b (boxes grown by r): { ref, point } or null. */
+  function bodyHit(a, b, r) {
+    const d = b.map((v, i) => v - a[i]);
+    const len = Math.hypot(...d);
+    if (len < 1e-6) return null;
+    const dir = d.map((v) => v / len);
+    let best = null;
+    const test = (ref) => {
+      const t = raycastBox(a, dir, { min: ref.pos.map((v, i) => v - ref.half[i] - r), max: ref.pos.map((v, i) => v + ref.half[i] + r) });
+      if (t > len || t >= (best?.t ?? Infinity)) return;
+      // The point where it touches, moved onto the body itself (so its blast starts right on it).
+      const point = a.map((v, i) => Math.max(ref.pos[i] - ref.half[i], Math.min(ref.pos[i] + ref.half[i], v + dir[i] * t)));
+      best = { ref, t, point };
+    };
+    for (const e of enemies.list) if (!e.dead) test(e);
+    if (boss.alive()) test(boss.boss);
+    return best;
+  }
+  /** A lobbed gun's blast: the flash, secret walls, and the splash (boss only if it sees you). */
+  function lobBlast(point, stats, splat) {
+    rockets.flash(point, stats.splashRadius);
+    secrets.shotAt(point);
+    splats.onFloor(splat, [point[0], point[1] - 0.15, point[2]]);
+    explode(point, { ...stats, splatId: stats.id, bossNeedsSight: true });
+  }
+  const gumdrops = createGumdrops(looks, {
+    wallHit: colliderHit,
+    bodyHit,
+    alive: (ref) => (ref.isBoss ? ref === boss.boss && boss.alive() : !ref.dead),
+    triggered(point, radius) {
+      for (const e of enemies.list) if (!e.dead && distToBox(point, e.pos, e.half) <= radius && clearLine(point, e.pos)) return true;
+      const b = boss.boss;
+      return Boolean(b && boss.alive() && distToBox(point, b.pos, b.half) <= radius && clearLine(point, b.pos));
+    },
+    onPop(point, stats) {
+      particles.burst('bit_sugar', point, 12, { speed: 5, up: 3 });
+      particles.burst(() => `bit_${GUM_COLORS[Math.floor(Math.random() * 3)]}`, point, 8, { speed: 4, up: 3 });
+      lobBlast(point, stats, 'splat_gum');
+    },
+  });
+  const mortars = createMortars(looks, {
+    wallHit: (a, dir, len) => colliderHit(a, dir, len),
+    bodyHit,
+    onBurst(point, stats) {
+      particles.burst('bit_marsh', point, 10, { speed: 4, up: 4, gravity: 3, size: 1.2 });
+      lobBlast(point, stats, 'splat_marsh');
+    },
+  });
+
+  /**
+   * Where a Mortar shell fired along `dir` lands: a spot on a floor. Looking
+   * level it goes minRange, looking maxRangePitch up or more it goes maxRange;
+   * looking down it lands where your aim meets the floor (never closer than
+   * nearRange, never farther than minRange). Spots inside walls, or with no
+   * floor under them, are pulled back toward you.
+   */
+  function mortarLanding(origin, dir, stats) {
+    const up = Math.asin(Math.max(-1, Math.min(1, dir[1]))); // radians, positive looks up
+    const flat = Math.hypot(dir[0], dir[2]);
+    const fx = flat > 1e-6 ? dir[0] / flat : 0;
+    const fz = flat > 1e-6 ? dir[2] / flat : 1;
+    let dist;
+    if (up >= 0) dist = stats.minRange + (stats.maxRange - stats.minRange) * Math.min(1, up / ((stats.maxRangePitch * Math.PI) / 180));
+    else {
+      const t = raycast(origin, dir, lvl.built.colliders);
+      dist = Math.max(stats.nearRange, Math.min(stats.minRange, Number.isFinite(t) ? t * flat : stats.minRange));
+    }
+    const down = [0, -1, 0];
+    for (let d = dist; d >= 0.5; d -= 0.5) {
+      const top = [origin[0] + fx * d, origin[1] + 3, origin[2] + fz * d];
+      if (lvl.built.colliders.some((b) => top[0] > b.min[0] && top[0] < b.max[0] && top[1] > b.min[1] && top[1] < b.max[1] && top[2] > b.min[2] && top[2] < b.max[2])) continue;
+      const t = raycast(top, down, lvl.built.colliders);
+      if (Number.isFinite(t) && t < 40) return [top[0], top[1] - t, top[2]];
+    }
+    return [origin[0], player.feetY, origin[2]];
+  }
+
+  // The aiming ring follows your aim while you hold the Mortar (updated 10 times a second).
+  let mortarAimWait = 0;
+  function updateMortarAim(dt) {
+    const stats = guns.carried[guns.active.slot]?.stats;
+    if (!lvl.built || run.screen || stats?.lobbed !== 'mortar') {
+      mortars.aim(null);
+      return;
+    }
+    mortarAimWait -= dt;
+    if (mortarAimWait > 0 && mortars.aimRing) return;
+    mortarAimWait = stats.ringEvery;
+    const { origin, dir } = player.aim();
+    mortars.aim(mortarLanding(origin, dir, stats), stats.splashRadius);
+  }
+
   /** Damage an enemy with a gun; a kill leaves that gun's kill splat. Returns true on a kill. */
   function damageEnemy(e, amount, gunId, info = {}) {
     const before = e.health;
@@ -549,6 +661,13 @@ export function createGame({ scene, input, hud, menu }) {
     } else if (gunId === 'croissant') {
       splats.onFloor('splat_bigButter', feet);
       particles.burst('bit_butter', e.pos, 10, { speed: 5, up: 4 });
+    } else if (gunId === 'gumdrop') {
+      splats.onFloor('splat_bigGum', feet);
+      particles.burst('bit_sugar', e.pos, 10, { speed: 5, up: 4 });
+      particles.burst(() => `bit_${GUM_COLORS[Math.floor(Math.random() * 3)]}`, e.pos, 6, { speed: 4, up: 4 });
+    } else if (gunId === 'mortar') {
+      splats.onFloor('splat_bigMarsh', feet);
+      particles.burst('bit_marsh', e.pos, 8, { speed: 4, up: 4, gravity: 3 });
     } else if (gunId === 'bomb') {
       splats.onFloor('splat_jam', feet, 1.6);
       particles.burst('bit_jam', e.pos, 8, { speed: 5, up: 4 });
@@ -684,6 +803,8 @@ export function createGame({ scene, input, hud, menu }) {
     throwState.wait = 0;
     shots.clear();
     croissants.clear(); // re-equipping gives you all your croissants back
+    gumdrops.clear();
+    mortars.clear();
     zapLines.clear();
     burns.clear();
     splats.clear();
@@ -927,6 +1048,14 @@ export function createGame({ scene, input, hud, menu }) {
       acc.bloom = Math.min(a.max, acc.bloom + a.perShot);
       acc.sinceShot = 0;
     }
+    if (stats.lobbed === 'gumdrop') {
+      gumdrops.throwOne(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
+      return;
+    }
+    if (stats.lobbed === 'mortar') {
+      mortars.fire(origin.map((o, i) => o + dir[i] * 0.5), mortarLanding(origin, dir, stats), stats);
+      return;
+    }
     if (stats.splashRadius) {
       rockets.spawn(origin.map((o, i) => o + dir[i] * 0.5), dir, stats);
       return;
@@ -978,7 +1107,11 @@ export function createGame({ scene, input, hud, menu }) {
     if (boss.alive()) {
       const b = boss.boss;
       const dist = distToBox(point, b.pos, b.half);
-      if (dist <= R && clearLine(point, b.pos) && hurtBoss(amountAt(dist), { hazard: stats.hazard }) > 0) {
+      // Lobbed guns can hit what you can't see: they only hurt a boss that sees you
+      // (out of sight it just puffs, and an idle boss's fight doesn't start).
+      const unseen = stats.bossNeedsSight && dist <= R && clearLine(point, b.pos) && !boss.canSee(player.aim().origin);
+      if (unseen) particles.burst('bit_flour', [point[0], point[1] + 0.5, point[2]], 4, { speed: 1.5, up: 1, gravity: 1, size: 0.5 });
+      else if (dist <= R && clearLine(point, b.pos) && hurtBoss(amountAt(dist), { hazard: stats.hazard }) > 0) {
         hit = true;
         killed ||= !boss.alive();
       }
@@ -986,7 +1119,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (hit && !stats.quiet) hud.hitMarker(killed);
     const p = player.state.position;
     const dist = distToBox(point, p, player.half);
-    if (dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);
+    if (stats.selfDamageScale > 0 && dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);
     hazards.blastCookers(point, R); // pressure cookers in range go off too
   }
 
@@ -1197,6 +1330,10 @@ export function createGame({ scene, input, hud, menu }) {
     stepHits.hit = stepHits.killed = stepHits.center = false;
     shots.tick(dt, hitTarget);
     croissants.tick(dt);
+    gumdrops.tick(dt);
+    mortars.tick(dt);
+    updateMortarAim(dt);
+    if (run.screen) return; // your own shell can kill you
     if (stepHits.hit) hud.hitMarker(stepHits.killed, stepHits.center);
     zapLines.tick(dt);
     if (run.screen) return;
@@ -1318,6 +1455,7 @@ export function createGame({ scene, input, hud, menu }) {
       armor: run.armor,
       maxArmor: run.maxArmor,
       gun: guns.active,
+      out: guns.carried[guns.active.slot]?.stats.lobbed === 'gumdrop' ? { count: gumdrops.live.length, max: guns.carried[guns.active.slot].stats.maxOut } : null,
       coins: paysCoins() ? getCoins() : 'Custom level',
       goal: `${lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
@@ -1379,6 +1517,9 @@ export function createGame({ scene, input, hud, menu }) {
     puddles,
     burns,
     croissants,
+    gumdrops,
+    mortars,
+    mortarLanding: (origin, dir) => mortarLanding(origin, dir, guns.carried.find((c) => c?.stats.lobbed === 'mortar')?.stats ?? CONFIG.guns.mortar),
     zapLines,
     /** For tests: seconds left of the Cinnamon Swirl slow. */
     icing: () => icingTime,

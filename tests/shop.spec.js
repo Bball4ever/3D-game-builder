@@ -28,6 +28,8 @@ test('with no coins every item is too expensive', async ({ game: p }) => {
     'Toaster Zapper | Buy · 55 (disabled)',
     'Chili Pepper Popper | Buy · 50 (disabled)',
     'Croissant Boomerang | Buy · 60 (disabled)',
+    'Gumdrop Mine Layer | Buy · 65 (disabled)',
+    'Marshmallow Mortar | Buy · 75 (disabled)',
     'Cherry Bomb | Buy · 10 (disabled)',
   ]);
 });

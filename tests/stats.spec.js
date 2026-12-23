@@ -180,7 +180,7 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBtn');
   await expect(p.locator('#statsPanel')).toBeVisible();
   const c1 = await cards(p);
-  expect(Object.keys(c1)).toEqual(["Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
+  expect(Object.keys(c1)).toEqual(["Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Gumdrop Mine LayerNot owned", "Marshmallow MortarNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
   expect(c1).toMatchObject({
     Pistol: 'Damage: 22 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 2° moving',
     Armor: 'Level: 0 of 4 | Each life: 0 armor | Absorbs: 67% of damage until it runs out | Next level: 15 coins',
@@ -188,6 +188,8 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
     You: 'Max health: 100 | Walk speed: 6 m/s | Dash cooldown: 2 s',
     'Moldy Dough': 'Health: 70 | Speed: 3.5 m/s | Attack: Bite 15',
     'Stale Loaf': 'Health: 250 | Speed: 2 m/s | Attack: Slam 35',
+    'Gumdrop Mine LayerNot owned': "Damage: 70 blast, 3 m radius | Mines: trigger 1.8 m, at most 5 out, last 30 s; your gumdrops don't hurt you | Fire rate: 2 shots/s | Magazine: 5 | Reserve: 15 | Reload: 1.5 s | Range: 5 m | Accuracy: 0.5° standing · 2.5° moving",
+    'Marshmallow MortarNot owned': 'Damage: 80 blast, 3.5 m radius | Lob: 8–30 m (look higher to go farther); hurts you at 50% | Fire rate: 0.8 shots/s | Magazine: 3 | Reserve: 6 | Reload: 2 s | Range: 30 m | Accuracy: 0.3° standing · 2° moving',
     'The Burnt LoafBoss': 'Health: 1500 | Speed: 2.5 m/s | Attacks: Rolling pin 20 | : Slam 25 | : Touch 15/s | : Summons',
   });
   await p.click('#statsBackBtn');
