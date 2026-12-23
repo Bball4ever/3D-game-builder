@@ -177,7 +177,7 @@ test('shelves: add, undo and redo, the 3-shelf limit, a switch on a shelf, remov
   // A third shelf, then no more.
   await p.click('#bAddShelfBtn');
   await expect(p.locator('#bLayers [data-layer]')).toHaveCount(4);
-  await expect(p.locator('#bAddShelfBtn')).toBeDisabled();
+  await expect(p.locator('#bAddShelfBtn')).toBeHidden();
 
   // A switch on Shelf 1 for a secret wall on the floor.
   await layerBtn(p, 0).click();
@@ -204,15 +204,15 @@ test('shelves: add, undo and redo, the 3-shelf limit, a switch on a shelf, remov
   await p.click('#bRemoveShelfYes');
   s = await state(p);
   expect([s.layers.length, s.layer, s.secrets['1'].switch]).toEqual([1, 0, null]);
-  await expect(p.locator('#bAddShelfBtn')).toBeEnabled();
+  await expect(p.locator('#bAddShelfBtn')).toBeVisible();
 });
 
 test('the checker allows 3 shelves and flags a 4th', () => {
   const shelves = (n) => ROOM.split('\nlayer:')[0] + Array.from({ length: n }, (_, i) => `\nlayer:\n\n ....\nheights:\n\n ${String(2 * (i + 1)).repeat(4)}\n`).join('');
-  const problems = (n) => checkLevel(parseLevel(shelves(n), 'x', PARSE_OPTIONS), CONFIG.levelLimits, NAV_OPTIONS).filter((t) => t.includes('shelf layers'));
-  expect(CONFIG.levelLimits.maxShelves).toBe(3);
+  const problems = (n) => checkLevel(parseLevel(shelves(n), 'x', PARSE_OPTIONS), CONFIG.levelLimits, NAV_OPTIONS).filter((t) => t.includes('shelves and layers'));
+  expect(CONFIG.levelLimits.maxLayers).toBe(3);
   expect(problems(3)).toEqual([]);
-  expect(problems(4)).toEqual(["x: 4 floating shelf layers ('layer:' blocks); the limit is 3 per level."]);
+  expect(problems(4)).toEqual(["x: 4 shelves and layers ('layer:' blocks); the limit is 3 per level."]);
 });
 
 test('a problem on a shelf names it and takes you there; the 3D view shows shelves', async ({ game: p }) => {

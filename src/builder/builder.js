@@ -4,7 +4,7 @@
 import { CONFIG } from '../config.js';
 import { CUSTOM_LEVELS } from '../levels/index.js';
 import { HEIGHT_NAMES, LAYER_LOOKS, LAYER_SYMBOLS, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from '../levels/parseLevel.js';
-import { checkModel, levelFromText, parseModel } from './checks.js';
+import { checkModel, layerLabel, levelFromText, parseModel } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
 import { MapTextError, blankLayer, cloneModel, modelToText, resizeModel, safeFileName, secretsInMap, starterModel, textToModel } from './mapText.js';
 import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpublish } from './publisher.js';
@@ -84,7 +84,9 @@ const pieceOf = (sym) => (/[1-9]/.test(sym) ? { ...PIECES.find((p) => p.sym === 
 /** Pieces and looks that can go on a floating shelf ('Outside' is left out: Delete clears a shelf cell). */
 const onShelf = (sym) => sym !== ' ' && LAYER_SYMBOLS.includes(sym);
 const lookOnShelf = (sym) => sym === '.' || LAYER_LOOKS.includes(sym);
-const MAX_SHELVES = CONFIG.levelLimits.maxShelves;
+/** Pieces that can go on a layer with no board: things only (not the bosses or the exit, which sits in a wall line). */
+const onThingLayer = (sym) => Boolean(SYMBOLS[sym]?.thing) && !SYMBOLS[sym].boss && sym !== 'E';
+const MAX_SHELVES = CONFIG.levelLimits.maxLayers;
 const SHELF_GAP = CONFIG.level.shelfGap; // height steps a shelf's top must be above what's under it
 
 export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
@@ -117,6 +119,20 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** The grids (map, heights, looks) of a layer: the floor, or floating shelf k. */
   const gridOf = (k) => (k === 0 ? model : model.layers[k - 1]);
   const G = () => gridOf(layer);
+  /**
+   * The shelf (counting shelves only, from 1; 0 for the floor) that a cell on
+   * layer k is on in the game: a shelf is its own; a thing on a layer with no
+   * board sits on the highest shelf below it there, or on the floor.
+   */
+  const spotLayer = (k, r, c) => {
+    const shelfNo = (j) => model.layers.slice(0, j).filter((l) => l.kind !== 'things').length;
+    if (k > 0 && !thingsLayer(k)) return shelfNo(k);
+    for (let j = k - 1; j >= 1; j--) if (!thingsLayer(j) && model.layers[j - 1].map[r][c] !== ' ') return shelfNo(j);
+    return 0;
+  };
+  /** Is layer k a layer with no board ('layer: things')? */
+  const thingsLayer = (k = layer) => k > 0 && model.layers[k - 1]?.kind === 'things';
+  const label = (k = layer) => layerLabel(model, k);
 
   // --- Menu ----------------------------------------------------------------
   function openMenu() {
@@ -453,7 +469,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   });
   $('bSwitchBtn').addEventListener('click', () => {
     placingSwitch = !placingSwitch;
-    if (placingSwitch) message(`Click the floor cell for secret ${secretNum}'s switch${layer ? ` (on Shelf ${layer})` : ''}.`);
+    if (placingSwitch) message(thingsLayer() ? `A switch goes on the floor or a shelf, not on ${label()} (it has no board).` : `Click the floor cell for secret ${secretNum}'s switch${layer ? ` (on Shelf ${layer})` : ''}.`);
+    if (thingsLayer()) placingSwitch = false;
     updateSecrets();
   });
   function placeSwitch({ col, row }) {
@@ -535,13 +552,18 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
 
   function renderPalette() {
-    for (const t of document.querySelectorAll('[data-btab]')) t.classList.toggle('active', t.dataset.btab === tab);
+    // A layer with no board has only pieces: no heights or looks.
+    if (model && thingsLayer() && tab !== 'pieces') tab = 'pieces';
+    for (const t of document.querySelectorAll('[data-btab]')) {
+      t.classList.toggle('active', t.dataset.btab === tab);
+      t.disabled = Boolean(model && thingsLayer() && t.dataset.btab !== 'pieces');
+    }
     const list = [];
     let tip = '';
     if (tab === 'pieces') {
       let group = null;
       for (const p of PIECES) {
-        if (layer && !onShelf(p.sym)) continue;
+        if (layer && !(thingsLayer() ? onThingLayer(p.sym) : onShelf(p.sym))) continue;
         if (p.group !== group) {
           group = p.group;
           list.push(Object.assign(document.createElement('div'), { className: 'b-group', textContent: group }));
@@ -568,7 +590,9 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bDeleteTool').classList.toggle('on', deleting);
     $('bDeleteTool').setAttribute('aria-pressed', String(deleting));
     if (model) updateSecrets();
-    const del = layer
+    const del = thingsLayer()
+      ? `Delete: click or drag to take things off ${label()}. Right click does the same.`
+      : layer
       ? `Delete: click or drag to take shelf cells away (no shelf there). Right click does the same. To clear just an item and keep the shelf, paint Floor over it.`
       : 'Delete: click or drag to clear cells back to plain floor (piece, height and look). Pick anything in the palette to stop.';
     $('bTip').textContent = deleting ? del : tip;
@@ -583,6 +607,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** Paint one cell with the current tool. Returns true if anything changed. */
   function paint(r, c, erase) {
     if (r < 0 || c < 0 || r >= model.height || c >= model.width) return false;
+    if (thingsLayer()) return paintThings(r, c, erase);
     if (layer) return paintShelf(r, c, erase);
     const before = `${model.map[r][c]}${model.heights[r][c]}${model.looks[r][c]}`;
     if (deleting && !erase) {
@@ -618,7 +643,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       const g = gridOf(j);
       for (let rr = 0; rr < model.height; rr++) {
         for (let cc = 0; cc < model.width; cc++) {
-          if (g.map[rr][cc] === sym && (rr !== r || cc !== c || j !== k)) g.map[rr][cc] = sym === 'E' && j === 0 ? '#' : '.';
+          if (g.map[rr][cc] === sym && (rr !== r || cc !== c || j !== k)) g.map[rr][cc] = sym === 'E' && j === 0 ? '#' : thingsLayer(j) ? ' ' : '.';
         }
       }
     }
@@ -627,7 +652,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   /** The lowest top a shelf at (r, c) on the current layer can have and still leave room to walk under it. */
   function lowestShelf(r, c) {
     let under = model.heights[r][c];
-    for (let j = 1; j < layer; j++) if (gridOf(j).map[r][c] !== ' ') under = Math.max(under, gridOf(j).heights[r][c]);
+    for (let j = 1; j < layer; j++) if (!thingsLayer(j) && gridOf(j).map[r][c] !== ' ') under = Math.max(under, gridOf(j).heights[r][c]);
     return Math.min(9, under + SHELF_GAP);
   }
 
@@ -678,7 +703,29 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     return before !== `${g.map[r][c]}${g.heights[r][c]}${g.looks[r][c]}`;
   }
 
-  // --- Layers: the floor and up to MAX_SHELVES floating shelves ---------------
+  /**
+   * Paint one cell of a layer with no board: only things go on it, and they
+   * sit on whatever is under them. Delete and right click take a thing off.
+   */
+  function paintThings(r, c, erase) {
+    const g = G();
+    const before = g.map[r][c];
+    if (deleting || erase) g.map[r][c] = ' ';
+    else if (tab === 'pieces') {
+      const sym = picked.pieces;
+      if (!onThingLayer(sym)) {
+        message(sym === 'E'
+          ? "The exit sits in a wall line, and a layer has no walls: put it on the floor or a shelf."
+          : `${pieceOf(sym).name} can't go on a layer with no board: only things (enemies, pickups, keys, icicles...) can. Put it on the floor or a shelf.`);
+        return false;
+      }
+      moveOnly(sym, r, c, layer);
+      g.map[r][c] = sym;
+    }
+    return before !== g.map[r][c];
+  }
+
+  // --- Layers: the floor and up to MAX_SHELVES shelves and layers -------------
   function setLayer(k) {
     if (k === layer) return;
     layer = k;
@@ -696,28 +743,50 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     const bar = $('bLayers');
     const parts = [];
     for (let k = 0; k <= model.layers.length; k++) {
-      const b = button(k === 0 ? 'Floor' : `Shelf ${k}`, () => setLayer(k), 'b-layer');
+      const b = button(label(k), () => setLayer(k), 'b-layer');
       b.dataset.layer = String(k);
+      if (k) b.dataset.kind = model.layers[k - 1].kind ?? 'shelf';
       b.classList.toggle('active', k === layer);
       b.setAttribute('aria-pressed', String(k === layer));
       parts.push(b);
     }
-    const add = button('+ Add shelf', () => {
-      if (model.layers.length >= MAX_SHELVES) return;
-      remember();
-      model.layers.push(blankLayer(model));
-      layer = model.layers.length;
-      message(`Shelf ${layer} added. Paint pieces on it to make shelves; the floor shows faded underneath.`);
-      renderPalette();
-      changed();
-      updatePreview();
-    }, 'b-layer-add');
-    add.id = 'bAddShelfBtn';
-    add.disabled = model.layers.length >= MAX_SHELVES;
-    add.title = add.disabled ? `A level can have up to ${MAX_SHELVES} shelves.` : 'Add a floating shelf layer above the others';
-    parts.push(add);
+    const full = model.layers.length >= MAX_SHELVES;
+    const adder = (kind, text, id, tip) => {
+      const add = button(text, () => {
+        if (model.layers.length >= MAX_SHELVES) return;
+        remember();
+        model.layers.push(blankLayer(model, kind));
+        layer = model.layers.length;
+        message(kind === 'things'
+          ? `${label()} added: no board, just more room in each cell. Things you paint on it sit on whatever is under them (icicles hang, Cream Puffs fly).`
+          : `${label()} added. Paint pieces on it to make shelves; the floor shows faded underneath.`);
+        renderPalette();
+        changed();
+        updatePreview();
+      }, 'b-layer-add');
+      add.id = id;
+      add.hidden = full;
+      add.title = tip;
+      return add;
+    };
+    parts.push(
+      adder('shelf', '+ Add shelf', 'bAddShelfBtn', 'Add a floating shelf above the others: a board you can stand on and walk under'),
+      adder('things', '+ Add layer', 'bAddLayerBtn', 'Add a layer with no board: more things in the same cells, like ammo under an icicle'),
+    );
+    if (full) parts.push(Object.assign(document.createElement('span'), { className: 'b-layer-full', textContent: `Up to ${MAX_SHELVES} shelves and layers.` }));
     if (layer > 0 && !removing) {
-      const rm = button('Remove shelf', () => {
+      const up = button('Move up', () => moveLayer(layer, 1), 'b-layer-move');
+      up.id = 'bMoveUpBtn';
+      up.disabled = layer >= model.layers.length;
+      up.title = `Swap ${label()} with the one above it`;
+      const down = button('Move down', () => moveLayer(layer, -1), 'b-layer-move');
+      down.id = 'bMoveDownBtn';
+      down.disabled = layer <= 1;
+      down.title = `Swap ${label()} with the one below it (the floor stays at the bottom)`;
+      parts.push(up, down);
+    }
+    if (layer > 0 && !removing) {
+      const rm = button(thingsLayer() ? 'Remove layer' : 'Remove shelf', () => {
         removing = true;
         renderLayers();
       }, 'b-layer-remove');
@@ -725,7 +794,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       parts.push(rm);
     }
     if (layer > 0 && removing) {
-      const ask = Object.assign(document.createElement('span'), { className: 'b-layer-ask', textContent: `Remove Shelf ${layer} and everything on it?` });
+      const ask = Object.assign(document.createElement('span'), { className: 'b-layer-ask', textContent: `Remove ${label()} and everything on it?` });
       const yes = button('Yes, remove', () => removeShelf(layer), 'danger');
       yes.id = 'bRemoveShelfYes';
       const no = button('Cancel', () => {
@@ -738,8 +807,29 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     bar.replaceChildren(...parts);
   }
 
-  /** Take shelf layer k away; the shelves above move down a slot, and their switches with them. */
+  /**
+   * Swap layer k with the one above (dir 1) or below (dir -1). Switches on
+   * them move with them, and you keep editing the one you moved.
+   */
+  function moveLayer(k, dir) {
+    const j = k + dir;
+    if (k < 1 || j < 1 || j > model.layers.length) return;
+    remember();
+    [model.layers[k - 1], model.layers[j - 1]] = [model.layers[j - 1], model.layers[k - 1]];
+    for (const s of Object.values(model.secrets)) {
+      if (s.switch?.layer === k) s.switch.layer = j;
+      else if (s.switch?.layer === j) s.switch.layer = k;
+    }
+    layer = j;
+    message(`Moved it ${dir > 0 ? 'up' : 'down'}: it's ${label()} now.`);
+    renderPalette();
+    changed();
+    updatePreview();
+  }
+
+  /** Take layer k away; the ones above move down a slot, and their switches with them. */
   function removeShelf(k) {
+    const was = label(k);
     remember();
     model.layers.splice(k - 1, 1);
     for (const s of Object.values(model.secrets)) {
@@ -749,7 +839,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     }
     removing = false;
     layer = k - 1;
-    message(`Shelf ${k} is gone.`);
+    message(`${was} is gone.`);
     renderPalette();
     changed();
     updatePreview();
@@ -882,9 +972,12 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
 
   function showHover() {
     const el = $('bHover');
-    if (preview) preview.hover(hover && hover.row >= 0 && hover.col >= 0 ? hover.row : null, hover?.col ?? -1, layer);
+    if (preview) {
+      const ok = hover && hover.row >= 0 && hover.col >= 0 && hover.row < model.height && hover.col < model.width;
+      preview.hover(ok ? hover.row : null, hover?.col ?? -1, ok ? spotLayer(layer, hover.row, hover.col) : 0);
+    }
     if (!hover || hover.row < 0 || hover.col < 0 || hover.row >= model.height || hover.col >= model.width) {
-      el.textContent = `${model.width}×${model.height} cells${layer ? ` · editing Shelf ${layer}` : ''}`;
+      el.textContent = `${model.width}×${model.height} cells${layer ? ` · editing ${label()}` : ''}`;
       return;
     }
     const { row: r, col: c } = hover;
@@ -894,7 +987,11 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
       el.textContent = `Row ${r + 1}, column ${c + 1}: ${describe(model, r, c)}`;
       return;
     }
-    const stack = [`Floor: ${describe(model, r, c)}`, ...shelves.map(([k, l]) => `Shelf ${k}: ${l.map[r][c] === ' ' ? 'no shelf' : describe(l, r, c)}`)];
+    const what = (k, l) => {
+      if (l.kind === 'things') return l.map[r][c] === ' ' ? 'nothing' : pieceOf(l.map[r][c]).name;
+      return l.map[r][c] === ' ' ? 'no shelf' : describe(l, r, c);
+    };
+    const stack = [`Floor: ${describe(model, r, c)}`, ...shelves.map(([k, l]) => `${label(k)}: ${what(k, l)}`)];
     el.textContent = `Row ${r + 1}, column ${c + 1} · ${stack.join(' · ')}`;
   }
 
@@ -946,15 +1043,26 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
           drawCell(model, r, c, x, y, z);
           ctx.fillStyle = `rgba(14,17,23,${B.shelfFade})`;
           ctx.fillRect(x, y, z, z);
-          if (g.map[r][c] !== ' ') {
+          if (g.map[r][c] !== ' ' && thingsLayer()) {
+            drawCell(g, r, c, x, y, z, { overlay: true }); // (just the thing: no board under it)
+          } else if (g.map[r][c] !== ' ') {
             drawCell(g, r, c, x, y, z);
             ctx.strokeStyle = B.shelfEdge;
             ctx.lineWidth = 1;
             ctx.strokeRect(x + 0.5, y + 0.5, z - 1, z - 1);
           }
         }
+        // A dotted corner where another layer with no board has a thing in this cell.
+        if (model.layers.some((l, i) => i + 1 !== layer && l.kind === 'things' && l.map[r][c] !== ' ')) {
+          ctx.fillStyle = B.layerMark;
+          for (const [dx, dy] of [[0.12, 0.12], [0.3, 0.12], [0.12, 0.3]]) {
+            ctx.beginPath();
+            ctx.arc(x + z - dx * z, y + z - dy * z, Math.max(1, z * 0.06), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
         // A corner stripe where a shelf above this layer covers the cell.
-        if (model.layers.some((l, i) => i + 1 > layer && l.map[r][c] !== ' ')) {
+        if (model.layers.some((l, i) => i + 1 > layer && l.kind !== 'things' && l.map[r][c] !== ' ')) {
           ctx.fillStyle = B.shelfMark;
           ctx.beginPath();
           ctx.moveTo(x, y);
@@ -1024,14 +1132,17 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
 
   /** Draw one cell of a layer's grids `g` (the floor, or a floating shelf). */
-  function drawCell(g, r, c, x, y, z) {
+  function drawCell(g, r, c, x, y, z, { overlay = false } = {}) {
     const sym = g.map[r][c];
     const h = g.heights[r][c];
     const lk = LOOK[sym];
     const look = g.looks[r][c];
     // Base: floor shade by height (walls and outside have their own colour).
-    ctx.fillStyle = lk.fill ?? floorColor(h);
-    ctx.fillRect(x, y, z, z);
+    // (A thing on a layer with no board is drawn over what's under it.)
+    if (!overlay) {
+      ctx.fillStyle = lk.fill ?? floorColor(h);
+      ctx.fillRect(x, y, z, z);
+    }
     if (look !== '.' && LOOK_TINT[look] && sym !== ' ') {
       ctx.fillStyle = LOOK_TINT[look];
       ctx.globalAlpha = look === 'w' || look === 'g' || look === 'e' ? 0.55 : 0.4;
@@ -1125,6 +1236,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
 
   // --- Checks ----------------------------------------------------------------
+  let checks = 0; // how many times the checks have run, for the 3D view
   function scheduleChecks() {
     clearTimeout(checkTimer);
     $('bStatus').textContent = 'Checking…';
@@ -1140,6 +1252,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   function runChecks() {
     clearTimeout(checkTimer);
     result = checkModel(model);
+    checks++;
     const status = $('bStatus');
     const n = result.problems.length;
     if (n === 0) {
@@ -1233,7 +1346,9 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   }
   function updatePreview() {
     if (!preview || !result) return;
-    const key = `${modelToText(model, { legend: false }).text}|${layer}`;
+    // (The checks number too: a view drawn from the last check before an edit
+    // gets drawn again once the new check is done.)
+    const key = `${modelToText(model, { legend: false }).text}|${layer}|${checks}`;
     if (key === previewKey) return;
     let ok = false;
     if (result.level) {

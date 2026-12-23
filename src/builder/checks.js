@@ -26,7 +26,7 @@ export function levelFromText(text, file = 'custom.txt') {
 /**
  * Check an editor level. Returns { level (parsed, or null if it can't be read),
  * problems: [{ text, row, col, layer }] (row/col null for whole-level problems;
- * layer 0 is the floor, k is shelf layer k),
+ * layer 0 is the floor, k is the model's layer k: a shelf or a layer with no board),
  * enemies }.
  */
 export function checkModel(model) {
@@ -34,13 +34,14 @@ export function checkModel(model) {
   const { text, rowOfLine, layerOfLine } = modelToText(model, { legend: false });
   const toProblem = (msg) => {
     // "<file>, line N, column C: what's wrong" or "<file>: what's wrong"
-    // (on a floating shelf: "<file>, line N, column C (shelf layer K): what's wrong").
-    const at = /^[^,:]*, line (\d+)(?:, column (\d+))?(?: \(shelf layer (\d+)\))?: ([\s\S]*)$/.exec(msg);
+    // (on a floating shelf: "<file>, line N, column C (shelf layer K): what's wrong";
+    // on a layer with no board: "... (layer K): ...").
+    const at = /^[^,:]*, line (\d+)(?:, column (\d+))?(?: \((?:shelf )?layer (\d+)\))?: ([\s\S]*)$/.exec(msg);
     if (at) {
       const row = rowOfLine(Number(at[1]));
       const col = at[2] ? Number(at[2]) - 1 : null;
       const layer = at[3] ? Number(at[3]) : layerOfLine(Number(at[1]));
-      const shelf = layer ? `Shelf ${layer}, row` : 'Row';
+      const shelf = layer ? `${layerLabel(model, layer)}, row` : 'Row';
       const where = row !== null && col !== null ? `${shelf} ${row + 1}, column ${col + 1}: ` : '';
       return { text: `${where}${cap(at[4])}`, row: col === null ? null : row, col, layer };
     }
@@ -71,6 +72,11 @@ export function enemyWarnings(enemies) {
   return enemies > CONFIG.builder.enemyWarning
     ? [`${enemies} enemies. That many might run slow on a Chromebook (over ${CONFIG.builder.enemyWarning}).`]
     : [];
+}
+
+/** A layer's name in the builder: 'Shelf 1' or 'Layer 2' (numbered in stack order, from 1). */
+export function layerLabel(model, k) {
+  return k === 0 ? 'Floor' : `${model.layers?.[k - 1]?.kind === 'things' ? 'Layer' : 'Shelf'} ${k}`;
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
