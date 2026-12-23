@@ -21,6 +21,10 @@ export const SYMBOLS = {
   t: { cell: 'floor', thing: 'pretzelRoller' },
   W: { cell: 'floor', thing: 'waffleGuard' },
   S: { cell: 'floor', thing: 'sourdoughStarter' },
+  r: { cell: 'floor', thing: 'cinnamonSwirl' },
+  p: { cell: 'floor', thing: 'iceCreamScoop' },
+  v: { cell: 'floor', thing: 'jellyBouncer' },
+  x: { cell: 'floor', thing: 'fortuneCookie' },
   o: { cell: 'floor', thing: 'popcornKernel' },
   G: { cell: 'floor', thing: 'boss', boss: 'burntLoaf' },
   K: { cell: 'floor', thing: 'boss', boss: 'fruitcake' },
@@ -73,6 +77,10 @@ export const PIECES = [
   { sym: 'W', group: 'Enemies', name: 'Waffle Guard', tip: 'Its shield blocks most of your shots from the front. Hit it from the side or back, or bomb it. It lifts the shield before it swings.' },
   { sym: 'S', group: 'Enemies', name: 'Sourdough Starter', tip: "A jar that never moves. While you're near, its lid rattles, then it spits out a Moldy Dough (3 at once, 8 in all). Break the jar to stop it." },
   { sym: 'o', group: 'Enemies', name: 'Popcorn Kernel', tip: 'Small and quick. Close up it puffs and shakes, then pops into a ring of hot kernels. Shoot it first and it just bursts.' },
+  { sym: 'r', group: 'Enemies', name: 'Cinnamon Swirl', tip: 'Keeps its distance. It uncurls and an icing arc shows on the floor, then it whips a ribbon across that arc (15 and a short slow). Step out of the arc or jump it.' },
+  { sym: 'p', group: 'Enemies', name: 'Ice Cream Scoop', tip: 'Pulls its arm back while a pink ring shows where you stand, then lobs a scoop over cover that leaves a slippery puddle. Keep moving. The main game uses it in World 2.' },
+  { sym: 'v', group: 'Enemies', name: 'Jelly Donut Bouncer', tip: 'Bounces at you. A red ring shows where it will land, then it hits the floor in a shockwave that knocks you back. Get out of the ring or jump.' },
+  { sym: 'x', group: 'Enemies', name: 'Fortune Cookie', tip: 'Rolls at you and bites. At half health a gold crack glows, then it splits into 3 quick shards (one shot each). Counts as 3 enemies.' },
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
   { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
@@ -147,7 +155,7 @@ export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door']
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 const RAMPS_AND_STAIRS = ['ramp', 'stairs'];
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
 /** Enemies that fly: they don't need a walking path to you. */
 export const FLYING_TYPES = ['creamPuff'];
 /**

@@ -708,6 +708,99 @@ export const CONFIG = {
     coins: [1, 2],
   },
 
+  // Step 19, part 2.
+  // Keeps its distance, uncurls (an icing arc on the floor shows where), then
+  // whips a sticky ribbon across that arc. Jump it, or step out of the arc.
+  cinnamonSwirl: {
+    climbs: { ladders: true, toasters: true }, // which climbing it can do (ramps and stairs always)
+    health: 70,
+    speed: 3.5,
+    size: [1.1, 1.3, 1.1],
+    minDistance: 4, // backs away if you're closer than this
+    maxDistance: 6.5, // moves closer if you're farther than this (inside its reach)
+    strafeSwitchTime: 2,
+    reach: 7, // m: how far the ribbon reaches (it attacks when you're this close and it can see you)
+    arc: 100, // degrees: how wide the ribbon sweeps (centered on where you were when it uncurled)
+    windup: 0.8, // the warning: seconds it uncurls, with the arc showing, before the whip
+    whipTime: 0.25, // seconds the ribbon takes to sweep the arc (just the look; the hit is at the start)
+    ribbonHeight: 0.9, // m above its feet: jump higher than this and it misses
+    damage: 15,
+    slow: 0.6, // share of your speed left while sticky (slows never stack: the strongest wins)
+    slowTime: 1.5, // seconds; a new hit sets it back to this, it never adds up
+    cooldown: 2.5,
+    coins: [3, 4],
+  },
+
+  // World 2 only in the main levels. Winds up (a pink ring shows where it'll
+  // land: where you stood), then lobs a scoop over cover that leaves a slippery puddle.
+  iceCreamScoop: {
+    climbs: { ladders: true, toasters: true },
+    health: 80,
+    speed: 2.5,
+    size: [1.1, 1.5, 1.1],
+    minDistance: 6,
+    maxDistance: 16, // also how far it throws
+    strafeSwitchTime: 2.5,
+    windup: 1, // the warning: seconds its arm is back, ring showing, before the throw
+    flightTime: 0.9, // seconds in the air (the ring stays)
+    arcHeight: 4, // m the scoop rises above the higher end of its throw
+    splashRadius: 1.5, // m around where it lands
+    splashHeight: 1, // m: your feet have to be this close to the landing height to get hit
+    damage: 15,
+    cooldown: 3,
+    puddleRadius: 1.5,
+    puddleTime: 4, // seconds a puddle lasts
+    maxPuddles: 6, // at most this many at once: the oldest goes first
+    coins: [4, 5],
+  },
+
+  // Bounces at you. When it takes off, a red ring shows exactly where it'll
+  // land; it squishes down there in a shockwave. Jump to dodge it.
+  jellyBouncer: {
+    health: 100,
+    speed: 0, // it only moves by bouncing
+    size: [1.3, 1.1, 1.3],
+    bounceEvery: 2.5, // seconds between bounces (resting on the floor)
+    hopRange: [1, 8], // m: how far one bounce goes (toward you)
+    hopUp: 2, // m: it never lands higher than this above where it took off
+    flightTime: 0.8, // seconds in the air: the ring shows this long
+    hopHeight: 3, // m it rises above the higher end of a bounce
+    shockRadius: 3, // m around where it lands
+    shockHeight: 1, // m: your feet have to be this close to the landing height (and you on the ground)
+    damage: 20,
+    knockback: 8, // m/s, straight out from where it landed
+    knockUp: 4, // m/s
+    coins: [5, 6],
+  },
+
+  // Rolls at you and bites. At half health a gold crack glows (it can't be
+  // hurt or move then), and it splits into 3 quick shards. Its coins drop when
+  // the last shard dies; the shards drop nothing on their own.
+  fortuneCookie: {
+    climbs: { ladders: true, toasters: true },
+    health: 60,
+    speed: 4,
+    size: [1, 0.9, 1],
+    attackRange: 1.5,
+    attackWindup: 0.35,
+    attackCooldown: 1,
+    damage: 10,
+    crackTime: 0.5, // the warning: seconds the crack glows before it splits
+    shards: 3,
+    coins: [5, 7],
+  },
+  cookieShard: {
+    climbs: { ladders: true, toasters: true },
+    health: 10, // one pistol shot
+    speed: 5.5, // a bit slower than you (walkSpeed 6), like the sprinkles
+    size: [0.6, 0.5, 0.6],
+    attackRange: 1.2,
+    attackWindup: 0.4,
+    attackCooldown: 1,
+    damage: 6,
+    coins: [0, 0], // the cookie's coins drop when the last shard dies
+  },
+
   // The level 3 boss. It stays on its platform (the connected cells around 'G'
   // at the same height) and the fight starts when you step onto it.
   boss: {

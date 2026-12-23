@@ -81,6 +81,51 @@ function makeTypes(scene) {
   shadowSrc.material = shadowMat;
   shadowSrc.isVisible = false;
   shadowSrc.isPickable = false;
+  /** A flat floor marker shared by every enemy that uses it (each gets an instance). */
+  const floorMark = (name, mesh, color, alpha) => {
+    const m = mat(scene, `${name}Mat`, color);
+    m.emissiveColor = new Color3(...color).scale(0.8);
+    m.alpha = alpha;
+    m.disableLighting = true;
+    m.backFaceCulling = false;
+    mesh.bakeCurrentTransformIntoVertices();
+    mesh.material = m;
+    mesh.isVisible = false;
+    mesh.isPickable = false;
+    return mesh;
+  };
+  // The Cinnamon Swirl's warning: a pale icing fan on the floor, 1 m long and
+  // `arc` degrees wide, centered on +z (scaled to its reach).
+  const SW = CONFIG.cinnamonSwirl;
+  const arcRad = (SW.arc * Math.PI) / 180;
+  const arcSrc = MeshBuilder.CreateDisc('icingArcSrc', { radius: 1, tessellation: 24, arc: SW.arc / 360 }, scene);
+  arcSrc.rotation.z = Math.PI / 2 - arcRad / 2;
+  arcSrc.bakeCurrentTransformIntoVertices();
+  arcSrc.rotation.z = 0;
+  arcSrc.rotation.x = Math.PI / 2;
+  floorMark('icingArc', arcSrc, [1, 0.93, 0.85], 0.45);
+  // Landing rings: pink for a Scoop's lob, red for a Bouncer's landing (1 m across; scaled).
+  const ringOf = (name, color) => {
+    const r = MeshBuilder.CreateTorus(name, { diameter: 1, thickness: 0.08, tessellation: 28 }, scene);
+    return floorMark(name, r, color, 0.85);
+  };
+  const scoopRingSrc = ringOf('scoopRingSrc', [1, 0.45, 0.7]);
+  const bounceRingSrc = ringOf('bounceRingSrc', [1, 0.15, 0.15]);
+  // Fortune Cookie shards: one shared wedge, so a split costs almost nothing.
+  const cookieMat = mat(scene, 'cookieMat', [0.93, 0.72, 0.38]);
+  const shardSrc = MeshBuilder.CreateCylinder('shardSrc', { diameterTop: 0, diameterBottom: 0.6, height: 0.45, tessellation: 3 }, scene);
+  shardSrc.position.y = 0.22;
+  shardSrc.bakeCurrentTransformIntoVertices();
+  shardSrc.material = cookieMat;
+  shardSrc.isVisible = false;
+  shardSrc.isPickable = false;
+  const cinnamonMat = mat(scene, 'cinnamonMat', [0.62, 0.36, 0.18]);
+  const icingMat = mat(scene, 'icingMat', [1, 0.97, 0.92]);
+  const coneMat = mat(scene, 'coneMat', [0.85, 0.62, 0.32]);
+  const scoopMat = mat(scene, 'scoopMat', [1, 0.72, 0.82]);
+  const jellyMat = mat(scene, 'jellyMat', [0.95, 0.68, 0.38]);
+  const jamMat = mat(scene, 'jamMat', [0.8, 0.1, 0.2]);
+  const sugarMat = mat(scene, 'sugarMat', [1, 1, 1]);
 
   return {
     moldyDough: {
@@ -326,6 +371,147 @@ function makeTypes(scene) {
         return body;
       },
     },
+    cinnamonSwirl: {
+      cfg: SW,
+      build(root, e) {
+        const [w, h] = SW.size;
+        // A rolled-up bun: rings stacked smaller toward the top, icing on top.
+        // The coil node unrolls (stretches up) as the warning.
+        const coil = new TransformNode('swirlCoil', scene);
+        coil.parent = root;
+        e.coil = coil;
+        let body = null;
+        for (let i = 0; i < 3; i++) {
+          const ring = MeshBuilder.CreateTorus('swirl', { diameter: w * (0.78 - i * 0.2), thickness: h * 0.28, tessellation: 14 }, scene);
+          ring.position.y = h * (0.16 + i * 0.27);
+          ring.material = cinnamonMat;
+          ring.parent = coil;
+          body ??= ring;
+        }
+        const top = MeshBuilder.CreateSphere('icingTop', { diameter: w * 0.38, segments: 6 }, scene);
+        top.position.y = h * 0.86;
+        top.material = icingMat;
+        top.parent = coil;
+        // The ribbon it whips: a thin strip from it out to its reach, hidden until the whip.
+        const ribbon = MeshBuilder.CreateBox('ribbon', { width: 0.12, height: 0.25, depth: 1 }, scene);
+        ribbon.position.set(0, 0, 0.5);
+        ribbon.bakeCurrentTransformIntoVertices();
+        ribbon.material = icingMat;
+        ribbon.setEnabled(false);
+        e.ribbon = ribbon;
+        const arc = arcSrc.createInstance('icingArc');
+        arc.isPickable = false;
+        arc.setEnabled(false);
+        e.arcMark = arc;
+        return body;
+      },
+    },
+    iceCreamScoop: {
+      cfg: CONFIG.iceCreamScoop,
+      build(root, e) {
+        const [w, h] = CONFIG.iceCreamScoop.size;
+        // A cone with a scoop on top, and an arm that pulls back before a throw.
+        const cone = MeshBuilder.CreateCylinder('cone', { diameterTop: w * 0.85, diameterBottom: 0.1, height: h * 0.6, tessellation: 10 }, scene);
+        cone.position.y = h * 0.3;
+        cone.material = coneMat;
+        cone.parent = root;
+        const head = MeshBuilder.CreateSphere('scoopHead', { diameter: w * 0.95, segments: 10 }, scene);
+        head.position.y = h * 0.72;
+        head.material = scoopMat;
+        head.parent = root;
+        const arm = new TransformNode('scoopArm', scene);
+        arm.parent = root;
+        arm.position.set(w * 0.45, h * 0.7, 0);
+        e.arm = arm;
+        const stick = MeshBuilder.CreateCylinder('scoopStick', { diameter: 0.1, height: 0.7, tessellation: 6 }, scene);
+        stick.position.y = 0.35;
+        stick.material = coneMat;
+        stick.parent = arm;
+        const held = MeshBuilder.CreateSphere('scoopHeld', { diameter: 0.4, segments: 6 }, scene);
+        held.position.y = 0.75;
+        held.material = scoopMat;
+        held.parent = arm;
+        // The scoop in flight (not part of the enemy, so it isn't parented).
+        const ball = MeshBuilder.CreateSphere('scoopBall', { diameter: 0.5, segments: 8 }, scene);
+        ball.material = scoopMat;
+        ball.isPickable = false;
+        ball.setEnabled(false);
+        e.ball = ball;
+        const ring = scoopRingSrc.createInstance('scoopRing');
+        ring.isPickable = false;
+        ring.setEnabled(false);
+        e.ring = ring;
+        return head;
+      },
+    },
+    jellyBouncer: {
+      cfg: CONFIG.jellyBouncer,
+      build(root, e) {
+        const [w, h] = CONFIG.jellyBouncer.size;
+        // A round donut with a jam dot, squashed and stretched as it bounces.
+        const squish = new TransformNode('jellySquish', scene);
+        squish.parent = root;
+        e.squish = squish;
+        const body = MeshBuilder.CreateSphere('jelly', { diameter: w, segments: 12 }, scene);
+        body.scaling.y = h / w;
+        body.position.y = h / 2;
+        body.material = jellyMat;
+        body.parent = squish;
+        const jam = MeshBuilder.CreateSphere('jam', { diameter: w * 0.3, segments: 6 }, scene);
+        jam.position.set(0, h * 0.55, w * 0.42);
+        jam.material = jamMat;
+        jam.parent = squish;
+        for (const [x, y, z] of [[0.25, 0.9, 0.1], [-0.2, 0.85, -0.2], [0.05, 0.95, 0.3], [-0.3, 0.7, 0.25]]) {
+          const sugar = MeshBuilder.CreateBox('sugar', { size: 0.07 }, scene);
+          sugar.position.set(x * w * 0.5, y * h, z * w * 0.5);
+          sugar.material = sugarMat;
+          sugar.parent = squish;
+        }
+        const ring = bounceRingSrc.createInstance('bounceRing');
+        ring.isPickable = false;
+        ring.setEnabled(false);
+        e.ring = ring;
+        return body;
+      },
+    },
+    fortuneCookie: {
+      cfg: CONFIG.fortuneCookie,
+      build(root, e) {
+        const [w, h] = CONFIG.fortuneCookie.size;
+        // Its own material, so the crack can glow gold.
+        e.ownMat = mat(scene, 'fortuneMat', [0.93, 0.72, 0.38]);
+        const roll = new TransformNode('cookieRoll', scene);
+        roll.parent = root;
+        roll.position.y = h / 2;
+        e.wheel = roll;
+        // Two halves folded together: two squashed half-domes.
+        let body = null;
+        for (const side of [1, -1]) {
+          const half = MeshBuilder.CreateSphere('cookieHalf', { diameter: w, segments: 10, slice: 0.5 }, scene);
+          half.scaling.set(1, h / w, 0.55);
+          half.rotation.z = side > 0 ? 0 : Math.PI;
+          half.rotation.y = side * 0.35;
+          half.material = e.ownMat;
+          half.parent = roll;
+          body ??= half;
+        }
+        // The crack: a thin bright line, dark until it cracks.
+        const crack = MeshBuilder.CreateBox('cookieCrack', { width: 0.06, height: h * 0.9, depth: w * 0.7 }, scene);
+        crack.material = mat(scene, 'crackMat', [0.25, 0.15, 0.05]);
+        crack.parent = roll;
+        e.crack = crack;
+        return body;
+      },
+    },
+    cookieShard: {
+      cfg: CONFIG.cookieShard,
+      build(root) {
+        const body = shardSrc.createInstance('cookieShard');
+        body.isPickable = false;
+        body.parent = root;
+        return body;
+      },
+    },
   };
 }
 
@@ -347,8 +533,11 @@ function makeTypes(scene) {
  *                                        drops is false when a Yeast Bomb or Popcorn Kernel pops on its own
  *   onSummon(pos)                        a Sourdough Starter makes a Moldy Dough: returns the new enemy
  *   onKernels(center, cfg)               a Popcorn Kernel pops into a ring of hot kernels
+ *   onIcing(damage, fromPos)             a Cinnamon Swirl's ribbon hits the player (the game adds the sticky slow)
+ *   onPuddle(point, cfg)                 an Ice Cream Scoop's scoop lands: a slippery puddle there
+ *   onSplit(e)                           a Fortune Cookie splits: the game makes its shards
  */
-export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {} }) {
+export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {} }) {
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
@@ -421,6 +610,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       doughs: [],
     };
     if (typeId === 'pretzelRoller') enemy.mode = 'walk';
+    if (typeId === 'jellyBouncer') enemy.cooldown = cfg.bounceEvery * (0.5 + Math.random() * 0.5);
     if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
     enemy.homeY = enemy.pos[1];
     const body = type.build(root, enemy);
@@ -453,6 +643,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.root.dispose();
     e.shadow?.dispose();
     e.lane?.dispose();
+    e.arcMark?.dispose();
+    e.ring?.dispose();
+    e.ball?.dispose();
+    e.ribbon?.dispose();
     e.ownMat?.dispose();
     list.splice(list.indexOf(e), 1);
   }
@@ -473,6 +667,19 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function damage(e, amount) {
     if (e.dead) return false;
     wake(e);
+    if (e.type === 'fortuneCookie') {
+      // It can't be hurt while it cracks, and damage stops at half until then.
+      if (e.cracking !== undefined) return false;
+      const half = e.cfg.health / 2;
+      e.health = Math.max(half, e.health - amount);
+      e.hitFlash = HIT_FLASH_TIME;
+      e.body.renderOverlay = true;
+      if (e.health <= half) {
+        e.cracking = 0;
+        e.warning = true;
+      }
+      return false;
+    }
     e.health -= amount;
     e.hitFlash = HIT_FLASH_TIME;
     if (!e.body.isAnInstance) e.body.renderOverlay = true;
@@ -1147,7 +1354,242 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
   }
 
-  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel };
+
+  /** Keep between cfg.minDistance and cfg.maxDistance of you, strafing (like a Crumb Spitter). */
+  function keepAway(e, c) {
+    const { cfg } = e;
+    const { p, nx, nz, dist, spd, dt } = c;
+    if (!e.canSee) approach(e, p, nx, nz, spd, dt, c.feet);
+    else if (dist > cfg.maxDistance) walk(e, nx, nz, spd, dt, { noDrop: true });
+    else if (dist < cfg.minDistance) walk(e, -nx, -nz, spd, dt, { noDrop: true });
+    else {
+      e.strafeTimer -= dt;
+      if (e.strafeTimer <= 0) {
+        e.strafeDir *= -1;
+        e.strafeTimer = cfg.strafeSwitchTime;
+      }
+      walk(e, -nz * e.strafeDir, nx * e.strafeDir, spd * 0.6, dt, { noDrop: true });
+    }
+  }
+
+  /** Is a straight line from a to b clear of the level (walls, closed doors)? */
+  function clearLine(a, b) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const len = Math.hypot(...d);
+    if (len < 1e-6) return true;
+    return raycast(a, d.map((v) => v / len), colliders) > len;
+  }
+
+  /** Cinnamon Swirl: keep its distance, uncurl (the icing arc shows where), whip the ribbon. */
+  function cinnamonSwirl(e, c) {
+    const { cfg } = e;
+    const feetY = e.pos[1] - e.half[1];
+    e.cooldown -= c.dt;
+    if (e.windup > 0) {
+      e.yaw = e.whipYaw;
+      e.windup -= c.dt;
+      const k = 1 - Math.max(0, e.windup) / cfg.windup;
+      e.coil.scaling.y = 1 + 0.5 * k; // unrolls upward
+      e.coil.rotation.y += c.dt * (6 + 20 * k); // spins faster
+      if (e.windup <= 0) {
+        // The whip: it hits if you're in the arc, low enough, with nothing between.
+        e.arcMark.setEnabled(false);
+        e.warning = false;
+        e.coil.scaling.y = 1;
+        e.whip = cfg.whipTime;
+        e.ribbon.setEnabled(true);
+        e.cooldown = cfg.cooldown;
+        const dx = c.p[0] - e.pos[0];
+        const dz = c.p[2] - e.pos[2];
+        const d = Math.hypot(dx, dz);
+        let off = Math.atan2(dx, dz) - e.whipYaw;
+        off = Math.atan2(Math.sin(off), Math.cos(off));
+        const inArc = d <= cfg.reach && Math.abs(off) <= ((cfg.arc / 2) * Math.PI) / 180;
+        const low = c.feet < feetY + cfg.ribbonHeight && c.feet > feetY - cfg.ribbonHeight;
+        const eye = [e.pos[0], feetY + cfg.ribbonHeight * 0.6, e.pos[2]];
+        if (inArc && low && clearLine(eye, [c.p[0], feetY + cfg.ribbonHeight * 0.6, c.p[2]])) onIcing(cfg.damage, center(e));
+      }
+      return;
+    }
+    if (e.whip > 0) {
+      // The ribbon sweeps across the arc (just the look).
+      e.whip -= c.dt;
+      const t = 1 - Math.max(0, e.whip) / cfg.whipTime;
+      const a = e.whipYaw + (((t - 0.5) * cfg.arc) * Math.PI) / 180;
+      e.ribbon.position.set(e.pos[0], feetY + cfg.ribbonHeight * 0.5, e.pos[2]);
+      e.ribbon.rotation.y = a;
+      e.ribbon.scaling.z = cfg.reach;
+      if (e.whip <= 0) e.ribbon.setEnabled(false);
+      return;
+    }
+    keepAway(e, c);
+    const level = Math.abs(c.feet - feetY) < 1.5;
+    if (e.cooldown <= 0 && e.canSee && level && c.dist <= cfg.reach) {
+      // Lock the arc on where you are now.
+      e.whipYaw = Math.atan2(c.nx, c.nz);
+      e.windup = cfg.windup;
+      e.warning = true;
+      e.arcMark.position.set(e.pos[0], feetY + 0.05, e.pos[2]);
+      e.arcMark.rotation.y = e.whipYaw;
+      e.arcMark.scaling.setAll(cfg.reach);
+      e.arcMark.setEnabled(true);
+    }
+  }
+
+  /** Ice Cream Scoop: keep its distance, pull its arm back (the ring shows where), lob a scoop. */
+  function iceCreamScoop(e, c) {
+    const { cfg } = e;
+    e.cooldown -= c.dt;
+    if (e.lob) {
+      // In the air: an arc from its hand to the ring.
+      const L = e.lob;
+      L.t += c.dt;
+      const k = Math.min(1, L.t / cfg.flightTime);
+      const top = Math.max(L.from[1], L.to[1]) + cfg.arcHeight;
+      // A parabola through from (k=0), top (k=0.5, roughly) and to (k=1).
+      const y = (1 - k) * (1 - k) * L.from[1] + 2 * k * (1 - k) * (2 * top - (L.from[1] + L.to[1]) / 2) + k * k * L.to[1];
+      e.ball.position.set(L.from[0] + (L.to[0] - L.from[0]) * k, y, L.from[2] + (L.to[2] - L.from[2]) * k);
+      if (k >= 1) {
+        e.ball.setEnabled(false);
+        e.ring.setEnabled(false);
+        e.warning = false;
+        e.lob = null;
+        const d = Math.hypot(c.p[0] - L.to[0], c.p[2] - L.to[2]);
+        if (d <= cfg.splashRadius && Math.abs(c.feet - L.to[1]) <= cfg.splashHeight) onMeleeHit(cfg.damage, L.to);
+        onPuddle(L.to, cfg);
+      }
+    }
+    if (e.windup > 0) {
+      e.windup -= c.dt;
+      const k = 1 - Math.max(0, e.windup) / cfg.windup;
+      e.arm.rotation.x = -1.6 * k; // pulled back
+      if (e.windup <= 0) {
+        e.arm.rotation.x = 0;
+        e.cooldown = cfg.cooldown;
+        const from = [e.pos[0], e.pos[1] + e.half[1], e.pos[2]];
+        e.lob = { from, to: e.target, t: 0 };
+        e.ball.position.set(...from);
+        e.ball.setEnabled(true);
+      }
+      return;
+    }
+    keepAway(e, c);
+    if (!e.lob && e.cooldown <= 0 && e.canSee && c.dist <= cfg.maxDistance) {
+      // The ring goes where you're standing now: keep moving and it misses.
+      e.target = [c.p[0], c.feet, c.p[2]];
+      e.windup = cfg.windup;
+      e.warning = true;
+      e.ring.position.set(e.target[0], e.target[1] + 0.06, e.target[2]);
+      e.ring.scaling.set(cfg.splashRadius * 2, 1, cfg.splashRadius * 2);
+      e.ring.setEnabled(true);
+    }
+  }
+
+  /**
+   * Where a Jelly Bouncer can land on a bounce toward you: the farthest spot
+   * along the way (up to hopRange) that enemies can walk on, no more than
+   * hopUp above where it is, with a clear line there. null if there's none.
+   */
+  function bounceSpot(e, c) {
+    const { cfg } = e;
+    const f = flows?.get({ speed: 3 }); // (only for "can enemies stand here?")
+    if (!f) return null;
+    const feetY = e.pos[1] - e.half[1];
+    const [near, far] = cfg.hopRange;
+    const want = Math.min(far, Math.max(near, c.dist));
+    for (let d = want; d >= near; d -= 0.5) {
+      const x = e.pos[0] + c.nx * d;
+      const z = e.pos[2] + c.nz * d;
+      const y = f.floorAt(x, Math.max(feetY, c.feet) + 0.1, z);
+      if (!Number.isFinite(y) || y > feetY + cfg.hopUp || y < feetY - 12) continue;
+      // Its whole body has to land on that same floor (not half on a counter's edge, or in a wall).
+      const k = e.half[0] * 0.95;
+      if ([[k, k], [k, -k], [-k, k], [-k, -k]].some(([ox, oz]) => Math.abs(f.floorAt(x + ox, y + 0.1, z + oz) - y) > 0.05)) continue;
+      // Its whole body has to fit along the way: middle and top.
+      const mid = e.half[1];
+      if (!clearLine([e.pos[0], feetY + mid, e.pos[2]], [x, y + mid, z])) continue;
+      if (!clearLine([e.pos[0], feetY + mid * 1.8, e.pos[2]], [x, y + mid * 1.8, z])) continue;
+      return [x, y, z];
+    }
+    return null;
+  }
+
+  /** Jelly Bouncer: rest, then bounce toward you (a red ring shows where) and land in a shockwave. */
+  function jellyBouncer(e, c) {
+    const { cfg } = e;
+    if (e.hop) {
+      const H = e.hop;
+      H.t += c.dt;
+      const k = Math.min(1, H.t / cfg.flightTime);
+      const top = Math.max(H.from[1], H.to[1]) + cfg.hopHeight;
+      const y = (1 - k) * (1 - k) * H.from[1] + 2 * k * (1 - k) * (2 * top - (H.from[1] + H.to[1]) / 2) + k * k * H.to[1];
+      e.pos[0] = H.from[0] + (H.to[0] - H.from[0]) * k;
+      e.pos[1] = y + e.half[1];
+      e.pos[2] = H.from[2] + (H.to[2] - H.from[2]) * k;
+      e.squish.scaling.set(0.85, 1.25, 0.85);
+      if (k >= 1) {
+        e.hop = null;
+        e.vy = 0;
+        e.grounded = true;
+        e.ring.setEnabled(false);
+        e.warning = false;
+        e.squish.scaling.set(1.4, 0.6, 1.4);
+        e.cooldown = cfg.bounceEvery;
+        // The shockwave: on the ground, near its height, close enough.
+        const dx = c.p[0] - H.to[0];
+        const dz = c.p[2] - H.to[2];
+        const d = Math.hypot(dx, dz);
+        if (d <= cfg.shockRadius && c.grounded && Math.abs(c.feet - H.to[1]) <= cfg.shockHeight) {
+          const ux = d > 1e-3 ? dx / d : c.nx;
+          const uz = d > 1e-3 ? dz / d : c.nz;
+          onSlam(cfg.damage, H.to, [ux * cfg.knockback, cfg.knockUp, uz * cfg.knockback]);
+        }
+      }
+      return;
+    }
+    // Resting: squash back to round.
+    const sq = e.squish.scaling;
+    sq.x += (1 - sq.x) * Math.min(1, c.dt * 6);
+    sq.y += (1 - sq.y) * Math.min(1, c.dt * 6);
+    sq.z = sq.x;
+    e.cooldown -= c.dt;
+    if (e.cooldown > 0 || !e.grounded) return;
+    const to = bounceSpot(e, c);
+    if (!to) {
+      e.cooldown = 0.5; // no clear bounce: try again soon
+      return;
+    }
+    e.hop = { from: [e.pos[0], e.pos[1] - e.half[1], e.pos[2]], to, t: 0 };
+    e.warning = true;
+    e.ring.position.set(to[0], to[1] + 0.06, to[2]);
+    e.ring.scaling.set(cfg.shockRadius * 2, 1, cfg.shockRadius * 2);
+    e.ring.setEnabled(true);
+  }
+
+  /** Fortune Cookie: roll at you and bite; at half health, crack (the warning) and split. */
+  function fortuneCookie(e, c) {
+    const { cfg } = e;
+    if (e.cracking !== undefined) {
+      e.cracking += c.dt;
+      const k = Math.min(1, e.cracking / cfg.crackTime);
+      e.crack.material.emissiveColor = e.crack.material.emissiveColor ?? new Color3();
+      e.crack.material.emissiveColor.set(1 * k, 0.8 * k, 0.2 * k);
+      e.root.rotation.z = Math.sin(e.cracking * 50) * 0.1 * k;
+      if (e.cracking >= cfg.crackTime) {
+        e.warning = false;
+        e.dead = true; // not a kill: its last shard counts as one
+        onSplit(e);
+        remove(e);
+      }
+      return;
+    }
+    const x0 = e.pos[0];
+    const z0 = e.pos[2];
+    melee(e, c);
+    e.wheel.rotation.x += Math.hypot(e.pos[0] - x0, e.pos[2] - z0) / (e.half[1] * 0.9);
+  }
+
+  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, cookieShard: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel, cinnamonSwirl, iceCreamScoop, jellyBouncer, fortuneCookie };
 
   function tick(dt, player) {
     // Yeast Bombs killed by shots and blasts pop now.
@@ -1186,7 +1628,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       }
 
       if (e.frostTime > 0) e.frostTime = Math.max(0, e.frostTime - dt);
-      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: speedOf(e) };
+      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: speedOf(e), grounded: player.state.grounded };
       if (e.cfg.hoverHeight) {
         if (e.awake) e.yaw = Math.atan2(dx, dz);
         creamPuff(e, c);
@@ -1203,8 +1645,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         if (e.dead) continue;
         if (!e.climb) {
           // (No gravity on a ladder.)
-          if (!e.flight) slideOnIce(e, x0, z0, dt);
-          fall(e, dt);
+          if (!e.flight && !e.hop) slideOnIce(e, x0, z0, dt);
+          if (!e.hop) fall(e, dt); // a Jelly Bouncer in the air follows its own arc
           if (e.flight && e.grounded && e.flight.time > 0.1) e.flight = null; // landed
         }
       }

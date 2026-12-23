@@ -22,8 +22,8 @@ for (const file of files) {
     const count = (type) => level.things.filter((t) => t.type === type).length + allCells.filter((c) => c === type).length;
     const swarmSize = CONFIG.sprinkle.groupSize;
     const n = (type, one, many = `${one}s`) => `${count(type)} ${count(type) === 1 ? one : many}`;
-    // Each Sprinkle Swarm is groupSize enemies.
-    const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length + count('sprinkleSwarm') * (swarmSize - 1);
+    // Each Sprinkle Swarm is groupSize enemies, and each Fortune Cookie its shards.
+    const enemies = level.things.filter((t) => ENEMY_TYPES.includes(t.type)).length + count('sprinkleSwarm') * (swarmSize - 1) + count('fortuneCookie') * (CONFIG.fortuneCookie.shards - 1);
     if (problems.length) {
       failed = true;
       console.log(`✗ ${file} (${level.name})`);
@@ -33,7 +33,7 @@ for (const file of files) {
         `✓ ${file} (${level.name}): ${level.width}×${level.height} cells, ` +
           `${count('moldyDough')} Moldy Dough, ${n('crumbSpitter', 'Crumb Spitter')}, ${n('yeastBomb', 'Yeast Bomb')}, ` +
           `${n('staleLoaf', 'Stale Loaf', 'Stale Loaves')}, ${n('sprinkleSwarm', 'Sprinkle Swarm')} (${count('sprinkleSwarm') * swarmSize} sprinkles), ` +
-          `${n('creamPuff', 'Cream Puff')}, ${n('pretzelRoller', 'Pretzel Roller')}, ${n('waffleGuard', 'Waffle Guard')}, ${n('sourdoughStarter', 'Sourdough Starter')}, ${n('popcornKernel', 'Popcorn Kernel')} (${enemies} enemies), ` +
+          `${n('creamPuff', 'Cream Puff')}, ${n('pretzelRoller', 'Pretzel Roller')}, ${n('waffleGuard', 'Waffle Guard')}, ${n('sourdoughStarter', 'Sourdough Starter')}, ${n('popcornKernel', 'Popcorn Kernel')}, ${n('cinnamonSwirl', 'Cinnamon Swirl')}, ${n('iceCreamScoop', 'Ice Cream Scoop')}, ${n('jellyBouncer', 'Jelly Bouncer')}, ${n('fortuneCookie', 'Fortune Cookie')} (${enemies} enemies), ` +
           `${count('checkpoint')} checkpoints, ${count('donut')} donuts, ${count('ammo')} ammo, ${count('bomb')} Cherry Bombs, ${n('door', 'door')} ` +
           `(${level.doors.filter((d) => d.lock).length} locked), ${n('key', 'key')}, ` +
           `${level.secrets.length} secret${level.secrets.length === 1 ? '' : 's'}${level.secrets.some((s) => s.switch) ? ` (${level.secrets.filter((s) => s.switch).map((s) => s.n).join(', ')} with a switch)` : ''}`,

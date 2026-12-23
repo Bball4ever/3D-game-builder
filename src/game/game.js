@@ -15,6 +15,7 @@ import { createSplats } from './splats.js';
 import { createParticles } from './particles.js';
 import { createEnemies } from './enemies.js';
 import { createCrumbs } from './projectiles.js';
+import { createPuddles } from './puddles.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
@@ -45,6 +46,8 @@ export function createGame({ scene, input, hud, menu }) {
   scene.activeCamera = player.camera;
   const guns = createGuns(scene, player.camera);
   const crumbs = createCrumbs(scene);
+  const puddles = createPuddles(scene);
+  let icingTime = 0; // seconds left of a Cinnamon Swirl's sticky slow
   const pickups = createPickups(scene);
   const rockets = createRockets(scene, {
     onExplode: (point, stats) => {
@@ -138,7 +141,39 @@ export function createGame({ scene, input, hud, menu }) {
       }
       particles.burst('bit_flour', center, 8, { speed: 4, up: 3, gravity: 3, size: 0.6 });
     },
+    onIcing: (damage, from) => {
+      damagePlayer(damage, from);
+      icingTime = CONFIG.cinnamonSwirl.slowTime; // a new hit starts it again; it never adds up
+    },
+    onPuddle: (point) => {
+      puddles.spawn(point);
+      particles.burst('bit_flour', [point[0], point[1] + 0.3, point[2]], 6, { speed: 3, up: 2, gravity: 3, size: 0.6 });
+    },
+    onSplit: (cookie) => {
+      // Its shards: awake, and they drop nothing on their own. The last one
+      // to die counts as the cookie's kill (its coins and its map id).
+      const n = cookie.cfg.shards;
+      const feetY = cookie.pos[1] - cookie.half[1];
+      const shared = { cookie, left: n };
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const s = enemies.spawn('cookieShard', [cookie.pos[0] + Math.sin(a) * 0.5, feetY, cookie.pos[2] + Math.cos(a) * 0.5], { awake: true });
+        s.split = shared;
+        s.noDrops = true;
+      }
+      particles.burst('bit_crumb', cookie.pos, 10, { speed: 4, up: 3 });
+    },
     onKilled: (e, { drops = true } = {}) => {
+      if (e.split) {
+        // A cookie shard: the last one pays out for the whole cookie.
+        if (--e.split.left > 0) return;
+        const c = e.split.cookie;
+        if (c.id) lvl.deadIds.add(c.id);
+        const [min, max] = c.cfg.coins;
+        const n = !paysCoins() ? 0 : min + Math.floor(Math.random() * (max - min + 1));
+        for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
+        return;
+      }
       if (e.id) lvl.deadIds.add(e.id);
       if (!drops || e.noDrops) return; // a Yeast Bomb that popped on its own, or dough the boss called in
       const [min, max] = e.cfg.coins;
@@ -482,6 +517,8 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds = new Set(lvl.savedDeadIds);
     lvl.keys = new Set(lvl.savedKeys);
     crumbs.clear();
+    puddles.clear();
+    icingTime = 0;
     rockets.clear();
     bombs.clear();
     throwState.hold = null;
@@ -1002,6 +1039,11 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.screen) return;
     hazards.tick(dt, player, enemies);
     if (run.screen) return;
+    // Scoop puddles add to grease spills (they never wipe one out; ice is still slicker).
+    if (puddles.tick(dt, player)) player.state.onGrease = true;
+    // A Cinnamon Swirl's sticky slow (slows never stack: the strongest wins).
+    icingTime = Math.max(0, icingTime - dt);
+    player.state.slows.icing = icingTime > 0 ? CONFIG.cinnamonSwirl.slow : 1;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
@@ -1164,6 +1206,9 @@ export function createGame({ scene, input, hud, menu }) {
     enemies,
     crumbs,
     pickups,
+    puddles,
+    /** For tests: seconds left of the Cinnamon Swirl slow. */
+    icing: () => icingTime,
     guns,
     rockets,
     bombs,
