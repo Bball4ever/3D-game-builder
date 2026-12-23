@@ -15,15 +15,16 @@ concurrency:
 
 jobs:
   test:
-    # The suite is split across 2 machines to finish sooner. Each one builds
-    # the game, starts one preview server and runs half the tests.
-    name: Tests (part ${{ matrix.shard }} of 2)
+    # The suite is split across 4 machines to finish sooner. Each one builds
+    # the game, starts one preview server and runs a quarter of the tests,
+    # one at a time (see workers in playwright.config.js).
+    name: Tests (part ${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +37,7 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Playwright tests
-        run: npx playwright test --shard=${{ matrix.shard }}/2
+        run: npx playwright test --shard=${{ matrix.shard }}/4
       - name: Show the page snapshot of each failed test
         if: failure()
         run: for f in test-results/*/error-context.md; do [ -f "$f" ] && { echo "=== $f"; cat "$f"; }; done; true

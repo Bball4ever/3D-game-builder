@@ -10,8 +10,11 @@ export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
   // Each game page takes 2-3 GB in headless Chromium: 2 at a time fits a
-  // 16 GB machine (GitHub's runners and this one).
-  workers: 2,
+  // 16 GB machine. With no graphics card the processor draws every frame,
+  // so on GitHub's slower machines two pages at once starve each other (the
+  // game's time falls behind and clicks wait on the page). There each machine
+  // runs one test at a time, and the suite is split across 4 machines instead.
+  workers: CI ? 1 : 2,
   // Retries are per file: only the timing-sensitive ones ask for one (see tests/README.md).
   retries: 0,
   timeout: 120_000,
