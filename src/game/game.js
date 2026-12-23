@@ -315,7 +315,9 @@ export function createGame({ scene, input, hud, menu }) {
     const killed = enemies.damage(e, amount);
     if (killed) killSplat(e, gunId);
     // Show stats: a damage number (orange for hazards) and a health bar from now on.
-    if (getShowStats()) statsOverlay.hit(e, Math.min(amount, Math.max(0, before)), { ...info, killed, hazard: gunId === 'hazard' || info.hazard });
+    // (Only what it really took: a Fortune Cookie stops at half health until it cracks.)
+    const dealt = Math.max(0, Math.min(amount, before - Math.max(0, e.health)));
+    if (getShowStats()) statsOverlay.hit(e, dealt, { ...info, killed, hazard: gunId === 'hazard' || info.hazard });
     return killed;
   }
 

@@ -50,7 +50,7 @@ window.__bot = (() => {
   function reset(seed) {
     rng = seed;
     Object.assign(s, { field: g.bot.field(6), fieldFor: null, target: null, retarget: 0, dodge: 0, pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: g.run.health });
-    g.__press.add('gun2');
+    g.guns.select(1);
   }
   // Warnings it can react to: [key, enemy] for each attack about to happen.
   function warnings() {
@@ -118,7 +118,7 @@ window.__bot = (() => {
   function step() {
     const held = new Set();
     if (g.run.screen === 'gift') g.run.screen = null;
-    if (g.run.screen === 'dead') { s.deaths++; g.respawn(); s.skip.clear(); s.hp = g.run.health; g.__press.add('gun2'); s.target = null; }
+    if (g.run.screen === 'dead') { if (window.__botLog) window.__botLog.push({ t: +s.time.toFixed(1), at: P().map((v) => +v.toFixed(0)), near: g.enemies.list.filter((x) => flat(x.pos, P()) < 8).map((x) => x.type), gun: g.guns.active?.id }); s.deaths++; g.respawn(); s.skip.clear(); s.hp = g.run.health; g.guns.select(1); s.target = null; }
     if (g.run.screen) return;
     s.time += H;
     s.retarget -= H;
@@ -130,7 +130,9 @@ window.__bot = (() => {
     if (!s.target) { if (!alive().some((e) => !s.skip.has(e))) s.done = true; g.__held = held; g.update(H); return; }
     const e = s.target;
     if (e === s.chasing) s.chase += H; else { s.chasing = e; s.chase = 0; }
-    if (s.chase > 90 && !e.donut) { s.skip.add(e); s.target = null; s.skipped = (s.skipped ?? 0) + 1; g.__held = held; g.update(H); return; }
+    // No way there and out of sight for 8 s (up on a counter, say): leave it.
+    if (!e.donut && !sees(e) && !s.field.next(p[0], feet(), p[2])) s.noWay = (s.noWay ?? 0) + H; else s.noWay = 0;
+    if ((s.chase > 90 || s.noWay > 8) && !e.donut) { s.skip.add(e); s.target = null; s.skipped = (s.skipped ?? 0) + 1; g.__held = held; g.update(H); return; }
     // Warnings: notice it (70%), react 0.4 s later for 0.7 s.
     for (const [k, w] of warnings()) {
       if (s.seen.has(k)) continue;
@@ -156,9 +158,9 @@ window.__bot = (() => {
     if (s.dodge > 0) {
       s.dodge -= H;
       move(s.dodgeDir, held);
-    } else if (fighting && d < 6) {
+    } else if (fighting && d < (g.guns.active.id === 'shotgun' ? 3 : 6)) {
       move([(p[0] - e.pos[0]) / d, (p[2] - e.pos[2]) / d], held);
-    } else if (fighting && d < 14) {
+    } else if (fighting && d < (g.guns.active.id === 'shotgun' ? 8 : 14)) {
       s.strafeT -= H;
       if (s.strafeT <= 0) { s.strafe = -s.strafe; s.strafeT = 1 + rand(); }
       const dx = (e.pos[0] - p[0]) / d, dz = (e.pos[2] - p[2]) / d;
@@ -228,11 +230,12 @@ for (const n of LEVELS) {
         g.run.screen = null;
       });
       await p.evaluate(BRAIN);
+      if (process.env.BOT_DEBUG) await p.evaluate(() => (window.__botLog = []));
       await p.evaluate((seed) => window.__bot.reset(seed), 1000 + n * 97 + run * 7919);
       let r;
       do {
         r = await p.evaluate(() => window.__bot.play(1200));
-        if (process.env.BOT_DEBUG) console.log(JSON.stringify(r));
+        if (process.env.BOT_DEBUG) console.log(JSON.stringify(r), JSON.stringify(await p.evaluate(() => (window.__botLog ?? []).splice(0))));
       } while (!r.done);
       delete r.dbg;
       const row = { level: n, run: run + 1, cleared: r.left === 0, ...r };

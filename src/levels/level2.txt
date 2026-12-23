@@ -9,6 +9,8 @@
 //   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
 //   t  Pretzel Roller (coils, then rolls at you in a straight line)   W  Waffle Guard (shield blocks shots from the front)
 //   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   r  Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon)   p  Ice Cream Scoop (a pink ring shows where it lobs; slippery puddle)
+//   v  Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) x  Fortune Cookie (cracks at half health, splits into 3 shards)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -56,11 +58,11 @@
 // Check your map with: npm run check-levels
 
 name: The Counters
-par: 170, bonus 15
+par: 185, bonus 15
 
 ########################################
 #...............................U......#
-#..j..u.m...m..*.C.......m.....m.u.....#
+#..j..u.m...m..*.C.......m.....x.u.....#
 #...................m..................#
 #..t........B..........................#
 #...........B..............d........o..#
@@ -72,7 +74,7 @@ par: 170, bonus 15
 #......................................#...#
 #.......................s.....f........1.$.#
 #...............m.*..X.................#...#
-#......H....m.......a................m.#####
+#......H....v.......a................r.#####
 #....######............m...............#
 #....#....#.......m.................s..#
 #....#.a..J........L...................#

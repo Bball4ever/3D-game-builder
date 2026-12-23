@@ -10,7 +10,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: 'bot.spec.js',
   workers: 1,
-  timeout: 0,
+  timeout: 600_000, // a run that hangs is dropped after 10 minutes
   reporter: 'list',
   // The preview server runs from the project folder.
   webServer: { ...base.webServer, cwd: fileURLToPath(new URL('../..', import.meta.url)) },

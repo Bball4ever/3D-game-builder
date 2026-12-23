@@ -29,7 +29,7 @@ test('stops on death, the shop and pause; keeps counting after Try Again', async
   await play(p);
   await calm(p);
   await counts(p);
-  await expect(p.locator('#parTimer')).toContainText('/ par 2:00');
+  await expect(p.locator('#parTimer')).toContainText('/ par 2:15');
   await p.evaluate(() => {
     const g = window.game;
     g.run.armor = 0;
@@ -86,7 +86,7 @@ test('par bonus: +10 under par, none over it', async ({ game: p }) => {
     }, late);
   await finish(false);
   await expect(p.locator('#completePanel')).toBeVisible();
-  await expect(p.locator('#completePar')).toHaveText('2:00');
+  await expect(p.locator('#completePar')).toHaveText('2:15');
   await expect(p.locator('#completeBonus')).toHaveText('+10');
   await expect(p.locator('#completeLevelCoins')).toHaveText('10');
   await startClick(p, '#nextLevelBtn');
