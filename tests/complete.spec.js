@@ -1,5 +1,5 @@
 // Level Complete: the shop there, Next Level, and the gun pick.
-import { test, expect, play, menuClick } from './helpers.js';
+import { test, expect, play, menuClick, sendInput } from './helpers.js';
 
 async function finish(p) {
   await p.evaluate(() => {
@@ -52,19 +52,14 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(2);
   expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`))).toEqual(['pistol:15/null', 'whisk:40/110']);
   expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toBe('whisk');
-  // The wheel swaps between the two carried guns. (Input only counts while
-  // the mouse is locked, which comes and goes headless: turn it on directly.)
-  await p.evaluate(() => {
-    window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
-    window.game.input._setEnabled(true);
-  });
-  const active = () => p.evaluate(() => window.game.guns.active.id);
-  // Each notch, down or up, swaps to the other carried gun.
+  // The wheel swaps between the two carried guns: each notch, down or up,
+  // goes to the other one.
+  let gun = await p.evaluate(() => window.game.guns.active.id);
+  expect(['pistol', 'whisk']).toContain(gun);
   for (const dy of [100, 100, -100, -100]) {
-    const before = await active();
-    expect(['pistol', 'whisk']).toContain(before);
-    await p.mouse.wheel(0, dy);
-    await expect.poll(active).toBe(before === 'pistol' ? 'whisk' : 'pistol');
-    await p.waitForTimeout(300);
+    const next = await sendInput(p, [{ wheel: dy }]);
+    expect(next).toBe(gun === 'pistol' ? 'whisk' : 'pistol');
+    gun = next;
   }
 });
+

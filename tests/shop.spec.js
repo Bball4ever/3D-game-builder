@@ -1,6 +1,6 @@
 // The shop (on the death screen), the gun pick on Try Again, gun switching,
 // saving, and Reset Progress.
-import { test, expect, play, menuClick } from './helpers.js';
+import { test, expect, play, menuClick, sendInput } from './helpers.js';
 
 const rows = (p) =>
   p.$$eval('#shopList .shop-item', (els) => els.map((e) => `${e.querySelector('.name').textContent} | ${e.querySelector('button').textContent}${e.querySelector('button').disabled ? ' (disabled)' : ''}`));
@@ -67,15 +67,10 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   await expect(p.locator('#armorBox')).toBeVisible();
   await expect(p.locator('#armorText')).toHaveText('50');
   // Switching guns with number keys and the wheel.
-  const active = () => p.evaluate(() => window.game.guns.active.id);
-  await p.keyboard.press('Digit2');
-  await expect.poll(active).toBe('shotgun');
-  await p.keyboard.press('Digit1');
-  await expect.poll(active).toBe('pistol');
-  await p.mouse.wheel(0, 100);
-  await expect.poll(active).toBe('shotgun');
-  await p.mouse.wheel(0, -100);
-  await expect.poll(active).toBe('pistol');
+  expect(await sendInput(p, [{ key: 'Digit2' }])).toBe('shotgun');
+  expect(await sendInput(p, [{ key: 'Digit1' }])).toBe('pistol');
+  expect(await sendInput(p, [{ wheel: 100 }])).toBe('shotgun');
+  expect(await sendInput(p, [{ wheel: -100 }])).toBe('pistol');
   // Saved across a reload.
   await p.reload();
   await p.waitForFunction(() => window.game?.update);

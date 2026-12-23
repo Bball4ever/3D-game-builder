@@ -48,7 +48,13 @@ export function freezeSim(p) {
     g.engine.stopRenderLoop();
     g.__held = new Set();
     g.__press = new Set();
+    // The game only runs while input is on, and the browser's mouse-lock
+    // event switches it on or off whenever it arrives. A late one (from the
+    // Play click) could switch it off partway through a test and drop steps,
+    // so once a test has taken over, the game always sees input as on.
+    // (The menu still reacts to the lock events as usual.)
     g.input._setEnabled?.(true);
+    Object.defineProperty(g.input, 'enabled', { get: () => true, configurable: true });
     g.input.isDown = (a) => g.__held.has(a);
     g.input.pressed = (a) => {
       if (g.__press.has(a)) {
@@ -151,4 +157,31 @@ export async function menuClick(p, selector) {
   await expect.poll(() => p.evaluate(() => document.pointerLockElement === null && !document.getElementById('menu').classList.contains('hidden'))).toBe(true);
   await expect(p.locator(selector)).toBeVisible();
   await p.click(selector);
+}
+
+/**
+ * Send real key or wheel events to the game's own input handlers, then step
+ * the game by hand. This tests the real controls without waiting on frames
+ * from a busy machine (a Playwright key press or wheel waits for the page to
+ * draw, which can take very long on a slow test machine). Stops the render
+ * loop; events are like { key: 'Digit2' } or { wheel: 100 }.
+ */
+export function sendInput(p, events, steps = 20) {
+  return p.evaluate(
+    ([events, steps]) => {
+      const g = window.game;
+      g.engine.stopRenderLoop();
+      g.input._setEnabled(true);
+      for (const e of events) {
+        if (e.key) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: e.key, bubbles: true }));
+          window.dispatchEvent(new KeyboardEvent('keyup', { code: e.key, bubbles: true }));
+        }
+        if (e.wheel) window.dispatchEvent(new WheelEvent('wheel', { deltaY: e.wheel, bubbles: true, cancelable: true }));
+        for (let i = 0; i < steps; i++) g.update(1 / 60);
+      }
+      return g.guns.active.id;
+    },
+    [events, steps],
+  );
 }
