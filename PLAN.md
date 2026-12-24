@@ -335,9 +335,9 @@ Split into 3 parts, each its own PR.
 - If a part's plan gets too big for one PR, split it in two, like you did with B1 and B2.
 
 Rules for all parts:
-- Only use free models and textures whose license lets me use them in a game I share. CC0 is best, like Kenney, Quaternius, Kay Lousberg, Poly Haven and ambientCG. List every one with its license in the README.
-- Only put the models I actually use in the repo, not whole packs, as small glb files.
-- If you can't download a pack from the session, tell me exactly which zips to download and I'll upload them.
+- Every model and texture is built in code. No downloaded models, textures or packs.
+- Shapes are built from simple pieces (spheres, boxes, cylinders and curves), merged and reused with instances.
+- Textures like tile, wood, steel, sprinkles and frosting are drawn in code once, kept small, and shared.
 - Models only change the looks. Hit boxes, center hit zones, sizes, speeds and pathfinding stay the same. Each model is scaled to fit its hit box, so what I see is what I hit.
 - If a model fails to load, the simple shape shows instead.
 - Build the models so the Step 24 holiday skins can change their colors and add things like hats.
@@ -346,21 +346,20 @@ Rules for all parts:
 - Use instances for repeated models and keep everything Chromebook friendly.
 
 ### Step 22 part 1: Enemies and bosses
-- First, make a list of every enemy and boss and which free food model it would use. A recolor or small change counts, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan.
-- If any enemy or boss has no good match, build all the enemies and bosses in code instead, so they all match.
+- First, make a list of every enemy and boss and how its shape will be built, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan, and a screenshot of each one in the checks.
 - Every enemy gets cartoon eyes and an angry mouth, made in code.
 - Movement is squash, stretch and bounce done in code: hops when they walk, a squish when they get hit, a wind up before attacks, and a splat when they die. No real animations.
 - Boss warnings and attack tells stay as easy to see as they are now.
 
 ### Step 22 part 2: Guns, hands and pickups
-- Guns are toy blasters from Kenney's Blaster Kit with bakery parts added, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
+- Guns are toy blasters built in code with bakery parts, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
 - Oven mitt hands hold the gun.
 - The rolling pin smack gets a real rolling pin.
 - Pickups get models: donuts, ammo, Cherry Bombs, coins, keys and the secret recipe. They still glow or spin so they're easy to spot.
 
 ### Step 22 part 3: The kitchen, textures and shadows
 - Kitchen stuff gets models: stoves, ovens, fridges, freezers, counters, shelves, mixers, ladders, toaster pads, pressure cookers and doors.
-- Real textures on walls, floors and counters, like tile, wood and steel, kept small so they load fast.
+- Textures drawn in code on walls, floors and counters, like tile, wood and steel, kept small so they're quick to make.
 - Secret walls still blend in like they do now, with the same subtle hint.
 - Hazards stay easy to read, like a stove that's on looking different from one that's off.
 - Shadows from one main light, kept cheap. They start off, and I'll turn them on to test them on my Chromebook.
