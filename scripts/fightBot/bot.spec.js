@@ -131,7 +131,9 @@ window.__bot = (() => {
     s.retarget -= H;
     const p = P();
     if (!s.target || s.target.dead || s.retarget <= 0 || (s.target.donut && !(g.pickups.live ?? []).includes(s.target.donut))) {
+      const was = s.target;
       s.target = pickTarget();
+      if (s.target !== was) s.noWay = 0; // (each target gets its own 8 s)
       s.retarget = 0.5;
     }
     if (!s.target) { if (!alive().some((e) => !s.skip.has(e))) s.done = true; g.__held = held; g.update(H); return; }
