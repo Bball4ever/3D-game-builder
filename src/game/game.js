@@ -1641,6 +1641,8 @@ export function createGame({ scene, input, hud, menu }) {
     /** For tests: seconds left of the Cinnamon Swirl slow. */
     icing: () => icingTime,
     guns,
+    /** For tests and bots: is the smack ready, and seconds until it is. */
+    smackInfo,
     rockets,
     bombs,
     throwState,

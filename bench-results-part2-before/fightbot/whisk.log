@@ -1,0 +1,53 @@
+
+Running 20 tests using 2 workers
+
+{"level":5,"run":1,"cleared":true,"done":true,"time":240.5,"deaths":1,"lost":230,"assists":5,"left":0,"skipped":0,"hurtBy":{"creamPuff":17,"staleLoaf":132,"sprinkle":8,"other":73}}
+  ✓   2 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 1 (25.1s)
+{"level":2,"run":1,"cleared":false,"done":true,"time":600,"deaths":1,"lost":169,"assists":2,"left":11,"skipped":1,"hurtBy":{"other":20,"moldyDough":146,"sprinkle":3}}
+  ✓   1 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 1 (26.9s)
+{"level":5,"run":2,"cleared":true,"done":true,"time":134.9,"deaths":0,"lost":46,"assists":2,"left":0,"skipped":0,"hurtBy":{"other":8,"staleLoaf":37}}
+  ✓   3 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 2 (19.2s)
+{"level":2,"run":2,"cleared":false,"done":true,"time":600,"deaths":1,"lost":137,"assists":1,"left":24,"skipped":1,"hurtBy":{"other":58,"moldyDough":59,"jellyBouncer":20}}
+  ✓   4 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 2 (37.2s)
+{"level":5,"run":3,"cleared":true,"done":true,"time":120.4,"deaths":0,"lost":104,"assists":3,"left":0,"skipped":0,"hurtBy":{"waffleGuard":7,"sourdoughStarter":5,"moldyDough":13,"other":70,"staleLoaf":10}}
+  ✓   5 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 3 (19.9s)
+{"level":5,"run":4,"cleared":true,"done":true,"time":126.1,"deaths":0,"lost":3,"assists":2,"left":0,"skipped":0,"hurtBy":{"sprinkle":3}}
+  ✓   7 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 4 (34.2s)
+{"level":5,"run":5,"cleared":true,"done":true,"time":117.8,"deaths":0,"lost":120,"assists":2,"left":0,"skipped":0,"hurtBy":{"waffleGuard":7,"other":28,"pretzelRoller":20,"staleLoaf":30,"moldyDough":10,"sprinkle":15,"crumbSpitter":10}}
+  ✓   8 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 5 (17.6s)
+{"level":2,"run":3,"cleared":false,"done":true,"time":600,"deaths":0,"lost":83,"assists":1,"left":10,"skipped":0,"hurtBy":{"sprinkle":6,"popcornKernel":61,"moldyDough":3,"pretzelRoller":4,"other":10}}
+  ✓   6 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 3 (1.0m)
+{"level":5,"run":6,"cleared":true,"done":true,"time":127.7,"deaths":0,"lost":25,"assists":2,"left":0,"skipped":0,"hurtBy":{"crumbSpitter":3,"staleLoaf":5,"cinnamonSwirl":17}}
+  ✓   9 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 6 (17.8s)
+{"level":5,"run":7,"cleared":true,"done":true,"time":130.7,"deaths":0,"lost":20,"assists":2,"left":0,"skipped":0,"hurtBy":{"crumbSpitter":3,"staleLoaf":17}}
+  ✓  11 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 7 (19.2s)
+{"level":2,"run":4,"cleared":false,"done":true,"time":600,"deaths":0,"lost":13,"assists":2,"left":13,"skipped":1,"hurtBy":{"moldyDough":2,"pretzelRoller":1,"other":10}}
+  ✓  10 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 4 (49.6s)
+{"level":5,"run":8,"cleared":true,"done":true,"time":108.8,"deaths":0,"lost":70,"assists":0,"left":0,"skipped":0,"hurtBy":{"other":22,"moldyDough":49}}
+  ✓  12 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 8 (22.9s)
+{"level":5,"run":9,"cleared":true,"done":true,"time":126.6,"deaths":0,"lost":45,"assists":2,"left":0,"skipped":0,"hurtBy":{"crumbSpitter":3,"other":17,"cinnamonSwirl":25}}
+  ✓  14 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 9 (21.3s)
+{"level":2,"run":5,"cleared":false,"done":true,"time":600,"deaths":5,"lost":536,"assists":4,"left":25,"skipped":1,"hurtBy":{"moldyDough":404,"other":57,"jellyBouncer":72,"sprinkle":3,"yeastBomb":0}}
+  ✓  13 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 5 (27.4s)
+{"level":5,"run":10,"cleared":true,"done":true,"time":119,"deaths":0,"lost":35,"assists":3,"left":0,"skipped":0,"hurtBy":{"other":35}}
+
+Fight bot (whisk): 10 runs per level
+Level | Cleared | Deaths (avg) | Health lost (avg) | Time (avg s) | Enemies left (avg) | Assists
+5 | 10/10 | 0.1 | 69.8 | 135.2 | 0.0 | 2.3
+  ✓  15 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 5, run 10 (21.7s)
+{"level":2,"run":6,"cleared":false,"done":true,"time":600,"deaths":5,"lost":655,"assists":5,"left":5,"skipped":3,"hurtBy":{"moldyDough":228,"crumbSpitter":20,"jellyBouncer":60,"sprinkle":0,"other":220,"staleLoaf":82,"pretzelRoller":44,"popcornKernel":0}}
+  ✓  16 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 6 (23.4s)
+{"level":2,"run":7,"cleared":false,"done":true,"time":600,"deaths":0,"lost":61,"assists":1,"left":12,"skipped":3,"hurtBy":{"sprinkle":6,"moldyDough":45,"other":10}}
+  ✓  17 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 7 (54.3s)
+{"level":2,"run":8,"cleared":false,"done":true,"time":600,"deaths":1,"lost":146,"assists":1,"left":28,"skipped":3,"hurtBy":{"jellyBouncer":40,"other":18,"moldyDough":78,"crumbSpitter":10}}
+  ✓  18 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 8 (24.8s)
+{"level":2,"run":9,"cleared":false,"done":true,"time":600,"deaths":4,"lost":468,"assists":2,"left":24,"skipped":2,"hurtBy":{"moldyDough":343,"popcornKernel":38,"other":20,"creamPuff":25,"jellyBouncer":42}}
+  ✓  19 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 9 (18.9s)
+{"level":2,"run":10,"cleared":false,"done":true,"time":600,"deaths":4,"lost":470,"assists":3,"left":12,"skipped":7,"hurtBy":{"other":56,"moldyDough":218,"fortuneCookie":72,"staleLoaf":55,"crumbSpitter":15,"pretzelRoller":36,"yeastBomb":10,"sprinkle":9}}
+
+Fight bot (whisk): 10 runs per level
+Level | Cleared | Deaths (avg) | Health lost (avg) | Time (avg s) | Enemies left (avg) | Assists
+2 | 0/10 | 2.1 | 273.8 | 600.0 | 16.4 | 2.2
+  ✓  20 [chromium] › scripts/fightBot/bot.spec.js:235:5 › level 2, run 10 (19.9s)
+
+  20 passed (5.7m)

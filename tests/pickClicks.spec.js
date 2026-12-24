@@ -89,29 +89,45 @@ test('Play on the Main Menu: a click on a new gun takes slot 2, and Start carrie
   expect(await saved(p)).toEqual(['whisk', 'sniper']);
 });
 
-test('Next Level, World Select, Next World and Play Again: the same clicks work', async ({ game: p }) => {
+// (Each way in is its own test: all of them in one test ran close to the
+// 2-minute test limit on GitHub's slower machines.)
+test('Next Level: the same clicks work', async ({ game: p }) => {
   await load(p);
   await realClick(p, '#playBtn');
   await pickNewAndStart(p);
-  // Next Level, on Level Complete.
   await finish(p);
   await realClick(p, '#nextLevelBtn');
   await pickNewAndStart(p);
   expect(await p.evaluate(() => window.game.lvl.index)).toBe(1);
-  // World Select's Play.
+});
+
+test("World Select's Play: the same clicks work", async ({ game: p }) => {
+  await load(p);
+  await realClick(p, '#playBtn');
+  await pickNewAndStart(p);
   await p.evaluate(() => document.exitPointerLock());
   await realClick(p, '#pauseMainMenuBtn');
   await realClick(p, '#leaveYesBtn');
   await realClick(p, '#worldsBtn');
   await realClick(p, '.world-row[data-world="0"] button');
   await pickNewAndStart(p);
-  // Next World, on World Cleared (World 1's last level).
+});
+
+test('Next World, on World Cleared (World 1\'s last level): the same clicks work', async ({ game: p }) => {
+  await load(p);
+  await realClick(p, '#playBtn');
+  await pickNewAndStart(p);
   await p.evaluate(() => window.game.startLevel(2));
   await finish(p);
   await realClick(p, '#nextWorldBtn');
   await pickNewAndStart(p);
   expect(await p.evaluate(() => window.game.lvl.index)).toBe(3);
-  // Play Again, on the win screen (the last level).
+});
+
+test('Play Again, on the win screen (the last level): the same clicks work', async ({ game: p }) => {
+  await load(p);
+  await realClick(p, '#playBtn');
+  await pickNewAndStart(p);
   await p.evaluate(() => window.game.startLevel(5));
   await finish(p);
   await realClick(p, '#playAgainBtn');

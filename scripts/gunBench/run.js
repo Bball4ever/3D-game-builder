@@ -1,9 +1,17 @@
 // Runs the gun bench in a page: loads a setup once, then plays seeded runs.
 // Used by bench.spec.js (the full bench) and tests/gunBench.spec.js (a quick check).
+//
+// A loadout is what the bot carries (it always has the rolling pin smack too):
+// - 'shotgun' (one gun): that gun, with the Pistol as its backup for when it runs dry;
+// - ['shotgun', 'whisk'] (a pair): it uses whichever gun suits the distance;
+// - 'smack': smack only (it carries the Pistol but never shoots).
 import { SETUPS } from './setups.js';
 import { AIM_SRC } from './aim.js';
+import { CONFIG } from '../../src/config.js';
 
 const UP = { damage: 3, fireRate: 3, ammo: 3, reload: 3, accuracy: 3 };
+const SMACK_RANGE = CONFIG.smack.range;
+const SMACK_LEVELS = CONFIG.smack.upgrade.prices.length;
 
 /** The bench bot, run inside the page. */
 const BRAIN = `
@@ -42,7 +50,8 @@ window.__bench = (() => {
   function reset(setup, gun, seed, cap) {
     rng = seed;
     grng = (seed * 31 + 7) % 2147483647;
-    s = { setup, gun, cap, time: 0, dmg: 0, bossDmg: 0, lost: 0, selfLost: 0, deaths: 0, switches: 0, shots: 0, clickT: 0, tracks: new Map(),
+    const mode = gun === 'smack' ? 'smack' : Array.isArray(gun) ? 'pair' : 'backup';
+    s = { setup, gun, mode, cap, smacks: 0, smackAt: null, smackSkip: 0, lastSwitch: -9, time: 0, dmg: 0, bossDmg: 0, lost: 0, selfLost: 0, deaths: 0, switches: 0, shots: 0, clickT: 0, tracks: new Map(),
       wave: 0, stuck: 0, assists: 0, lastP: null, done: false, cleared: false, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null, pending: [], seen: new Set(), field: null, fieldFor: null, last: new Map() };
     g.run.screen = null;
     if (setup.boss) {
@@ -60,15 +69,60 @@ window.__bench = (() => {
       spawnAll(setup.enemies ?? setup.waves[0], setup.kind !== 'job');
     }
     g.run.armor = 0;
-    g.guns.select(1);
+    g.guns.select(mode === 'backup' && g.guns.carried.length > 1 ? 1 : 0);
     s.field = g.bot.field(6);
     s.startAmmo = ammoLeft();
     for (const e of targets()) s.last.set(e, e.health);
   }
 
+  /** Ammo left in the guns that use it (not the Pistol). */
   function ammoLeft() {
-    const c = g.guns.carried[1];
-    return c ? c.mag + (c.reserve ?? 0) : 0;
+    let n = 0;
+    for (const c of g.guns.carried) if (c && c.id !== 'pistol') n += c.mag + (c.reserve ?? 0);
+    return n;
+  }
+  const hasAmmo = (c) => c.stats.returns || c.reserve === null || c.mag + (c.reserve ?? 0) > 0;
+
+  /** With a pair: the gun that suits distance d best (inside its fighting distance), if it's worth switching to. */
+  function pickPairGun(d) {
+    const cs = g.guns.carried;
+    const off = (c) => (hasAmmo(c) ? Math.max(0, PLAY[c.id].near - d, d - PLAY[c.id].far) : 999);
+    const cur = g.guns.active.slot;
+    const other = 1 - cur;
+    if (!cs[other]) return;
+    const a = off(cs[cur]), b = off(cs[other]);
+    // Switch when the other gun fits clearly better (by 2 m, or this one is empty), at most once a second.
+    if ((b + 2 < a || (a >= 999 && b < 999)) && s.time - s.lastSwitch > 1) { g.guns.select(other); s.lastSwitch = s.time; s.switches++; }
+  }
+
+  /** The bounding-box gap from your eyes to a target, flat. */
+  const gap = (e) => Math.max(0, flat(e.pos, eye()) - (e.half?.[0] ?? 0.5));
+
+  /**
+   * The smack, like a person: when a target is in reach (not a Yeast Bomb), and
+   * only when it helps (smack only, the gun is empty or reloading, or it's the
+   * Pistol). Each time it could, it skips that chance 25% of the time and is
+   * 0.4 s late 25% of the time; it aims with the same wobble as its shots.
+   */
+  function trySmack(e) {
+    const info = g.smackInfo();
+    const c = g.guns.active;
+    const S = g.guns.carried[g.guns.active.slot];
+    const helps = s.mode === 'smack' || c.id === 'pistol' || c.reload !== null || (S && !hasAmmo(S)) || (S && S.mag === 0);
+    const inReach = e && e.type !== 'yeastBomb' && gap(e) <= ${SMACK_RANGE} - 0.2 && Math.abs(e.pos[1] - eye()[1]) < 2;
+    if (!inReach || !helps || !info.ready || g.guns.swinging || s.time < s.smackSkip) { if (!inReach) s.smackAt = null; return false; }
+    if (s.smackAt === null) {
+      const r = rand();
+      if (r < 0.25) { s.smackSkip = s.time + 0.8; return false; } // let this chance go
+      s.smackAt = s.time + (r < 0.5 ? 0.4 : 0);
+    }
+    if (s.time < s.smackAt) return false;
+    s.smackAt = null;
+    const half = e.half?.[0] ?? 0.5;
+    lookAt(eye(), missSpot(eye(), [e.pos[0], e.pos[1], e.pos[2]], half));
+    g.__press.add('smack');
+    s.smacks++;
+    return true;
   }
 
   // Warnings it can react to (as the fight bot): [key, from].
@@ -129,10 +183,11 @@ window.__bench = (() => {
     const all = targets();
     let e = null, d = Infinity;
     for (const x of all) { const dd = flat(x.pos, p); if (dd < d) { d = dd; e = x; } }
-    // Out of ammo: the backup Pistol.
+    // Out of ammo: the backup Pistol. With a pair: the gun that suits the distance.
     const c = g.guns.carried[1];
-    if (g.guns.active.slot === 1 && c && !c.stats.returns && c.mag === 0 && (c.reserve ?? 1) === 0 && g.guns.active.reload === null) { g.guns.select(0); s.switches++; }
-    const id = g.guns.active.id;
+    if (s.mode === 'backup' && g.guns.active.slot === 1 && c && !c.stats.returns && c.mag === 0 && (c.reserve ?? 1) === 0 && g.guns.active.reload === null) { g.guns.select(0); s.switches++; }
+    if (s.mode === 'pair' && e) pickPairGun(d);
+    const id = s.mode === 'smack' ? 'smack' : g.guns.active.id;
     // Warnings: notice it (70%), react 0.4 s later for 0.7 s (not in job setups: it stands still there).
     for (const [k, w] of warnings()) {
       if (s.seen.has(k)) continue;
@@ -148,7 +203,7 @@ window.__bench = (() => {
       s.dodge = 0.7;
     }
     let firing = false;
-    if (e) {
+    if (e && s.mode !== 'smack') {
       const prev = s.lastPos?.get(e);
       e.vel = prev ? [(e.pos[0] - prev[0]) / H, 0, (e.pos[2] - prev[2]) / H] : [0, 0, 0];
       const play = PLAY[id];
@@ -161,6 +216,8 @@ window.__bench = (() => {
       if (firing && !job && play.lob !== true && !sees(e.pos)) firing = false;
     }
     s.lastPos = new Map(all.map((x) => [x, [...x.pos]]));
+    const smacked = !job && trySmack(e);
+    if (smacked) firing = false;
     if (firing) {
       held.add('shoot');
       if (PLAY[id].scope && job) held.add('scope');
@@ -170,12 +227,16 @@ window.__bench = (() => {
     // Moving (general setups only).
     if (!job && e) {
       const play = PLAY[id];
+      // Smack only: it fights from its reach (measured to the target's edge), facing it.
+      const engaged = s.mode === 'smack' ? gap(e) < play.far : firing;
+      const dd = s.mode === 'smack' ? gap(e) : d;
+      if (s.mode === 'smack' && engaged && !smacked) lookAt(eye(), [e.pos[0], e.pos[1], e.pos[2]]);
       if (s.dodge > 0) {
         s.dodge -= H;
         move(s.dodgeDir, held);
-      } else if (firing && d < play.near) {
+      } else if (engaged && dd < play.near) {
         move([(p[0] - e.pos[0]) / d, (p[2] - e.pos[2]) / d], held);
-      } else if (firing && (d < play.far || e === g.boss.boss)) {
+      } else if (engaged && (dd < play.far || e === g.boss.boss)) {
         // (A boss stays on its own platform: once it can shoot one, it holds its ground and strafes.)
         s.strafeT -= H;
         if (s.strafeT <= 0) { s.strafe = -s.strafe; s.strafeT = 1 + rand(); }
@@ -186,7 +247,7 @@ window.__bench = (() => {
         if (key !== s.fieldFor) { s.field.update(e.pos[0], e.pos[2], e.pos[1] + 0.9); s.fieldFor = key; }
         const n = s.field.next(p[0], g.player.feetY, p[2]);
         const dir = n?.dir ?? [(e.pos[0] - p[0]) / (d || 1), (e.pos[2] - p[2]) / (d || 1)];
-        if (!firing) {
+        if (!firing && !engaged) {
           g.player.state.yaw = Math.atan2(dir[0], dir[1]);
           g.player.state.pitch = 0;
         }
@@ -247,17 +308,23 @@ window.__bench = (() => {
       return {
         done: s.done, cleared: s.cleared, time: +time.toFixed(2), dps: +(s.dmg / Math.max(time, 1e-6)).toFixed(2), damage: Math.round(s.dmg),
         bossDps: +(s.bossDmg / Math.max(time, 1e-6)).toFixed(2), lost: Math.round(s.lost), selfLost: Math.round(s.selfLost), deaths: s.deaths,
-        ammoUsed: Math.max(0, s.startAmmo - ammoLeft()), ammoLeft: ammoLeft(), switches: s.switches, assists: s.assists, wave: s.wave + 1,
+        ammoUsed: Math.max(0, s.startAmmo - ammoLeft()), ammoLeft: ammoLeft(), switches: s.switches, smacks: s.smacks, assists: s.assists, wave: s.wave + 1,
       };
     },
   };
 })();
 `;
 
-/** Open a setup's map (or level) for one gun, at no upgrades or full upgrades. Call once per gun and setup. */
+/** The guns a loadout carries, in slot order. */
+export const carriedFor = (gun) => (gun === 'smack' ? ['pistol'] : Array.isArray(gun) ? gun : ['pistol', gun].filter((v, i, a) => a.indexOf(v) === i));
+/** A loadout's name in results: 'shotgun', 'shotgun+whisk' or 'smack'. */
+export const loadoutName = (gun) => (Array.isArray(gun) ? gun.join('+') : gun);
+
+/** Open a setup's map (or level) for one loadout, at no upgrades or full upgrades (the smack's too). Call once per loadout and setup. */
 export async function openSetup(p, setupId, gun, upgraded) {
   const setup = SETUPS[setupId];
-  const guns = ['pistol', gun].filter((v, i, a) => a.indexOf(v) === i);
+  const loadout = carriedFor(gun);
+  const guns = ['pistol', ...loadout].filter((v, i, a) => a.indexOf(v) === i);
   const gunUpgrades = upgraded ? Object.fromEntries(guns.map((id) => [id, UP])) : {};
   await p.evaluate(
     ([shop, custom]) => {
@@ -265,7 +332,7 @@ export async function openSetup(p, setupId, gun, upgraded) {
       localStorage.setItem('doughm.shop.v1', JSON.stringify(shop));
       if (custom) localStorage.setItem('doughm.customLevels.v1', JSON.stringify([{ id: 'bench', text: custom, updated: Date.now() }]));
     },
-    [{ guns, loadout: gun === 'pistol' ? ['pistol'] : ['pistol', gun], gunUpgrades, health: 0, speed: 0, dash: 0, armor: 0, bombs: 0 }, setup.map ?? null],
+    [{ guns, loadout, gunUpgrades, smack: upgraded ? SMACK_LEVELS : 0, health: 0, speed: 0, dash: 0, armor: 0, bombs: 0 }, setup.map ?? null],
   );
   await p.reload();
   await p.waitForFunction(() => window.game?.update);
@@ -278,10 +345,11 @@ export async function openSetup(p, setupId, gun, upgraded) {
     await p.click('#playBtn');
   }
   await p.waitForTimeout(400);
-  // (Owning just the pistol and this gun, you carry both: no gun pick.)
+  // Owning 3 or more guns (a pair without the Pistol), the gun pick comes first: the saved pick is filled in.
+  if (await p.isVisible('#loadoutPanel')) await p.click('#loadoutStartBtn');
   await p.waitForTimeout(400);
-  const ok = await p.evaluate(([custom, gn]) => (custom ? Boolean(window.game.lvl.custom) : true) && window.game.guns.carried.at(-1).id === gn, [Boolean(setup.map), gun]);
-  if (!ok) throw new Error(`setup ${setupId} didn't open with the ${gun}`);
+  const ok = await p.evaluate(([custom, want]) => (custom ? Boolean(window.game.lvl.custom) : true) && window.game.guns.carried.map((c) => c.id).join() === want.join(), [Boolean(setup.map), loadout]);
+  if (!ok) throw new Error(`setup ${setupId} didn't open with ${loadoutName(gun)}`);
   await p.evaluate(() => {
     const g = window.game;
     g.engine.stopRenderLoop(); // no drawing: the bench steps the game as fast as it can

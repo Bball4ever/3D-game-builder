@@ -1,0 +1,360 @@
+[
+ {
+  "level": 2,
+  "run": 1,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 1,
+  "lost": 184,
+  "assists": 2,
+  "left": 13,
+  "skipped": 4,
+  "hurtBy": {
+   "sprinkle": 3,
+   "moldyDough": 122,
+   "staleLoaf": 29,
+   "other": 30
+  }
+ },
+ {
+  "level": 2,
+  "run": 2,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 4,
+  "lost": 517,
+  "assists": 5,
+  "left": 6,
+  "skipped": 9,
+  "hurtBy": {
+   "jellyBouncer": 54,
+   "other": 49,
+   "moldyDough": 315,
+   "popcornKernel": 36,
+   "sprinkle": 37,
+   "staleLoaf": 17,
+   "crumbSpitter": 10
+  }
+ },
+ {
+  "level": 2,
+  "run": 3,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 0,
+  "lost": 90,
+  "assists": 2,
+  "left": 12,
+  "skipped": 1,
+  "hurtBy": {
+   "staleLoaf": 25,
+   "moldyDough": 24,
+   "pretzelRoller": 1,
+   "other": 40
+  }
+ },
+ {
+  "level": 2,
+  "run": 4,
+  "cleared": true,
+  "done": true,
+  "time": 103.1,
+  "deaths": 0,
+  "lost": 30,
+  "assists": 2,
+  "left": 11,
+  "skipped": 11,
+  "hurtBy": {
+   "other": 30
+  }
+ },
+ {
+  "level": 2,
+  "run": 5,
+  "cleared": true,
+  "done": true,
+  "time": 165.2,
+  "deaths": 2,
+  "lost": 214,
+  "assists": 2,
+  "left": 22,
+  "skipped": 22,
+  "hurtBy": {
+   "moldyDough": 190,
+   "pretzelRoller": 10,
+   "other": 3,
+   "yeastBomb": 0,
+   "jellyBouncer": 1,
+   "sprinkle": 10
+  }
+ },
+ {
+  "level": 2,
+  "run": 6,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 2,
+  "lost": 228,
+  "assists": 2,
+  "left": 25,
+  "skipped": 1,
+  "hurtBy": {
+   "moldyDough": 152,
+   "crumbSpitter": 10,
+   "other": 15,
+   "cinnamonSwirl": 30,
+   "jellyBouncer": 21
+  }
+ },
+ {
+  "level": 2,
+  "run": 7,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 5,
+  "lost": 545,
+  "assists": 2,
+  "left": 25,
+  "skipped": 11,
+  "hurtBy": {
+   "moldyDough": 253,
+   "jellyBouncer": 121,
+   "other": 76,
+   "sprinkle": 15,
+   "staleLoaf": 57,
+   "pretzelRoller": 24
+  }
+ },
+ {
+  "level": 2,
+  "run": 8,
+  "cleared": false,
+  "done": true,
+  "time": 600,
+  "deaths": 4,
+  "lost": 437,
+  "assists": 3,
+  "left": 25,
+  "skipped": 6,
+  "hurtBy": {
+   "other": 50,
+   "moldyDough": 172,
+   "creamPuff": 16,
+   "staleLoaf": 119,
+   "sprinkle": 6,
+   "popcornKernel": 40,
+   "jellyBouncer": 20,
+   "pretzelRoller": 14,
+   "yeastBomb": 0
+  }
+ },
+ {
+  "level": 2,
+  "run": 9,
+  "cleared": true,
+  "done": true,
+  "time": 164.3,
+  "deaths": 1,
+  "lost": 143,
+  "assists": 3,
+  "left": 8,
+  "skipped": 8,
+  "hurtBy": {
+   "staleLoaf": 17,
+   "sprinkle": 6,
+   "other": 20,
+   "moldyDough": 70,
+   "fortuneCookie": 30
+  }
+ },
+ {
+  "level": 2,
+  "run": 10,
+  "cleared": true,
+  "done": true,
+  "time": 98,
+  "deaths": 0,
+  "lost": 33,
+  "assists": 3,
+  "left": 7,
+  "skipped": 7,
+  "hurtBy": {
+   "jellyBouncer": 20,
+   "sourdoughStarter": 13
+  }
+ },
+ {
+  "level": 5,
+  "run": 1,
+  "cleared": true,
+  "done": true,
+  "time": 138.2,
+  "deaths": 0,
+  "lost": 50,
+  "assists": 3,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "crumbSpitter": 7,
+   "cinnamonSwirl": 5,
+   "staleLoaf": 13,
+   "other": 25
+  }
+ },
+ {
+  "level": 5,
+  "run": 2,
+  "cleared": true,
+  "done": true,
+  "time": 127.5,
+  "deaths": 0,
+  "lost": 30,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "waffleGuard": 7,
+   "other": 23
+  }
+ },
+ {
+  "level": 5,
+  "run": 3,
+  "cleared": true,
+  "done": true,
+  "time": 116.6,
+  "deaths": 0,
+  "lost": 20,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "sprinkle": 3,
+   "staleLoaf": 3,
+   "other": 13
+  }
+ },
+ {
+  "level": 5,
+  "run": 4,
+  "cleared": true,
+  "done": true,
+  "time": 125.7,
+  "deaths": 0,
+  "lost": 12,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "other": 12
+  }
+ },
+ {
+  "level": 5,
+  "run": 5,
+  "cleared": true,
+  "done": true,
+  "time": 120.5,
+  "deaths": 0,
+  "lost": 49,
+  "assists": 3,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "staleLoaf": 3,
+   "other": 3,
+   "crumbSpitter": 42
+  }
+ },
+ {
+  "level": 5,
+  "run": 6,
+  "cleared": true,
+  "done": true,
+  "time": 143.9,
+  "deaths": 0,
+  "lost": 35,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "other": 32,
+   "staleLoaf": 3
+  }
+ },
+ {
+  "level": 5,
+  "run": 7,
+  "cleared": true,
+  "done": true,
+  "time": 125.1,
+  "deaths": 0,
+  "lost": 70,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "waffleGuard": 7,
+   "other": 18,
+   "crumbSpitter": 10,
+   "staleLoaf": 10,
+   "cinnamonSwirl": 25
+  }
+ },
+ {
+  "level": 5,
+  "run": 8,
+  "cleared": true,
+  "done": true,
+  "time": 133.1,
+  "deaths": 0,
+  "lost": 30,
+  "assists": 3,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "staleLoaf": 3,
+   "other": 7,
+   "cinnamonSwirl": 20
+  }
+ },
+ {
+  "level": 5,
+  "run": 9,
+  "cleared": true,
+  "done": true,
+  "time": 116,
+  "deaths": 0,
+  "lost": 55,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "waffleGuard": 7,
+   "staleLoaf": 23,
+   "creamPuff": 25
+  }
+ },
+ {
+  "level": 5,
+  "run": 10,
+  "cleared": true,
+  "done": true,
+  "time": 116.6,
+  "deaths": 0,
+  "lost": 61,
+  "assists": 2,
+  "left": 0,
+  "skipped": 0,
+  "hurtBy": {
+   "other": 7,
+   "crumbSpitter": 34,
+   "jellyBouncer": 20
+  }
+ }
+]

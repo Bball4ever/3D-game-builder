@@ -99,6 +99,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20 (2a): the Gumdrop Mine Layer (65: sticky mines that pop when an enemy comes close, never stack and never hurt you) and the Marshmallow Mortar (75: look higher to lob farther over cover, with a landing ring); blasts from either only hurt a boss that can see you. Part 2b (the gun bench and the retune) is next.
 - Step 21-1 (done before Step 20 part 2b's retune, as asked): a Main Menu button on the pause menu, Shop, Settings, Stats, World Select and the Level Builder, plus a Main Menu key (M, rebindable). Leaving a level in the middle asks first and starts it over, like picking it again in World Select. The Level Builder and the Publisher Key box moved from Settings to the Main Menu side, keeping saved levels and the key.
 - Step 20 (2b): the gun bench (`npm run gun-bench`: all 12 guns, 9 setups, unupgraded and fully upgraded, with `goals.js` to check the retune goals) and the retune, which meets every goal: the Croissant (22 a hit, slower catch, +5% throw speed a level) is no better than 3rd in crowds and the long fight and below the median gun on bosses; the Sniper, Cookie Cutter and Mortar win their own setups but not close fights; the Chili is stronger and the Whisk and Shotgun a little weaker. Part 3 (pick any 2 guns) is next.
+- Step 20 part 3: pick any 2 guns at each level start (kept through deaths), the rolling pin smack (always ready, with its own upgrade) and the new ammo rules; then the retune: the gun bench and fight bot carry 2 guns and smack like a person, and with no number changes every goal is met (each gun with the pistol still meets part 2's goals, no pair is fastest in more than 2 of 6 setups, smack only is never best, and Levels 1 to 6 stay within 30% of before).
 
 ## Steps
 
@@ -289,11 +290,11 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns (parts 1 and 2 done; part 3 is next)
+### Step 20: More guns (done)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 
-### Step 20 part 3: Pick any 2 guns
+### Step 20 part 3: Pick any 2 guns (done)
 - At the start of each level, I pick any 2 guns I own to carry. The pistol isn't required anymore. It's just one of the options.
 - I keep the same 2 guns for the whole level, including after I die. The pick happens again at the next level start (Next Level, world select, Play Again and restarting a level).
 - If I only own the pistol, I carry just the pistol.
@@ -335,9 +336,9 @@ Split into 3 parts, each its own PR.
 - If a part's plan gets too big for one PR, split it in two, like you did with B1 and B2.
 
 Rules for all parts:
-- Only use free models and textures whose license lets me use them in a game I share. CC0 is best, like Kenney, Quaternius, Kay Lousberg, Poly Haven and ambientCG. List every one with its license in the README.
-- Only put the models I actually use in the repo, not whole packs, as small glb files.
-- If you can't download a pack from the session, tell me exactly which zips to download and I'll upload them.
+- Every model and texture is built in code. No downloaded models, textures or packs.
+- Shapes are built from simple pieces (spheres, boxes, cylinders and curves), merged and reused with instances.
+- Textures like tile, wood, steel, sprinkles and frosting are drawn in code once, kept small, and shared.
 - Models only change the looks. Hit boxes, center hit zones, sizes, speeds and pathfinding stay the same. Each model is scaled to fit its hit box, so what I see is what I hit.
 - If a model fails to load, the simple shape shows instead.
 - Build the models so the Step 24 holiday skins can change their colors and add things like hats.
@@ -346,21 +347,20 @@ Rules for all parts:
 - Use instances for repeated models and keep everything Chromebook friendly.
 
 ### Step 22 part 1: Enemies and bosses
-- First, make a list of every enemy and boss and which free food model it would use. A recolor or small change counts, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan.
-- If any enemy or boss has no good match, build all the enemies and bosses in code instead, so they all match.
+- First, make a list of every enemy and boss and how its shape will be built, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan, and a screenshot of each one in the checks.
 - Every enemy gets cartoon eyes and an angry mouth, made in code.
 - Movement is squash, stretch and bounce done in code: hops when they walk, a squish when they get hit, a wind up before attacks, and a splat when they die. No real animations.
 - Boss warnings and attack tells stay as easy to see as they are now.
 
 ### Step 22 part 2: Guns, hands and pickups
-- Guns are toy blasters from Kenney's Blaster Kit with bakery parts added, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
+- Guns are toy blasters built in code with bakery parts, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
 - Oven mitt hands hold the gun.
 - The rolling pin smack gets a real rolling pin.
 - Pickups get models: donuts, ammo, Cherry Bombs, coins, keys and the secret recipe. They still glow or spin so they're easy to spot.
 
 ### Step 22 part 3: The kitchen, textures and shadows
 - Kitchen stuff gets models: stoves, ovens, fridges, freezers, counters, shelves, mixers, ladders, toaster pads, pressure cookers and doors.
-- Real textures on walls, floors and counters, like tile, wood and steel, kept small so they load fast.
+- Textures drawn in code on walls, floors and counters, like tile, wood and steel, kept small so they're quick to make.
 - Secret walls still blend in like they do now, with the same subtle hint.
 - Hazards stay easy to read, like a stove that's on looking different from one that's off.
 - Shadows from one main light, kept cheap. They start off, and I'll turn them on to test them on my Chromebook.

@@ -20,9 +20,11 @@ export const PLAY = {
   gumdrop: { near: 3, far: 8, aim: 'gumdrop', click: true, lob: true },
   mortar: { near: 8, far: 30, aim: 'mortar', click: true, lob: true },
 };
+/** Smack only: how close it fights, to the target's edge (the smack reaches 2 m from your eyes). */
+export const SMACK_PLAY = { near: 0.4, far: 1.4, aim: 'body' };
 
 export const AIM_SRC = `
-const PLAY = ${JSON.stringify(PLAY)};
+const PLAY = ${JSON.stringify({ ...PLAY, smack: SMACK_PLAY })};
 const CLICK_EVERY = 0.16; // about 6 clicks a second, like a person
 
 /** The weapon to use on a target at distance d: the first in the list whose far reach covers it, else the first. */

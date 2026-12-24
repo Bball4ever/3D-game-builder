@@ -13,27 +13,44 @@
 //
 // Settings (environment): BOT_LEVELS=1,2,3 (default all 6), BOT_RUNS=5,
 // BOT_PISTOL=1 (pistol only), BOT_OUT=file.json (save the results),
-// BOT_GUN=mortar (carry this gun instead of the usual one, and use it with the
-// gun bench's fighting distances and aim rules, from scripts/gunBench/aim.js).
+// BOT_GUN=mortar (carry this gun next to the Pistol instead of the usual
+// guns) or BOT_GUN=shotgun,whisk (carry this pair), used with the gun bench's
+// fighting distances and aim rules (scripts/gunBench/aim.js). With a pair it
+// uses whichever gun suits the distance. BOT_SMACK=0 turns its smack off.
 // Without BOT_PISTOL it has a usual loadout for where you'd be by then:
-// Level 1 pistol, Levels 2-3 plus the Sprinkle Shotgun, Levels 4-6 plus the
-// Whisk Blaster, a health and an armor upgrade.
+// Level 1 the pistol only, Levels 2-3 the Sprinkle Shotgun and Whisk Blaster,
+// Levels 4-6 the Whisk Blaster with the Pistol, a health and an armor upgrade (as
+// before part 3: a bot that misses a lot plays the Whisk + Sniper pair badly, so
+// it would make those levels look harder than they are).
+//
+// The smack, like a person (as the gun bench): only when an enemy is in reach
+// and it isn't a Yeast Bomb, and only when it helps (the gun is empty or
+// reloading, or it's the Pistol); it lets a chance go 25% of the time and is
+// 0.4 s late 25% of the time, aiming with the same wobble as its shots.
 import fs from 'node:fs';
 import { test } from '../../tests/helpers.js';
 import { AIM_SRC } from '../gunBench/aim.js';
+import { CONFIG } from '../../src/config.js';
 
 const LEVELS = (process.env.BOT_LEVELS || '1,2,3,4,5,6').split(',').map(Number);
 const RUNS = Number(process.env.BOT_RUNS || 5);
 const PISTOL = process.env.BOT_PISTOL === '1';
 const LIMIT = 600; // seconds of game time
 const GUN = process.env.BOT_GUN || null;
+const SMACK = process.env.BOT_SMACK !== '0';
 
+/** What it carries on level n: { guns, loadout, ... } for the shop save. */
 const loadout = (n) => {
-  if (GUN) return { guns: ['pistol', GUN], loadout: ['pistol', GUN], ...(n >= 4 ? { health: 1, armor: 1 } : {}) };
-  if (PISTOL || n === 1) return { guns: ['pistol'], loadout: ['pistol'] };
-  if (n <= 3) return { guns: ['pistol', 'shotgun'], loadout: ['pistol', 'shotgun'] };
-  return { guns: ['pistol', 'whisk'], loadout: ['pistol', 'whisk'], health: 1, armor: 1 };
+  const extra = n >= 4 ? { health: 1, armor: 1 } : {};
+  const list = GUN ? (GUN.includes(',') ? GUN.split(',') : ['pistol', GUN]) : PISTOL || n === 1 ? ['pistol'] : n <= 3 ? ['shotgun', 'whisk'] : ['pistol', 'whisk'];
+  return { guns: ['pistol', ...list].filter((v, i, a) => a.indexOf(v) === i), loadout: list, ...(list.length > 1 ? extra : {}) };
 };
+/** 'backup' (a gun with the Pistol), 'pair' (2 guns) or 'pistol' (the Pistol only). */
+const modeFor = (n) => {
+  const l = loadout(n).loadout;
+  return l.length === 1 ? 'pistol' : l[0] === 'pistol' ? 'backup' : 'pair';
+};
+const label = () => (PISTOL ? ' (pistol only)' : GUN ? ` (${GUN})` : ' (L1 pistol, L2-3 shotgun+whisk, L4-6 whisk with the pistol)') + (SMACK ? ', with the smack' : ', no smack');
 
 // The bot's brain, run inside the page. One call plays `steps` fixed steps.
 const BRAIN = `
@@ -43,10 +60,46 @@ window.__bot = (() => {
   const ALL = { ladders: true, toasters: true };
   let rng = 1;
   const rand = () => ((rng = (rng * 16807) % 2147483647) - 1) / 2147483646;
-  const GUN = ${JSON.stringify(GUN)};
-  ${GUN ? AIM_SRC : ''}
+  const MODE = window.__botMode;
+  const SMACK = ${SMACK};
+  const SMACK_RANGE = ${CONFIG.smack.range};
+  ${AIM_SRC}
   const s = { hurtBy: {}, field: null, fieldFor: null, target: null, retarget: 0, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null,
-    pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, shotT: 0, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: 0 };
+    pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, shotT: 0, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: 0,
+    smacks: 0, smackAt: null, smackSkip: 0, lastSwitch: -9 };
+  const mainSlot = () => (MODE === 'backup' ? 1 : 0);
+  const hasAmmo = (c) => c.stats.returns || c.reserve === null || c.mag + (c.reserve ?? 0) > 0;
+  /** With a pair: switch to the gun that suits distance d clearly better (by 2 m, or this one is empty), at most once a second. */
+  function pickPairGun(d) {
+    const cs = g.guns.carried;
+    const off = (c) => (hasAmmo(c) ? Math.max(0, PLAY[c.id].near - d, d - PLAY[c.id].far) : 999);
+    const cur = g.guns.active.slot, other = 1 - cur;
+    if (!cs[other]) return;
+    const a = off(cs[cur]), b = off(cs[other]);
+    if ((b + 2 < a || (a >= 999 && b < 999)) && s.time - s.lastSwitch > 1) { g.guns.select(other); s.lastSwitch = s.time; }
+  }
+  const gap = (e) => Math.max(0, flat(e.pos, eye()) - (e.half?.[0] ?? 0.5));
+  /** The smack (see the top of this file). Returns true on the step it presses. */
+  function trySmack(e) {
+    if (!SMACK || !e || e.donut) return false;
+    const info = g.smackInfo();
+    const c = g.guns.active;
+    const S = g.guns.carried[c.slot];
+    const helps = c.id === 'pistol' || c.reload !== null || (S && (!hasAmmo(S) || S.mag === 0));
+    const inReach = e.type !== 'yeastBomb' && gap(e) <= SMACK_RANGE - 0.2 && Math.abs(e.pos[1] - eye()[1]) < 2;
+    if (!inReach || !helps || !info.ready || g.guns.swinging || s.time < s.smackSkip) { if (!inReach) s.smackAt = null; return false; }
+    if (s.smackAt === null) {
+      const r = rand();
+      if (r < 0.25) { s.smackSkip = s.time + 0.8; return false; }
+      s.smackAt = s.time + (r < 0.5 ? 0.4 : 0);
+    }
+    if (s.time < s.smackAt) return false;
+    s.smackAt = null;
+    aimAt(e);
+    g.__press.add('smack');
+    s.smacks++;
+    return true;
+  }
   const P = () => g.player.state.position;
   const feet = () => g.player.feetY;
   const eye = () => g.player.aim().origin;
@@ -56,8 +109,8 @@ window.__bot = (() => {
   const sees = (e) => g.bot.sees(eye(), mid(e));
   function reset(seed) {
     rng = seed;
-    Object.assign(s, { field: g.bot.field(6), fieldFor: null, target: null, retarget: 0, dodge: 0, pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: g.run.health });
-    g.guns.select(1);
+    Object.assign(s, { field: g.bot.field(6), fieldFor: null, target: null, retarget: 0, dodge: 0, pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: g.run.health, smacks: 0, smackAt: null, smackSkip: 0, lastSwitch: -9 });
+    g.guns.select(mainSlot());
   }
   // Warnings it can react to: [key, enemy] for each attack about to happen.
   function warnings() {
@@ -125,7 +178,7 @@ window.__bot = (() => {
   function step() {
     const held = new Set();
     if (g.run.screen === 'gift') g.run.screen = null;
-    if (g.run.screen === 'dead') { if (window.__botLog) window.__botLog.push({ t: +s.time.toFixed(1), at: P().map((v) => +v.toFixed(0)), near: g.enemies.list.filter((x) => flat(x.pos, P()) < 8).map((x) => x.type), gun: g.guns.active?.id }); s.deaths++; g.respawn(); s.skip.clear(); s.hp = g.run.health; g.guns.select(1); s.target = null; }
+    if (g.run.screen === 'dead') { if (window.__botLog) window.__botLog.push({ t: +s.time.toFixed(1), at: P().map((v) => +v.toFixed(0)), near: g.enemies.list.filter((x) => flat(x.pos, P()) < 8).map((x) => x.type), gun: g.guns.active?.id }); s.deaths++; g.respawn(); s.skip.clear(); s.hp = g.run.health; g.guns.select(mainSlot()); s.target = null; }
     if (g.run.screen) return;
     s.time += H;
     s.retarget -= H;
@@ -157,10 +210,13 @@ window.__bot = (() => {
       s.dodge = 0.7;
     }
     const d = flat(e.pos, p);
-    const gun = GUN ? g.guns.active.id : null;
+    if (MODE === 'pair' && !e.donut) pickPairGun(d);
+    const gun = MODE !== 'pistol' ? g.guns.active.id : null;
     const play = gun ? PLAY[gun] : null;
     const fighting = !e.donut && d < (play ? Math.max(18, play.far) : 18) && sees(e);
-    if (fighting && play) {
+    if (fighting && trySmack(e)) {
+      // (this step it smacks instead of shooting)
+    } else if (fighting && play) {
       // With BOT_GUN: the bench's aim rule for the gun in hand, and its click rate.
       const firing = aimGun(gun, e, { eye: eye(), sees: (pt) => g.bot.sees(eye(), pt), job: null });
       s.shotT -= H;
@@ -222,7 +278,7 @@ window.__bot = (() => {
       for (let i = 0; i < steps && !s.done; i++) step();
       const t = s.target;
       const dbg = { pos: P().map((v) => +v.toFixed(1)), target: t ? (t.donut ? 'donut' : t.type) + '@' + t.pos.map((v) => +v.toFixed(1)) : null, screen: g.run.screen, next: t ? s.field.next(P()[0], feet(), P()[2]) : null, sees: t && !t.donut ? sees(t) : null };
-      return { dbg, done: s.done, time: +s.time.toFixed(1), deaths: s.deaths, lost: Math.round(s.lost), assists: s.assists, left: alive().length, skipped: s.skipped ?? 0, hurtBy: Object.fromEntries(Object.entries(s.hurtBy).map(([k, v]) => [k, Math.round(v)])) };
+      return { dbg, done: s.done, time: +s.time.toFixed(1), smacks: s.smacks, deaths: s.deaths, lost: Math.round(s.lost), assists: s.assists, left: alive().length, skipped: s.skipped ?? 0, hurtBy: Object.fromEntries(Object.entries(s.hurtBy).map(([k, v]) => [k, Math.round(v)])) };
     },
   };
 })();
@@ -238,6 +294,8 @@ for (const n of LEVELS) {
       await p.waitForFunction(() => window.game?.update);
       await p.click('#playBtn');
       await p.waitForTimeout(400);
+      // Owning 3 guns, the gun pick comes first: the saved pick is filled in.
+      if (await p.isVisible('#loadoutPanel')) { await p.click('#loadoutStartBtn'); await p.waitForTimeout(400); }
       await p.evaluate((i) => window.game.startLevel(i), n - 1);
       await p.waitForTimeout(400);
       await p.evaluate(() => {
@@ -252,6 +310,7 @@ for (const n of LEVELS) {
         g.input.pressed = (a) => (g.__press.has(a) ? (g.__press.delete(a), true) : false);
         g.run.screen = null;
       });
+      await p.evaluate((m) => (window.__botMode = m), modeFor(n));
       await p.evaluate(BRAIN);
       if (process.env.BOT_DEBUG) await p.evaluate(() => (window.__botLog = []));
       await p.evaluate((seed) => window.__bot.reset(seed), 1000 + n * 97 + run * 7919);
@@ -272,7 +331,7 @@ for (const n of LEVELS) {
 test.afterAll(() => {
   const by = new Map();
   for (const r of results) by.set(r.level, [...(by.get(r.level) ?? []), r]);
-  console.log(`\nFight bot${PISTOL ? ' (pistol only)' : GUN ? ` (${GUN})` : ''}: ${RUNS} runs per level`);
+  console.log(`\nFight bot${label()}: ${RUNS} runs per level`);
   console.log('Level | Cleared | Deaths (avg) | Health lost (avg) | Time (avg s) | Enemies left (avg) | Assists');
   for (const [n, rs] of [...by].sort((a, b) => a[0] - b[0])) {
     const avg = (k) => (rs.reduce((t, r) => t + r[k], 0) / rs.length).toFixed(1);
