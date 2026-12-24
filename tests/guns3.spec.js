@@ -191,14 +191,14 @@ test('Marshmallow Mortar: look higher to land farther, lands on the ring over co
     g.mortars.fire(o2, spot, stats());
     step(Math.round(${M.flightTime} * 60) + 2);
     out.over = [lost(hidden), g.mortars.live.length];
-    // Falloff: no one in the middle, a dough 3.5 m off to the side and one 3.6 m off.
+    // Falloff: no one in the middle, a dough just inside the blast and one just outside it.
     setup('mortar', 3, 8);
     const o3 = g.player.aim().origin;
     const spot3 = g.mortarLanding(o3, [1, 0, 0]);
     const e1 = dummy([spot3[0], 0, spot3[2]]);
     const half = e1.half[0];
-    e1.pos[2] = spot3[2] - 3.45 - half;
-    const e2 = dummy([spot3[0], 0, spot3[2] + 3.6 + half]);
+    e1.pos[2] = spot3[2] - ${M.splashRadius - 0.05} - half;
+    const e2 = dummy([spot3[0], 0, spot3[2] + ${M.splashRadius + 0.1} + half]);
     g.mortars.fire(o3.map((v, i) => v + [1, 0, 0][i] * 0.5), spot3, stats());
     step(Math.round(${M.flightTime} * 60) + 2);
     out.falloff = [lost(e1), lost(e2)];
@@ -210,10 +210,10 @@ test('Marshmallow Mortar: look higher to land farther, lands on the ring over co
     let gone = -1;
     for (let i = 0; i < 80 && gone < 0; i++) { step(); if (!g.mortars.live.length) gone = i; }
     out.counter = [gone > 0 && gone < Math.round(${M.flightTime} * 60), lost(behind)];
-    // Your own shell, 3 m away: it hurts you at half.
+    // Your own shell, 1.5 m away (inside its blast): it hurts you at half.
     setup('mortar', 3, 8);
     const o5 = g.player.aim().origin;
-    const close = [o5[0] + 3, 0, o5[2]];
+    const close = [o5[0] + 1.5, 0, o5[2]];
     g.mortars.fire(o5.map((v, i) => v + [1, 0, 0][i] * 0.5), close, stats());
     step(Math.round(${M.flightTime} * 60) + 2);
     const pp = g.player.state.position, ph = g.player.half;
@@ -229,8 +229,8 @@ test('Marshmallow Mortar: look higher to land farther, lands on the ring over co
   expect(r.flying).toBe(1);
   expect(r.blocked).toBe(true);
   expect(r.over).toEqual([M.damage, 0]);
-  expect(r.falloff).toEqual([edge(M, 3.45), 0]);
-  expect(edge(M, 3.5)).toBe(20);
+  expect(r.falloff).toEqual([edge(M, M.splashRadius - 0.05), 0]);
+  expect(edge(M, M.splashRadius)).toBe(r2(M.damage * M.splashMin));
   expect(r.counter).toEqual([true, 0]);
   expect(r.self[0]).toBeCloseTo(edge(M, r.self[1]) * M.selfDamageScale, 1);
 });

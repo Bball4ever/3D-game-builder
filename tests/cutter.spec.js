@@ -76,16 +76,16 @@ test('Cookie Cutter bounces', async ({ game: p }) => {
   "level": "Corner Test",
   "corner": {
     "canSeeEnemy": false,
-    "steps": 53,
+    "steps": 33,
     "bounces": 1,
-    "damage": 68.75,
+    "damage": 56.25,
     "crumbs": 6
   },
   "selfBounce": {
     "passedThroughYou": true,
     "yourHealth": 100,
     "dead": null,
-    "enemyDamage": 68.75
+    "enemyDamage": 56.25
   },
   "limit": {
     "bounces": 3,

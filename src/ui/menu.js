@@ -405,7 +405,7 @@ export function createMenu(
         if (G[id].returns) {
           // The Croissant: thrown and caught, so its upgrades read differently.
           const B = G[id];
-          rows.push(shopRow({ name: 'Throw speed', desc: `${levelText(`up:${id}:fireRate`)} · now ${+now.flySpeed.toFixed(1)} m/s, +${pct(U.fireRateStep)} flight speed per level`, item: `up:${id}:fireRate` }));
+          rows.push(shopRow({ name: 'Throw speed', desc: `${levelText(`up:${id}:fireRate`)} · now ${+now.flySpeed.toFixed(1)} m/s, +${pct(B.speedStep ?? U.fireRateStep)} flight speed per level`, item: `up:${id}:fireRate` }));
           rows.push(shopRow({ name: 'More croissants', desc: `${levelText(`up:${id}:ammo`)} · now ${now.mag} croissant${now.mag > 1 ? 's' : ''}, ${+now.outRange.toFixed(1)} m out · level 1 adds a second croissant, levels 2 and 3 add ${B.rangeStep} m of range`, item: `up:${id}:ammo` }));
           rows.push(shopRow({ name: 'Catch speed', desc: `${levelText(`up:${id}:reload`)} · ready ${now.reloadTime.toFixed(2)} s after a catch, ${pct(U.reloadStep)} faster per level`, item: `up:${id}:reload` }));
           rows.push(shopRow({ name: 'Accuracy', desc: `${levelText(`up:${id}:accuracy`)} · now ${+now.accuracy.moving.toFixed(2)}° moving, ${pct(U.accuracyStep)} less moving and firing spread per level`, item: `up:${id}:accuracy` }));
@@ -607,7 +607,7 @@ export function createMenu(
         continue;
       }
       if (id === 'zapper') extra = ['Jumps', `${s.jumps} more enemies within ${num(s.jumpRange)} m (${num(s.damage * s.jumpShare)}, ${num(s.damage * s.jumpShare ** 2)})`];
-      else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to one more enemy`];
+      else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to ${s.spreadMax} more enemies within ${num(s.spreadRange)} m`];
       else if (id === 'gumdrop') extra = ['Mines', `trigger ${num(s.triggerRadius)} m, at most ${s.maxOut} out, last ${num(s.lifetime, 0)} s; your gumdrops don't hurt you`];
       else if (id === 'mortar') extra = ['Lob', `${num(s.minRange, 0)}–${num(s.maxRange, 0)} m (look higher to go farther); hurts you at ${num(s.selfDamageScale * 100, 0)}%`];
       else extra = null;

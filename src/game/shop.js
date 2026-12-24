@@ -179,7 +179,7 @@ function returnerStats(gunId, base, ammoLevel) {
     ...base,
     id: gunId,
     damage: base.damage * (1 + U.damageStep * gunLevel(gunId, 'damage')),
-    flySpeed: base.flySpeed * (1 + U.fireRateStep * gunLevel(gunId, 'fireRate')),
+    flySpeed: base.flySpeed * (1 + (base.speedStep ?? U.fireRateStep) * gunLevel(gunId, 'fireRate')),
     mag: Math.min(base.maxCount, base.mag + (ammoLevel > 0 ? 1 : 0)),
     reserve: null,
     outRange: base.outRange + base.rangeStep * Math.max(0, ammoLevel - 1),

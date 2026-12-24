@@ -98,6 +98,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20 (1 of 2): the Toaster Zapper (55: a zap that jumps on to 2 more enemies close by), the Chili Pepper Popper (50: peppers that burn for 3 s, reset and never stack, and spread to at most 2 neighbors) and the Croissant Boomerang (60: thrown out and back through every enemy, never runs out, can't be lost), each with its own model, shots, splats, kill splats and shop upgrades. Part 2 (the Gumdrop Mine Layer, the Marshmallow Mortar and the retune) is next. For the retune, check the Croissant hardest, in crowds, in hallways and on both bosses.
 - Step 20 (2a): the Gumdrop Mine Layer (65: sticky mines that pop when an enemy comes close, never stack and never hurt you) and the Marshmallow Mortar (75: look higher to lob farther over cover, with a landing ring); blasts from either only hurt a boss that can see you. Part 2b (the gun bench and the retune) is next.
 - Step 21-1 (done before Step 20 part 2b's retune, as asked): a Main Menu button on the pause menu, Shop, Settings, Stats, World Select and the Level Builder, plus a Main Menu key (M, rebindable). Leaving a level in the middle asks first and starts it over, like picking it again in World Select. The Level Builder and the Publisher Key box moved from Settings to the Main Menu side, keeping saved levels and the key.
+- Step 20 (2b): the gun bench (`npm run gun-bench`: all 12 guns, 9 setups, unupgraded and fully upgraded, with `goals.js` to check the retune goals) and the retune, which meets every goal: the Croissant (22 a hit, slower catch, +5% throw speed a level) is no better than 3rd in crowds and the long fight and below the median gun on bosses; the Sniper, Cookie Cutter and Mortar win their own setups but not close fights; the Chili is stronger and the Whisk and Shotgun a little weaker. Part 3 (pick any 2 guns) is next.
 
 ## Steps
 
@@ -288,7 +289,7 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns (part 1 and part 2a done; 2b, the retune, is next, after Step 21-1)
+### Step 20: More guns (parts 1 and 2 done; part 3 is next)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 
@@ -306,7 +307,7 @@ Ask me to confirm the names first.
 - Retune by rerunning the gun bench from part 2 with 2 gun loadouts and the melee smack, plus the fight bot, and make sure Level 1 is still beatable with just the pistol.
 
 ### Step 21-1: Main menu changes (done)
-- Done out of order, before Step 20 part 2b's retune and part 3, because you asked. Next is Step 20 part 2b (PR B2, the retune).
+- Done out of order, before Step 20 part 2b's retune and part 3, because you asked.
 - A Main Menu button I can reach from anywhere: in a level (the pause menu), the shop, Settings, Stats, world select and the Level Builder. It also gets its own key (pick a free default, rebindable in Settings).
 - Leaving a level in the middle asks me to confirm first, and it works just like restarting the level, with the same coin and progress rules, so it can't be used to farm coins or skip anything.
 - Leaving the Level Builder with unsaved changes asks me to confirm first.
@@ -315,16 +316,42 @@ Ask me to confirm the names first.
 - Moving things doesn't reset anything. My saved levels and Publisher Key stay saved.
 - Update any tests that open the builder through Settings.
 
-### Step 21: World 3
-- Add World 3 with 3 levels and its own boss. Ask me for the theme first.
-- Same pattern as World 2: a theme, new hazards that fit it, and a bit harder than World 2.
-- Later worlds follow the same pattern, one world per step, whenever I ask.
-
 ### Step 22: Real 3D models
-- Replace the simple shapes with real 3D models in the bakery theme, using free models from Kenney.nl or Quaternius: enemies, bosses, guns, pickups and kitchen and freezer props.
-- Only use models whose license lets me use them in a game I share, and list each one with its license in the README.
-- Add a Graphics setting with Simple and Models, so the game can switch back to simple shapes if it runs slow on my Chromebook.
-- Check frame time on every level with models on, and keep it smooth.
+Split into 3 parts, each its own PR.
+- Part 1 also builds the shared pieces the other parts use: loading models, the Graphics setting, the FPS counter, and falling back to simple shapes.
+- If a part's plan gets too big for one PR, split it in two, like you did with B1 and B2.
+
+Rules for all parts:
+- Only use free models and textures whose license lets me use them in a game I share. CC0 is best, like Kenney, Quaternius, Kay Lousberg, Poly Haven and ambientCG. List every one with its license in the README.
+- Only put the models I actually use in the repo, not whole packs, as small glb files.
+- If you can't download a pack from the session, tell me exactly which zips to download and I'll upload them.
+- Models only change the looks. Hit boxes, center hit zones, sizes, speeds and pathfinding stay the same. Each model is scaled to fit its hit box, so what I see is what I hit.
+- If a model fails to load, the simple shape shows instead.
+- Build the models so the Step 24 holiday skins can change their colors and add things like hats.
+- Graphics setting: Simple or Models, plus a separate Shadows on or off. Simple turns off models, textures and shadows.
+- Add an FPS counter I can turn on in Settings. The try this checklist for each part has me check the FPS on the biggest levels on my Chromebook.
+- Use instances for repeated models and keep everything Chromebook friendly.
+
+### Step 22 part 1: Enemies and bosses
+- First, make a list of every enemy and boss and which free food model it would use. A recolor or small change counts, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan.
+- If any enemy or boss has no good match, build all the enemies and bosses in code instead, so they all match.
+- Every enemy gets cartoon eyes and an angry mouth, made in code.
+- Movement is squash, stretch and bounce done in code: hops when they walk, a squish when they get hit, a wind up before attacks, and a splat when they die. No real animations.
+- Boss warnings and attack tells stay as easy to see as they are now.
+
+### Step 22 part 2: Guns, hands and pickups
+- Guns are toy blasters from Kenney's Blaster Kit with bakery parts added, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
+- Oven mitt hands hold the gun.
+- The rolling pin smack gets a real rolling pin.
+- Pickups get models: donuts, ammo, Cherry Bombs, coins, keys and the secret recipe. They still glow or spin so they're easy to spot.
+
+### Step 22 part 3: The kitchen, textures and shadows
+- Kitchen stuff gets models: stoves, ovens, fridges, freezers, counters, shelves, mixers, ladders, toaster pads, pressure cookers and doors.
+- Real textures on walls, floors and counters, like tile, wood and steel, kept small so they load fast.
+- Secret walls still blend in like they do now, with the same subtle hint.
+- Hazards stay easy to read, like a stove that's on looking different from one that's off.
+- Shadows from one main light, kept cheap. They start off, and I'll turn them on to test them on my Chromebook.
+- The level builder's 3D preview shows the real models and textures too, but no shadows, and it still gets cleaned up when I leave the builder.
 
 ### Step 23: Workshop
 - A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
@@ -340,10 +367,12 @@ Ask me to confirm the names first.
 
 ### Step 25: Christmas world
 - A Christmas themed world with 3 levels and its own boss. Ask me for ideas first, with options.
+- Same pattern as World 2: new hazards that fit the theme, and a bit harder than World 2. It's the world after World 2, so beating World 2 unlocks it.
 - Everything in it wears the Christmas skins.
 
 ### Step 26: New Year's world
 - A New Year's themed world with 3 levels and its own boss. Ask me for ideas first, with options.
+- Same pattern: new hazards that fit the theme, and a bit harder than the Christmas world. Beating the Christmas world unlocks it.
 - Everything in it wears the New Year's skins.
 
 ## Later ideas

@@ -12,19 +12,24 @@
 // If it's stuck against something for 3 s it's moved one cell on (counted as "assists").
 //
 // Settings (environment): BOT_LEVELS=1,2,3 (default all 6), BOT_RUNS=5,
-// BOT_PISTOL=1 (pistol only), BOT_OUT=file.json (save the results).
+// BOT_PISTOL=1 (pistol only), BOT_OUT=file.json (save the results),
+// BOT_GUN=mortar (carry this gun instead of the usual one, and use it with the
+// gun bench's fighting distances and aim rules, from scripts/gunBench/aim.js).
 // Without BOT_PISTOL it has a usual loadout for where you'd be by then:
 // Level 1 pistol, Levels 2-3 plus the Sprinkle Shotgun, Levels 4-6 plus the
 // Whisk Blaster, a health and an armor upgrade.
 import fs from 'node:fs';
 import { test } from '../../tests/helpers.js';
+import { AIM_SRC } from '../gunBench/aim.js';
 
 const LEVELS = (process.env.BOT_LEVELS || '1,2,3,4,5,6').split(',').map(Number);
 const RUNS = Number(process.env.BOT_RUNS || 5);
 const PISTOL = process.env.BOT_PISTOL === '1';
 const LIMIT = 600; // seconds of game time
+const GUN = process.env.BOT_GUN || null;
 
 const loadout = (n) => {
+  if (GUN) return { guns: ['pistol', GUN], loadout: GUN, ...(n >= 4 ? { health: 1, armor: 1 } : {}) };
   if (PISTOL || n === 1) return { guns: ['pistol'], loadout: null };
   if (n <= 3) return { guns: ['pistol', 'shotgun'], loadout: 'shotgun' };
   return { guns: ['pistol', 'whisk'], loadout: 'whisk', health: 1, armor: 1 };
@@ -38,6 +43,8 @@ window.__bot = (() => {
   const ALL = { ladders: true, toasters: true };
   let rng = 1;
   const rand = () => ((rng = (rng * 16807) % 2147483647) - 1) / 2147483646;
+  const GUN = ${JSON.stringify(GUN)};
+  ${GUN ? AIM_SRC : ''}
   const s = { hurtBy: {}, field: null, fieldFor: null, target: null, retarget: 0, strafe: 1, strafeT: 0, dodge: 0, dodgeDir: null,
     pending: [], seen: new Set(), skip: new Set(), chase: 0, stuck: 0, last: null, shotT: 0, deaths: 0, lost: 0, assists: 0, time: 0, done: false, hp: 0 };
   const P = () => g.player.state.position;
@@ -124,7 +131,9 @@ window.__bot = (() => {
     s.retarget -= H;
     const p = P();
     if (!s.target || s.target.dead || s.retarget <= 0 || (s.target.donut && !(g.pickups.live ?? []).includes(s.target.donut))) {
+      const was = s.target;
       s.target = pickTarget();
+      if (s.target !== was) s.noWay = 0; // (each target gets its own 8 s)
       s.retarget = 0.5;
     }
     if (!s.target) { if (!alive().some((e) => !s.skip.has(e))) s.done = true; g.__held = held; g.update(H); return; }
@@ -148,8 +157,16 @@ window.__bot = (() => {
       s.dodge = 0.7;
     }
     const d = flat(e.pos, p);
-    const fighting = !e.donut && d < 18 && sees(e);
-    if (fighting) {
+    const gun = GUN ? g.guns.active.id : null;
+    const play = gun ? PLAY[gun] : null;
+    const fighting = !e.donut && d < (play ? Math.max(18, play.far) : 18) && sees(e);
+    if (fighting && play) {
+      // With BOT_GUN: the bench's aim rule for the gun in hand, and its click rate.
+      const firing = aimGun(gun, e, { eye: eye(), sees: (pt) => g.bot.sees(eye(), pt), job: null });
+      s.shotT -= H;
+      if (firing && !play.click) held.add('shoot');
+      if (firing && play.click && s.shotT <= 0) { g.__press.add('shoot'); s.shotT = CLICK_EVERY; }
+    } else if (fighting) {
       aimAt(e);
       s.shotT -= H;
       if (s.shotT <= 0) { g.__press.add('shoot'); s.shotT = 0.3; }
@@ -158,9 +175,9 @@ window.__bot = (() => {
     if (s.dodge > 0) {
       s.dodge -= H;
       move(s.dodgeDir, held);
-    } else if (fighting && d < (g.guns.active.id === 'shotgun' ? 3 : 6)) {
+    } else if (fighting && d < (play ? play.near : g.guns.active.id === 'shotgun' ? 3 : 6)) {
       move([(p[0] - e.pos[0]) / d, (p[2] - e.pos[2]) / d], held);
-    } else if (fighting && d < (g.guns.active.id === 'shotgun' ? 8 : 14)) {
+    } else if (fighting && d < (play ? play.far : g.guns.active.id === 'shotgun' ? 8 : 14)) {
       s.strafeT -= H;
       if (s.strafeT <= 0) { s.strafe = -s.strafe; s.strafeT = 1 + rand(); }
       const dx = (e.pos[0] - p[0]) / d, dz = (e.pos[2] - p[2]) / d;
@@ -255,7 +272,7 @@ for (const n of LEVELS) {
 test.afterAll(() => {
   const by = new Map();
   for (const r of results) by.set(r.level, [...(by.get(r.level) ?? []), r]);
-  console.log(`\nFight bot${PISTOL ? ' (pistol only)' : ''}: ${RUNS} runs per level`);
+  console.log(`\nFight bot${PISTOL ? ' (pistol only)' : GUN ? ` (${GUN})` : ''}: ${RUNS} runs per level`);
   console.log('Level | Cleared | Deaths (avg) | Health lost (avg) | Time (avg s) | Enemies left (avg) | Assists');
   for (const [n, rs] of [...by].sort((a, b) => a[0] - b[0])) {
     const avg = (k) => (rs.reduce((t, r) => t + r[k], 0) / rs.length).toFixed(1);
