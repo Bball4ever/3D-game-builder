@@ -607,7 +607,7 @@ export function createMenu(
         continue;
       }
       if (id === 'zapper') extra = ['Jumps', `${s.jumps} more enemies within ${num(s.jumpRange)} m (${num(s.damage * s.jumpShare)}, ${num(s.damage * s.jumpShare ** 2)})`];
-      else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to one more enemy`];
+      else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to ${s.spreadMax} more enemies within ${num(s.spreadRange)} m`];
       else if (id === 'gumdrop') extra = ['Mines', `trigger ${num(s.triggerRadius)} m, at most ${s.maxOut} out, last ${num(s.lifetime, 0)} s; your gumdrops don't hurt you`];
       else if (id === 'mortar') extra = ['Lob', `${num(s.minRange, 0)}–${num(s.maxRange, 0)} m (look higher to go farther); hurts you at ${num(s.selfDamageScale * 100, 0)}%`];
       else extra = null;

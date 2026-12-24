@@ -49,9 +49,9 @@ const fireAt = (p, dist, gunIdx = 1) =>
 
 test('sniper and pistol at 60 m; frosting range', async ({ game: p }) => {
   await setUp(p);
-  expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id} ${c.stats.damage.toFixed(1)} ${c.mag}/${c.reserve}`))).toEqual(['pistol 22.0 15/null', 'sniper 115.0 2/8']);
+  expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id} ${c.stats.damage.toFixed(1)} ${c.mag}/${c.reserve}`))).toEqual(['pistol 22.0 15/null', 'sniper 78.2 3/9']);
   // Center hits on a still target: 125% of the gun's damage.
-  expect(await fireAt(p, 60)).toEqual({ steps: 15, damage: 143.8, frostTime: 0 });
+  expect(await fireAt(p, 60)).toEqual({ steps: 15, damage: 97.8, frostTime: 0 });
   expect(await fireAt(p, 60, 0)).toEqual({ steps: 40, damage: 27.5, frostTime: 0 });
   await p.evaluate(() => window.game.guns.equip('frosting'));
   expect(await fireAt(p, 8)).toEqual({ steps: 18, damage: 7.5, frostTime: 2 });

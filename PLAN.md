@@ -98,6 +98,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20 (1 of 2): the Toaster Zapper (55: a zap that jumps on to 2 more enemies close by), the Chili Pepper Popper (50: peppers that burn for 3 s, reset and never stack, and spread to at most 2 neighbors) and the Croissant Boomerang (60: thrown out and back through every enemy, never runs out, can't be lost), each with its own model, shots, splats, kill splats and shop upgrades. Part 2 (the Gumdrop Mine Layer, the Marshmallow Mortar and the retune) is next. For the retune, check the Croissant hardest, in crowds, in hallways and on both bosses.
 - Step 20 (2a): the Gumdrop Mine Layer (65: sticky mines that pop when an enemy comes close, never stack and never hurt you) and the Marshmallow Mortar (75: look higher to lob farther over cover, with a landing ring); blasts from either only hurt a boss that can see you. Part 2b (the gun bench and the retune) is next.
 - Step 21-1 (done before Step 20 part 2b's retune, as asked): a Main Menu button on the pause menu, Shop, Settings, Stats, World Select and the Level Builder, plus a Main Menu key (M, rebindable). Leaving a level in the middle asks first and starts it over, like picking it again in World Select. The Level Builder and the Publisher Key box moved from Settings to the Main Menu side, keeping saved levels and the key.
+- Step 20 (2b): the gun bench (`npm run gun-bench`: all 12 guns, 9 setups, unupgraded and fully upgraded, with `goals.js` to check the retune goals) and the retune, which meets every goal: the Croissant (22 a hit, slower catch, +5% throw speed a level) is no better than 3rd in crowds and the long fight and below the median gun on bosses; the Sniper, Cookie Cutter and Mortar win their own setups but not close fights; the Chili is stronger and the Whisk and Shotgun a little weaker. Part 3 (pick any 2 guns) is next.
 
 ## Steps
 
@@ -288,7 +289,7 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns (part 1 and part 2a done; 2b, the retune, is next, after Step 21-1)
+### Step 20: More guns (parts 1 and 2 done; part 3 is next)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 

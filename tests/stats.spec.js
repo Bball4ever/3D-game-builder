@@ -189,7 +189,7 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
     'Moldy Dough': 'Health: 70 | Speed: 3.5 m/s | Attack: Bite 15',
     'Stale Loaf': 'Health: 250 | Speed: 2 m/s | Attack: Slam 35',
     'Gumdrop Mine LayerNot owned': "Damage: 70 blast, 3 m radius | Mines: trigger 1.8 m, at most 5 out, last 30 s; your gumdrops don't hurt you | Fire rate: 2 shots/s | Magazine: 5 | Reserve: 15 | Reload: 1.5 s | Range: 5 m | Accuracy: 0.5° standing · 2.5° moving",
-    'Marshmallow MortarNot owned': 'Damage: 80 blast, 3.5 m radius | Lob: 8–30 m (look higher to go farther); hurts you at 50% | Fire rate: 0.8 shots/s | Magazine: 3 | Reserve: 6 | Reload: 2 s | Range: 30 m | Accuracy: 0.3° standing · 2° moving',
+    'Marshmallow MortarNot owned': 'Damage: 60 blast, 1.7 m radius | Lob: 8–30 m (look higher to go farther); hurts you at 50% | Fire rate: 0.5 shots/s | Magazine: 3 | Reserve: 6 | Reload: 2 s | Range: 30 m | Accuracy: 0.3° standing · 2° moving',
     'The Burnt LoafBoss': 'Health: 1500 | Speed: 2.5 m/s | Attacks: Rolling pin 20 | : Slam 25 | : Touch 15/s | : Summons',
   });
   await p.click('#statsBackBtn');
@@ -201,7 +201,7 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBtn');
   expect(await cards(p)).toMatchObject({
     Pistol: 'Damage: 25.3 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 1.74° moving',
-    'Sprinkle Shotgun': expect.stringContaining('Damage: 12 × 8 pellets'),
+    'Sprinkle Shotgun': expect.stringContaining('Damage: 11 × 8 pellets'),
     Armor: 'Level: 2 of 4 | Each life: 50 armor | Absorbs: 67% of damage until it runs out | Next level: 50 coins',
     'Cherry Bombs': expect.stringContaining('Carrying: 2 of 3'),
     You: 'Max health: 125 | Walk speed: 6 m/s | Dash cooldown: 1.7 s',
