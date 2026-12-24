@@ -1,5 +1,6 @@
 // Everything bought in the shop, saved in the browser until Reset Progress:
-// guns owned, gun and player upgrades, armor level, the gun you last picked, and
+// guns owned, gun and player upgrades, armor level, the 2 guns you last picked,
+// the rolling pin smack's upgrade level, and
 // the Cherry Bombs you carry (with the world they were carried in), and which
 // Secret Stash coins and free upgrades you've already taken.
 import { CONFIG } from '../config.js';
@@ -10,6 +11,7 @@ const G = CONFIG.guns;
 const U = CONFIG.upgrades;
 const A = CONFIG.armor;
 const BOMB = CONFIG.bomb;
+const SM = CONFIG.smack;
 
 /** Shop guns in display order (the pistol is always owned). */
 export const GUN_IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'zapper', 'chili', 'croissant', 'gumdrop', 'mortar'];
@@ -18,7 +20,7 @@ export const MAX_UPGRADE = 3;
 const listeners = new Set();
 
 function fresh() {
-  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: null, bombs: 0, bombWorld: null, secretClaims: [] };
+  return { guns: ['pistol'], gunUpgrades: {}, health: 0, speed: 0, dash: 0, armor: 0, loadout: ['pistol'], smack: 0, bombs: 0, bombWorld: null, secretClaims: [] };
 }
 
 function load() {
@@ -41,12 +43,31 @@ function load() {
       state.bombs = lvl(saved.bombs, BOMB.carry);
       state.bombWorld = Number.isInteger(saved.bombWorld) ? saved.bombWorld : null;
       if (Array.isArray(saved.secretClaims)) state.secretClaims = saved.secretClaims.filter((x) => typeof x === 'string');
-      if (state.guns.includes(saved.loadout) && saved.loadout !== 'pistol') state.loadout = saved.loadout;
+      state.smack = lvl(saved.smack, MAX_UPGRADE);
+      // The pick: a list of 2 guns now. An old save held one gun next to the pistol (or null).
+      if (Array.isArray(saved.loadout)) state.loadout = saved.loadout;
+      else if (typeof saved.loadout === 'string' && saved.loadout !== 'pistol') state.loadout = ['pistol', saved.loadout];
+      state.loadout = tidyLoadout(state.loadout, state.guns);
     }
   } catch {
     // Corrupt or unavailable storage: start fresh.
   }
   return state;
+}
+
+/**
+ * A pick you can carry: guns you own, no repeats, at most 2. Owning only the
+ * pistol means the pistol alone; owning exactly 2 guns means both (pistol
+ * first). With 3 or more owned it may be short (an old save): the pick screen
+ * then asks for 2.
+ */
+function tidyLoadout(list, owned) {
+  if (owned.length <= 2) return [...owned];
+  const out = [];
+  for (const id of Array.isArray(list) ? list : []) {
+    if (owned.includes(id) && !out.includes(id) && out.length < 2) out.push(id);
+  }
+  return out.length ? out : ['pistol'];
 }
 
 let state = load();
@@ -76,6 +97,7 @@ const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
  *   'health' | 'speed' | 'dash'   player upgrades (dash: a shorter Dash cooldown)
  *   'armor'                  next armor level
  *   'bomb'                   one Cherry Bomb (level = how many you carry)
+ *   'smack'                  the rolling pin smack's upgrade
  */
 export function itemLevel(item) {
   const [kind, a, b] = item.split(':');
@@ -86,6 +108,7 @@ export function itemLevel(item) {
   if (kind === 'dash') return state.dash;
   if (kind === 'armor') return state.armor;
   if (kind === 'bomb') return state.bombs;
+  if (kind === 'smack') return state.smack;
   return 0;
 }
 
@@ -110,6 +133,7 @@ export function price(item) {
   if (kind === 'dash') return U.dashCooldown.prices[level];
   if (kind === 'armor') return A.prices[level];
   if (kind === 'bomb') return BOMB.price;
+  if (kind === 'smack') return SM.upgrade.prices[level];
   return null;
 }
 
@@ -120,7 +144,7 @@ export function buy(item) {
   const [kind, a, b] = item.split(':');
   if (kind === 'gun') {
     state.guns = GUN_IDS.filter((id) => id === a || state.guns.includes(id));
-    if (!state.loadout) state.loadout = a; // your first gun is picked for you
+    state.loadout = tidyLoadout(state.loadout, state.guns); // your first gun is picked for you
   } else if (kind === 'up') {
     state.gunUpgrades[a] = { damage: 0, fireRate: 0, ammo: 0, reload: 0, accuracy: 0, ...state.gunUpgrades[a] };
     state.gunUpgrades[a][b]++;
@@ -128,20 +152,36 @@ export function buy(item) {
     state[kind]++;
   } else if (kind === 'bomb') {
     state.bombs++;
+  } else if (kind === 'smack') {
+    state.smack++;
   }
   save();
   return true;
 }
 
-/** The gun you carry next to the pistol, or null for pistol only. */
+/** The guns you carry, slot 1 first: 2 guns, or just the pistol if that's all you own. */
 export function getLoadout() {
-  return state.loadout;
+  return [...state.loadout];
 }
 
-export function setLoadout(gunId) {
-  if (gunId !== null && (!ownsGun(gunId) || gunId === 'pistol')) return;
-  state.loadout = gunId;
+/** Save a pick. It must be 2 different guns you own (or the pistol alone, if that's all you own). */
+export function setLoadout(list) {
+  if (!Array.isArray(list)) return false;
+  const want = Math.min(2, state.guns.length);
+  if (list.length !== want || new Set(list).size !== list.length || !list.every(ownsGun)) return false;
+  state.loadout = [...list];
   save();
+  return true;
+}
+
+/** The rolling pin smack's numbers at its upgrade level: +damageStep damage and +speedStep swings a second per level. */
+export function smackStats(level = state.smack) {
+  return {
+    level,
+    damage: SM.damage * (1 + SM.upgrade.damageStep * level),
+    cooldown: SM.cooldown / (1 + SM.upgrade.speedStep * level),
+    range: SM.range,
+  };
 }
 
 /** Magazine size at an ammo upgrade level: small ones grow 1 round a level, bigger ones by `ammoStep`. */
@@ -229,12 +269,12 @@ export function enterWorld(w, first = false) {
 
 /**
  * Upgrades a Secret Stash's gift can raise for free: every gun upgrade of a gun
- * you own, health, speed, Dash and armor, if they aren't maxed yet.
+ * you own, health, speed, Dash, armor and the smack, if they aren't maxed yet.
  */
 export function freeUpgradeItems() {
   const items = [];
   for (const id of state.guns) for (const stat of GUN_STATS) items.push(`up:${id}:${stat}`);
-  items.push('health', 'speed', 'dash', 'armor');
+  items.push('health', 'speed', 'dash', 'armor', 'smack');
   return items.filter((item) => itemLevel(item) < itemMaxLevel(item));
 }
 

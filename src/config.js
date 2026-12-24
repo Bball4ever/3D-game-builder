@@ -90,7 +90,7 @@ export const CONFIG = {
     switchSize: 0.7, // meters across, the bottle-cap pressure plate
     capColor: [0.85, 0.14, 0.12], // the bottle cap's red
     // What a Secret Stash puts in its room.
-    stash: { bombs: 3, ammo: 5, donuts: 5 }, // back every life
+    stash: { bombs: 3, ammo: 1, donuts: 5 }, // back every life (its ammo fills both guns)
     coins: 30, // once per secret, ever (main levels only)
     maxedCoins: 30, // coins instead of the free upgrade when everything is maxed
     pileRadius: 1.2, // meters: walk this close to take the coin pile or the gift
@@ -671,8 +671,23 @@ export const CONFIG = {
   },
 
   ammoPickup: {
-    share: 1 / 3, // refills this share of your second gun's capacity
+    share: 1 / 3, // adds this share of a gun's full spare ammo (the gun in hand first, else the other one)
     pickupRadius: 1.2,
+    regrow: 45, // seconds until a picked-up map ammo grows back (all of it is back every life too)
+  },
+
+  // The rolling pin smack: always there, even with both guns empty.
+  smack: {
+    damage: 35, // every hit, no center bonus
+    cooldown: 0.8, // seconds between smacks
+    range: 2, // meters from your eyes
+    width: 0.25, // meters: rays this far to each side of your aim also hit
+    swingTime: 0.25, // seconds the swing takes (your gun can't fire meanwhile); the hit lands halfway
+    upgrade: {
+      damageStep: 0.15, // +15% damage per level
+      speedStep: 0.15, // +15% smacks per second per level
+      prices: [20, 40, 70], // coins for level 1, 2, 3
+    },
   },
 
   moldyDough: {

@@ -42,6 +42,10 @@ const menu = createMenu(canvas, {
   onRestart: () => game.restartWorld(),
   getWorlds: () => game.worldsInfo(),
   onStartWorld: (w) => game.startWorld(w),
+  onEquipLoadout: () => game.equipLoadout(),
+  getCarried: () => game.lvl.loadout,
+  // The level is loaded but not started (the Main Menu): your gun pick still counts.
+  canPickNow: () => !!game && game.lvl.time === 0 && !game.run.screen,
   onResetProgress: () => game.resetProgress(),
   onOpenBuilder: () => {
     game.leaveCustom();

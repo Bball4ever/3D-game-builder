@@ -28,10 +28,17 @@
       </div>
       <div class="hud-box top-right"><span class="coin-icon"></span><span id="coinText">0</span></div>
       <div class="bottom-left vitals">
-        <div id="dashBox" class="hud-box dash">
-          <span class="label">Dash</span>
-          <span id="dashRing"><span>»</span></span>
-          <span id="dashText">Ready</span>
+        <div class="pills">
+          <div id="dashBox" class="hud-box dash">
+            <span class="label">Dash</span>
+            <span id="dashRing"><span>»</span></span>
+            <span id="dashText">Ready</span>
+          </div>
+          <div id="smackBox" class="hud-box dash">
+            <span class="label">Smack</span>
+            <span id="smackRing"><span>✦</span></span>
+            <span id="smackText">Ready</span>
+          </div>
         </div>
         <div class="hud-box health">
           <span class="label">Health</span>
@@ -196,9 +203,10 @@
       </div>
 
       <div id="loadoutPanel" class="panel" hidden>
-        <h2>Pick a gun</h2>
-        <p class="hint">You always have the pistol. Pick one more to bring.</p>
+        <h2>Pick 2 guns</h2>
+        <p class="hint">Your first pick is key 1, your second key 2. You keep them for the whole level, and you always have the rolling pin smack.</p>
         <div id="loadoutList" class="loadout-list"></div>
+        <button id="loadoutStartBtn" class="primary">Start</button>
         <button id="loadoutBackBtn" class="link">Back</button>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>

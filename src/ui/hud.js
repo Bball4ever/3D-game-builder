@@ -52,6 +52,9 @@ export function createHud() {
   const keyIcons = $('keyIcons');
   const dashRing = $('dashRing');
   const dashText = $('dashText');
+  const smackBox = $('smackBox');
+  const smackRing = $('smackRing');
+  const smackText = $('smackText');
   const bombBox = $('bombBox');
   const bombText = $('bombText');
   const throwArc = $('throwArc');
@@ -83,7 +86,7 @@ export function createHud() {
   }
 
   return {
-    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, bombs = null, keys = [], aimCenter = false, spreadPx = 0, out = null }) {
+    update({ health, maxHealth, armor, maxArmor, gun, coins, goal, escaping, time = 0, par = 0, playerPos, playerYaw, playing, boss = null, scopeOverlay = false, dash = null, smack = null, bombs = null, keys = [], aimCenter = false, spreadPx = 0, out = null }) {
       const now = performance.now() / 1000;
       const frame = last ? now - last : 0;
       last = now;
@@ -144,6 +147,17 @@ export function createHud() {
         dashBox.classList.toggle('ready', dash.usable);
         dashBox.classList.toggle('used', used);
         set(dashText, 'dashText', dash.usable ? 'Ready' : used ? 'Used' : `${dash.left.toFixed(1)} s`);
+      }
+      // Smack: fills while cooling down; with no key, a reminder to set one.
+      if (smack) {
+        const k = Math.min(1, Math.max(0, smack.charge)).toFixed(2);
+        if (shown.smackK !== k) {
+          shown.smackK = k;
+          smackRing.style.setProperty('--k', k);
+        }
+        smackBox.classList.toggle('ready', smack.ready && smack.bound);
+        smackBox.classList.toggle('unbound', !smack.bound);
+        set(smackText, 'smackText', !smack.bound ? 'Set a key in Settings' : smack.ready ? 'Ready' : `${smack.left.toFixed(1)} s`);
       }
       // Cherry Bombs: the count, a flash when you try to throw with none, and the throw-power arc while you hold.
       if (bombs) {

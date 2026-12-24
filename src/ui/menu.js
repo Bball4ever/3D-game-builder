@@ -34,6 +34,7 @@ import {
   playerStats,
   price,
   setLoadout,
+  smackStats,
 } from '../game/shop.js';
 
 const $ = (id) => document.getElementById(id);
@@ -78,6 +79,9 @@ export function createMenu(
     onLeaveLevel = () => {},
     getWorlds = () => [],
     onStartWorld = () => {},
+    onEquipLoadout = () => false,
+    getCarried = () => getLoadout(),
+    canPickNow = () => false,
   } = {},
 ) {
   const menu = $('menu');
@@ -140,35 +144,49 @@ export function createMenu(
     }
   });
 
-  playBtn.addEventListener('click', play);
+  /** You pick your guns only when you own 3 or more (with 2 you carry both). */
+  const needsPick = () => ownedGuns().length > 2;
+  /**
+   * Play from the Main Menu: if the level hasn't started yet and you have guns
+   * to pick, pick them first. (Resuming a paused level just plays.)
+   */
+  function playOrPick() {
+    if (!started && needsPick() && canPickNow()) {
+      showLoadout(() => onEquipLoadout(), showStart);
+      return;
+    }
+    play();
+  }
+  playBtn.addEventListener('click', playOrPick);
   // Each screen button runs its game action once, then (re)locks the mouse.
   const screenButton = (id, screen, action) =>
     $(id).addEventListener('click', () => {
       if (getScreen() === screen) action();
       play();
     });
-  // Try Again: pick a gun first if you own more than the pistol.
-  $('tryAgainBtn').addEventListener('click', () => {
-    if (getScreen() === 'dead' && ownedGuns().length > 1) {
-      showLoadout();
-      return;
-    }
-    if (getScreen() === 'dead') onTryAgain();
-    play();
-  });
-  // Next Level: pick a gun first if you own more than the pistol.
+  // Try Again: the same guns as before (you keep them for the whole level).
+  screenButton('tryAgainBtn', 'dead', onTryAgain);
+  // Next Level: pick your guns first if you own 3 or more.
   $('nextLevelBtn').addEventListener('click', () => {
-    if (getScreen() === 'complete' && ownedGuns().length > 1) {
+    if (getScreen() === 'complete' && needsPick()) {
       showLoadout();
       return;
     }
     if (getScreen() === 'complete') onNextLevel();
     play();
   });
-  screenButton('playAgainBtn', 'win', onPlayAgain);
-  // Next World: pick a gun first if you own more than the pistol.
+  // Play Again: pick your guns first if you own 3 or more.
+  $('playAgainBtn').addEventListener('click', () => {
+    if (getScreen() === 'win' && needsPick()) {
+      showLoadout();
+      return;
+    }
+    if (getScreen() === 'win') onPlayAgain();
+    play();
+  });
+  // Next World: pick your guns first if you own 3 or more.
   $('nextWorldBtn').addEventListener('click', () => {
-    if (getScreen() === 'worldDone' && ownedGuns().length > 1) {
+    if (getScreen() === 'worldDone' && needsPick()) {
       showLoadout();
       return;
     }
@@ -182,7 +200,7 @@ export function createMenu(
   });
   // Clicking the dimmed background (not a panel) on the start screen also plays.
   menu.addEventListener('click', (e) => {
-    if (e.target === menu && !startPanel.hidden) play();
+    if (e.target === menu && !startPanel.hidden) playOrPick();
   });
 
   // --- Panels -------------------------------------------------------------
@@ -425,6 +443,9 @@ export function createMenu(
       rows.push(shopRow({ name: 'Max health', desc: `${levelText('health')} · now ${stats.maxHealth}, +${U.maxHealth.step} per level`, item: 'health' }));
       rows.push(shopRow({ name: 'Move speed', desc: `${levelText('speed')} · now ${stats.walkSpeed} m/s, +${U.moveSpeed.step} per level`, item: 'speed' }));
       rows.push(shopRow({ name: 'Dash cooldown', desc: `${levelText('dash')} · ready every ${stats.dashCooldown} s, ${U.dashCooldown.step} s sooner per level`, item: 'dash' }));
+      const sm = smackStats();
+      const SU = CONFIG.smack.upgrade;
+      rows.push(shopRow({ name: 'Rolling Pin', desc: `${levelText('smack')} · smack for ${+sm.damage.toFixed(1)} every ${sm.cooldown.toFixed(2)} s, ${pct(SU.damageStep)} damage and ${pct(SU.speedStep)} smacks a second per level`, item: 'smack' }));
       if (ownedGuns().length === 1 && !giftItems) {
         const p = document.createElement('p');
         p.className = 'shop-empty';
@@ -468,37 +489,55 @@ export function createMenu(
   });
 
   // --- Loadout --------------------------------------------------------------
-  // Shown before a new life: on Try Again (death) and on Next Level.
-  const loadoutActions = { dead: () => onTryAgain(), complete: () => onNextLevel(), worldDone: () => onNextLevel() };
-  let pendingStart = null; // starting a custom level or a world: runs after the gun pick
+  // Pick 2 guns at a level start: Next Level, Next World, Play Again, World
+  // Select, a custom level, and Play on the Main Menu before the level starts.
+  // Your first click is slot 1, your second slot 2; click a picked gun to drop it.
+  const loadoutActions = { complete: () => onNextLevel(), worldDone: () => onNextLevel(), win: () => onPlayAgain() };
+  let pendingStart = null; // starting a custom level, a world or the Main Menu's level: runs after the gun pick
   let pendingCancel = null; // what Back does then
+  let picks = []; // the guns picked so far, slot 1 first
+  const loadoutStartBtn = $('loadoutStartBtn');
+  function renderPicks() {
+    for (const b of $('loadoutList').children) {
+      const slot = picks.indexOf(b.dataset.gun);
+      b.classList.toggle('picked', slot >= 0);
+      b.classList.toggle('primary', slot >= 0);
+      b.querySelector('.slot').textContent = slot >= 0 ? String(slot + 1) : '';
+    }
+    loadoutStartBtn.disabled = picks.length !== 2;
+  }
   function showLoadout(start = null, cancel = onCustomCancel) {
     pendingStart = start;
     pendingCancel = start ? cancel : null;
-    const list = $('loadoutList');
-    const picked = getLoadout();
-    const buttons = ownedGuns()
-      .filter((id) => id !== 'pistol')
-      .map((id) => {
-        const b = document.createElement('button');
-        b.dataset.gun = id;
-        b.textContent = G[id].name;
-        b.classList.toggle('picked', id === picked);
-        b.classList.toggle('primary', id === picked);
-        b.addEventListener('click', () => {
-          const start = pendingStart ?? loadoutActions[getScreen()];
-          pendingStart = null;
-          if (start) {
-            setLoadout(id);
-            start();
-          }
-          play();
-        });
-        return b;
+    const owned = ownedGuns();
+    picks = getLoadout().filter((id) => owned.includes(id));
+    const buttons = owned.map((id) => {
+      const b = document.createElement('button');
+      b.dataset.gun = id;
+      const slot = document.createElement('span');
+      slot.className = 'slot';
+      b.append(slot, document.createTextNode(G[id].name));
+      b.addEventListener('click', () => {
+        if (picks.includes(id)) picks = picks.filter((x) => x !== id);
+        else if (picks.length < 2) picks.push(id);
+        renderPicks();
       });
-    list.replaceChildren(...buttons);
+      return b;
+    });
+    $('loadoutList').replaceChildren(...buttons);
+    renderPicks();
     showPanel(loadoutPanel);
   }
+  loadoutStartBtn.addEventListener('click', () => {
+    if (picks.length !== 2) return;
+    const start = pendingStart ?? loadoutActions[getScreen()];
+    pendingStart = null;
+    if (start) {
+      setLoadout(picks);
+      start();
+    }
+    play();
+  });
   $('loadoutBackBtn').addEventListener('click', () => {
     if (pendingStart) {
       const cancel = pendingCancel;
@@ -537,7 +576,7 @@ export function createMenu(
         b.textContent = 'Play';
         b.addEventListener('click', () => {
           const start = () => onStartWorld(i);
-          if (ownedGuns().length > 1) {
+          if (needsPick()) {
             showLoadout(start, showWorlds);
             return;
           }
@@ -586,33 +625,29 @@ export function createMenu(
       return el;
     };
     const head = (text) => Object.assign(document.createElement('h3'), { textContent: text });
-    const out = [head('Guns')];
     const owned = ownedGuns();
-    let extra;
-    for (const id of GUN_IDS) {
+    /** One gun's card; `note` defaults to "Not owned" for guns you don't have. */
+    const gunCard = (id, note = owned.includes(id) ? '' : 'Not owned') => {
+      let extra;
       const s = gunStats(id);
       const damage = s.splashRadius
         ? `${num(s.damage)} blast, ${num(s.splashRadius)} m radius`
         : s.pellets ? `${num(s.damage)} × ${s.pellets} pellets` : num(s.damage);
       if (s.returns) {
-        out.push(
-          card(s.name, [
+        return card(s.name, [
             ['Damage', `${num(s.damage)} each way, through every enemy`],
             ['Throws', `${num(s.mag)} croissant${s.mag > 1 ? 's' : ''}, ${num(s.flySpeed)} m/s, ${num(s.outRange)} m out and back`],
             ['Catch', `ready ${num(s.reloadTime, 2)} s after it's back`],
             ['Ammo', '∞ (it always comes back)'],
             ['Accuracy', `${num(s.accuracy.standing, 2)}° standing · ${num(s.accuracy.moving, 2)}° moving`],
-          ], owned.includes(id) ? '' : 'Not owned'),
-        );
-        continue;
+          ], note);
       }
       if (id === 'zapper') extra = ['Jumps', `${s.jumps} more enemies within ${num(s.jumpRange)} m (${num(s.damage * s.jumpShare)}, ${num(s.damage * s.jumpShare ** 2)})`];
       else if (id === 'chili') extra = ['Burn', `${num(s.burnDps * (s.damage / G.chili.damage))}/s for ${num(s.burnTime)} s; can spread to ${s.spreadMax} more enemies within ${num(s.spreadRange)} m`];
       else if (id === 'gumdrop') extra = ['Mines', `trigger ${num(s.triggerRadius)} m, at most ${s.maxOut} out, last ${num(s.lifetime, 0)} s; your gumdrops don't hurt you`];
       else if (id === 'mortar') extra = ['Lob', `${num(s.minRange, 0)}–${num(s.maxRange, 0)} m (look higher to go farther); hurts you at ${num(s.selfDamageScale * 100, 0)}%`];
       else extra = null;
-      out.push(
-        card(s.name, [
+      return card(s.name, [
           ['Damage', damage],
           ...(extra ? [extra] : []),
           ['Fire rate', `${num(1 / s.fireInterval)} shots/s`],
@@ -621,9 +656,24 @@ export function createMenu(
           ['Reload', `${num(s.reloadTime, 2)} s`],
           ['Range', s.range ? `${num(s.range, 0)} m` : 'until it hits'],
           ['Accuracy', `${num(s.accuracy.standing, 2)}° standing · ${num(s.accuracy.moving, 2)}° moving`],
-        ], owned.includes(id) ? '' : 'Not owned'),
-      );
-    }
+        ], note);
+    };
+    // What you carry now: your 2 guns and the rolling pin smack.
+    const sm = smackStats();
+    const carrying = getCarried();
+    const out = [
+      head('Carrying'),
+      ...carrying.map((id, i) => gunCard(id, carrying.length > 1 ? `Slot ${i + 1}` : 'Your only gun')),
+      card('Rolling pin smack', [
+        ['Damage', `${num(sm.damage)} (no center bonus)`],
+        ['Cooldown', `${num(sm.cooldown, 2)} s`],
+        ['Reach', `${num(sm.range)} m`],
+        ['Key', bindingLabel(getBinding('smack'))],
+        ['Upgrade', `Level ${sm.level} of ${itemMaxLevel('smack')}`],
+      ], 'Always with you'),
+      head('Guns'),
+      ...GUN_IDS.map((id) => gunCard(id)),
+    ];
     const A = CONFIG.armor;
     const armorLevel = itemLevel('armor');
     const nextArmor = price('armor');
@@ -809,10 +859,10 @@ export function createMenu(
       restartBtn.hidden = custom || number === 1;
       $('quitCustomBtn').hidden = !custom;
     },
-    /** Start a custom level: pick a gun first if you own more than the pistol, then play. */
+    /** Start a custom level: pick your guns first if you own 3 or more, then play. */
     startCustom(start) {
       menu.classList.remove('hidden');
-      if (ownedGuns().length > 1) {
+      if (needsPick()) {
         showLoadout(start);
         return;
       }
