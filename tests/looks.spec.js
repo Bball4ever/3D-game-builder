@@ -220,6 +220,7 @@ test('deaths splat (at most 12 at once), and 20 kills leave no meshes behind', a
   const r = await p.evaluate(`(() => { ${H}
     setup();
     step();
+    g.pickups.clear();
     const base = counts();
     const list = [];
     for (let i = 0; i < 20; i++) list.push(still('moldyDough', 2 + (i % 10) * 1.6, 3 + Math.floor(i / 10) * 2));
@@ -230,6 +231,7 @@ test('deaths splat (at most 12 at once), and 20 kills leave no meshes behind', a
     step(3);
     const mid = g.enemies.looks.splatting[0]?.node.scaling.y;
     step(Math.ceil(${L.splatTime} * 60) + 2);
+    g.pickups.clear(); // (kills drop pickups at random: not what this counts)
     return { sources: sources.size, playing, mid, left: g.enemies.looks.splatting.length, base, now: counts(), enemies: g.enemies.list.length };
   })()`);
   expect(r.sources).toBe(1); // 20 Moldy Doughs share one source mesh

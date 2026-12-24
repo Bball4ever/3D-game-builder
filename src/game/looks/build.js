@@ -21,11 +21,11 @@ const OWN = 'own'; // the color slot for parts that get the enemy's own material
 /** One simple part as a mesh, placed and turned (its vertices baked). */
 function partMesh(scene, p) {
   const [a, b, c] = p.size;
-  const t = p.tess ?? 12;
+  const t = p.tess ?? 10; // low detail: these are small and there can be dozens
   let m;
   switch (p.shape) {
     case 'sphere':
-      m = MeshBuilder.CreateSphere('part', { diameterX: a, diameterY: b ?? a, diameterZ: c ?? a, segments: Math.max(4, Math.round(t / 1.5)) }, scene);
+      m = MeshBuilder.CreateSphere('part', { diameterX: a, diameterY: b ?? a, diameterZ: c ?? a, segments: Math.max(4, Math.round(t / 2)) }, scene);
       break;
     case 'box':
       m = MeshBuilder.CreateBox('part', { width: a, height: b, depth: c }, scene);
@@ -37,7 +37,7 @@ function partMesh(scene, p) {
       m = MeshBuilder.CreateTorus('part', { diameter: a, thickness: b, tessellation: t }, scene);
       break;
     case 'capsule': // size: [radius, height]
-      m = MeshBuilder.CreateCapsule('part', { radius: a, height: b, tessellation: t, capSubdivisions: 3 }, scene);
+      m = MeshBuilder.CreateCapsule('part', { radius: a, height: b, tessellation: t, capSubdivisions: 2 }, scene);
       break;
     default:
       throw new Error(`unknown part shape ${p.shape}`);

@@ -82,6 +82,9 @@ test('a hit marker shows, then fades out', async ({ game: p }) => {
 
 test('damage markers point to where the hit came from', async ({ game: p }) => {
   await play(p);
+  // (The game runs in real time here: clear Level 1's enemies first, so the
+  // Cinnamon Swirl near the start can't whip you while the test waits.)
+  await p.evaluate(() => window.game.enemies.clear());
   const dmg = () =>
     p.evaluate(() =>
       [...document.querySelectorAll('.damage-marker')]
