@@ -35,7 +35,12 @@ export const test = base.extend({
 /** Press Play. Headless mouse-lock sends fake mouse moves, so mouse look is turned off. */
 export async function play(p) {
   await p.click('#playBtn');
-  await startSettled(p);
+  // Owning 3 or more guns, Play opens the gun pick first: start with the saved pick.
+  await startSettled(p, { pickCounts: true });
+  if (await p.isVisible('#loadoutPanel')) {
+    await p.click('#loadoutStartBtn');
+    await startSettled(p);
+  }
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
   });
@@ -208,13 +213,13 @@ export async function startSettled(p, { pickCounts = false } = {}) {
 }
 
 /**
- * menuClick for a button that can start play (Next Level, Try Again, a gun
- * pick), then wait for it to settle. (Next Level and Try Again open the gun
- * pick first when you own more than the pistol; that counts as settled.)
+ * menuClick for a button that can start play (Next Level, Try Again, the gun
+ * pick's Start), then wait for it to settle. (Next Level and the like open the
+ * gun pick first when you own 3 or more guns; that counts as settled.)
  */
 export async function startClick(p, selector) {
   await menuClick(p, selector);
-  await startSettled(p, { pickCounts: !selector.includes('#loadoutList') });
+  await startSettled(p, { pickCounts: !selector.includes('#loadoutStartBtn') });
 }
 
 /**

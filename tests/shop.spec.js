@@ -54,21 +54,25 @@ test('buying guns, upgrades, health and armor; the gun pick; switching; saving; 
   expect(await coins()).toBe('45');
   await p.click('#shopBackBtn');
   await expect(p.locator('#deathTotalCoins')).toHaveText('45');
-  // Try Again: pick the gun to carry.
+  // Try Again: no gun pick, and the same guns as at the level start (you keep them
+  // for the whole level), but the new health and armor count.
   await startClick(p, '#tryAgainBtn');
-  await expect(p.locator('#loadoutPanel')).toBeVisible();
-  expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent))).toEqual(['Sprinkle Shotgun']);
-  await startClick(p, '#loadoutList button[data-gun=shotgun]');
+  await expect(p.locator('#loadoutPanel')).toBeHidden();
   await p.waitForTimeout(300);
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
     window.game.input._setEnabled(true); // (mouse lock comes and goes headless)
   });
-  const run = await p.evaluate(() => {
-    const g = window.game;
-    return { screen: g.run.screen, carried: g.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`), health: `${g.run.health}/${g.run.maxHealth}`, armor: g.run.armor };
-  });
-  expect(run).toEqual({ screen: null, carried: ['pistol:15/null', 'shotgun:2/22'], health: '125/125', armor: 50 });
+  const now = () =>
+    p.evaluate(() => {
+      const g = window.game;
+      return { screen: g.run.screen, carried: g.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`), health: `${g.run.health}/${g.run.maxHealth}`, armor: g.run.armor };
+    });
+  expect(await now()).toEqual({ screen: null, carried: ['pistol:15/null'], health: '125/125', armor: 50 });
+  // The next level start: owning 2 guns, you carry both (no pick).
+  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toEqual(['pistol', 'shotgun']);
+  await p.evaluate(() => window.game.startLevel(0));
+  expect(await now()).toEqual({ screen: null, carried: ['pistol:15/null', 'shotgun:2/22'], health: '125/125', armor: 50 });
   await expect(p.locator('#armorBox')).toBeVisible();
   await expect(p.locator('#armorText')).toHaveText('50');
   // Switching guns with number keys and the wheel.

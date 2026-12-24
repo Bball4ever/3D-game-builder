@@ -1,7 +1,7 @@
 // Show stats: health bars and damage numbers (gold center, white edge, red
 // kill), off by default, saved when turned on, hidden behind walls and off
 // screen. And the Stats page on the main menu.
-import { test, expect, play, freezeSim, cell, startClick } from './helpers.js';
+import { test, expect, play, freezeSim, cell } from './helpers.js';
 
 test('health bars and damage numbers', async ({ game: p }) => {
   const R = {};
@@ -16,7 +16,6 @@ test('health bars and damage numbers', async ({ game: p }) => {
   await p.waitForFunction(() => window.game?.update);
   out('toggle default', await g(() => JSON.parse(localStorage.getItem('3dgb.settings.v1') || '{}').showStats ?? false));
   await play(p);
-  if (await p.isVisible('#loadoutPanel')) await startClick(p, '#loadoutList button:has-text("Sprinkle Shotgun")');
   await freezeSim(p);
   const state = () => g(() => {
     const bars = [...document.querySelectorAll('#statsLayer .stat-bar')].filter((x) => !x.hidden).map((x) => ({ name: x.querySelector('.sb-name').textContent, text: x.querySelector('.sb-text').textContent, attack: x.querySelector('.sb-attack').textContent, fill: x.querySelector('.sb-fill').style.width, boss: x.classList.contains('boss') }));
@@ -180,9 +179,10 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBtn');
   await expect(p.locator('#statsPanel')).toBeVisible();
   const c1 = await cards(p);
-  expect(Object.keys(c1)).toEqual(["Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Gumdrop Mine LayerNot owned", "Marshmallow MortarNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
+  expect(Object.keys(c1)).toEqual(["PistolYour only gun", "Rolling pin smackAlways with you", "Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Gumdrop Mine LayerNot owned", "Marshmallow MortarNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
   expect(c1).toMatchObject({
     Pistol: 'Damage: 22 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 2° moving',
+    'Rolling pin smackAlways with you': 'Damage: 35 (no center bonus) | Cooldown: 0.8 s | Reach: 2 m | Key: F | Upgrade: Level 0 of 3',
     Armor: 'Level: 0 of 4 | Each life: 0 armor | Absorbs: 67% of damage until it runs out | Next level: 15 coins',
     'Cherry Bombs': 'Carrying: 1 of 3 | Damage: 120 in the middle, 30 at the edge | Blast: 4.5 m | Fuse: 3 s | Your own bomb: hurts you 50%',
     You: 'Max health: 100 | Walk speed: 6 m/s | Dash cooldown: 2 s',
@@ -195,11 +195,15 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBackBtn');
   await expect(p.locator('#startPanel')).toBeVisible();
   // With upgrades bought, the page shows them.
-  await p.evaluate(() => localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns: ['pistol', 'shotgun'], gunUpgrades: { pistol: { damage: 1, accuracy: 1 } }, health: 1, speed: 0, dash: 1, armor: 2, bombs: 2 })));
+  await p.evaluate(() => localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns: ['pistol', 'shotgun'], gunUpgrades: { pistol: { damage: 1, accuracy: 1 } }, health: 1, speed: 0, dash: 1, armor: 2, bombs: 2, smack: 2 })));
   await p.reload();
   await p.waitForFunction(() => window.game?.update);
   await p.click('#statsBtn');
-  expect(await cards(p)).toMatchObject({
+  const c2 = await cards(p);
+  // Carrying: your 2 guns (owning 2, you carry both) and the smack at level 2: 35 × 1.3 = 45.5, 0.8 / 1.3 = 0.62 s.
+  expect(Object.keys(c2).slice(0, 4)).toEqual(['PistolSlot 1', 'Sprinkle ShotgunSlot 2', 'Rolling pin smackAlways with you', 'Pistol']);
+  expect(c2['Rolling pin smackAlways with you']).toBe('Damage: 45.5 (no center bonus) | Cooldown: 0.62 s | Reach: 2 m | Key: F | Upgrade: Level 2 of 3');
+  expect(c2).toMatchObject({
     Pistol: 'Damage: 25.3 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 1.74° moving',
     'Sprinkle Shotgun': expect.stringContaining('Damage: 11 × 8 pellets'),
     Armor: 'Level: 2 of 4 | Each life: 50 armor | Absorbs: 67% of damage until it runs out | Next level: 50 coins',

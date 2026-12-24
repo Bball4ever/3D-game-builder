@@ -265,7 +265,7 @@ export async function openSetup(p, setupId, gun, upgraded) {
       localStorage.setItem('doughm.shop.v1', JSON.stringify(shop));
       if (custom) localStorage.setItem('doughm.customLevels.v1', JSON.stringify([{ id: 'bench', text: custom, updated: Date.now() }]));
     },
-    [{ guns, loadout: gun === 'pistol' ? null : gun, gunUpgrades, health: 0, speed: 0, dash: 0, armor: 0, bombs: 0 }, setup.map ?? null],
+    [{ guns, loadout: gun === 'pistol' ? ['pistol'] : ['pistol', gun], gunUpgrades, health: 0, speed: 0, dash: 0, armor: 0, bombs: 0 }, setup.map ?? null],
   );
   await p.reload();
   await p.waitForFunction(() => window.game?.update);
@@ -278,8 +278,7 @@ export async function openSetup(p, setupId, gun, upgraded) {
     await p.click('#playBtn');
   }
   await p.waitForTimeout(400);
-  // Owning a gun brings up the gun pick first.
-  if (gun !== 'pistol' && (await p.locator(`#loadoutList button[data-gun="${gun}"]`).isVisible())) await p.click(`#loadoutList button[data-gun="${gun}"]`);
+  // (Owning just the pistol and this gun, you carry both: no gun pick.)
   await p.waitForTimeout(400);
   const ok = await p.evaluate(([custom, gn]) => (custom ? Boolean(window.game.lvl.custom) : true) && window.game.guns.carried.at(-1).id === gn, [Boolean(setup.map), gun]);
   if (!ok) throw new Error(`setup ${setupId} didn't open with the ${gun}`);

@@ -387,8 +387,12 @@ export function createGuns(scene, camera) {
   }
 
   return {
-    /** Start a life with these guns (slot 1 first), all with full ammo. */
+    /**
+     * Start a life with these guns (slot 1 first), all with full ammo. A single
+     * gun id is short for [pistol, that gun] (tests and tools use it).
+     */
     equip(list) {
+      if (typeof list === 'string') list = list === 'pistol' ? ['pistol'] : ['pistol', list];
       carried = (list?.length ? list : ['pistol'])
         .slice(0, 2)
         .map((id) => {

@@ -19,6 +19,7 @@ test('rebind, swap, sensitivity, saved after reload, reset', async ({ game: p })
     prevGun: 'Wheel up',
     scope: 'Left Shift',
     reload: 'R',
+    smack: 'F',
     dash: 'Tab',
     bomb: 'G',
     mainMenu: 'M',

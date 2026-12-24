@@ -49,21 +49,14 @@ test('stops on death, the shop and pause; keeps counting after Try Again', async
 });
 
 test('stops on the gun pick and in Settings', async ({ game: p }) => {
-  await p.evaluate(() => localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns: ['pistol', 'shotgun'], loadout: 'shotgun' })));
+  // Owning 3 guns, Play on the Main Menu opens the gun pick first: the clock waits.
+  await p.evaluate(() => localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns: ['pistol', 'shotgun', 'whisk'], loadout: ['pistol', 'shotgun'] })));
   await p.reload();
   await p.waitForFunction(() => window.game?.update);
-  await play(p);
-  await calm(p);
-  await counts(p);
-  await p.evaluate(() => {
-    const g = window.game;
-    g.run.armor = 0;
-    g.damagePlayer(10000);
-  });
-  await startClick(p, '#tryAgainBtn');
+  await menuClick(p, '#playBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
-  await still(p);
-  await startClick(p, '#loadoutList button');
+  expect(await still(p)).toBe(0);
+  await startClick(p, '#loadoutStartBtn');
   await calm(p);
   await counts(p);
   await p.evaluate(() => document.exitPointerLock());
