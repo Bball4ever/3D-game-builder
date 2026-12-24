@@ -2,7 +2,7 @@
 // passes through you on the way back, breaks after 3 bounces or 3 s, and
 // never hurts you. Uses the Corner Test map through the Level Builder.
 import fs from 'node:fs';
-import { test, expect, freezeSim, startClick } from './helpers.js';
+import { test, expect, freezeSim, startClick, openBuilder } from './helpers.js';
 
 test('Cookie Cutter bounces', async ({ game: p }) => {
   const ev = (f, a) => p.evaluate(f, a);
@@ -10,7 +10,7 @@ test('Cookie Cutter bounces', async ({ game: p }) => {
   await ev(() => { localStorage.setItem('doughm.shop.v1', JSON.stringify({ guns: ['pistol', 'cutter'], loadout: 'cutter' })); });
   await p.reload(); await p.waitForTimeout(1200);
   // Load the corner level through the builder's Paste Map Text, then Test Play.
-  await p.click('#settingsBtn'); await p.click('#builderBtn'); await p.click('#bNewBtn'); await p.waitForTimeout(700);
+  await openBuilder(p); await p.click('#bNewBtn'); await p.waitForTimeout(700);
   await p.click('#bPasteBtn'); await p.fill('#bPasteText', fs.readFileSync(new URL('./maps/corner.txt', import.meta.url), 'utf8')); await p.click('#bPasteLoad'); await p.waitForTimeout(900);
   out.problems = await ev(() => window.game.builder.state.result.problems.length);
   await p.click('#bTestBtn'); await p.waitForTimeout(800);

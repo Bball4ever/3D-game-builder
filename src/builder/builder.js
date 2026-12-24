@@ -11,6 +11,7 @@ import { PublishError, forgetKey, hasKey, listPublished, publish, saveKey, unpub
 import { createPreview } from './preview3d.js';
 import { TEMPLATES, stampTemplate, templateCorner, turnTemplate } from './templates.js';
 import { HELP_TOPICS } from './help.js';
+import { getBinding } from '../input/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -371,8 +372,11 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     draw();
   }
 
+  let saveFailed = false; // the last save didn't fit in the browser's storage
   function save() {
-    if (id && model && !saveLevel(id, modelToText(model).text)) message("Couldn't save: the browser's storage is full.");
+    if (!id || !model) return;
+    saveFailed = !saveLevel(id, modelToText(model).text);
+    if (saveFailed) message("Couldn't save: the browser's storage is full.");
   }
 
   function remember() {
@@ -1039,6 +1043,36 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   );
 
   const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+
+  // --- Main Menu ----------------------------------------------------------------
+  // Every change is saved as you make it, so leaving only asks when something
+  // isn't saved: the last save failed, or pasted map text hasn't been loaded.
+  function unsaved() {
+    if (editorView.hidden) return null;
+    if (saveFailed) return "Your last change couldn't be saved: the browser's storage is full.";
+    if (!$('bPasteBox').hidden && $('bPasteText').value.trim()) return "The map text you pasted hasn't been loaded.";
+    return null;
+  }
+  function leaveToMain() {
+    $('bLeaveBox').hidden = true;
+    if (!editorView.hidden && !saveFailed) save();
+    close();
+  }
+  function toMainMenu() {
+    const why = unsaved();
+    if (!why) return leaveToMain();
+    $('bLeaveText').textContent = `${why} Leave anyway?`;
+    $('bLeaveBox').hidden = false;
+  }
+  $('bMainMenuBtn').addEventListener('click', toMainMenu);
+  $('bLeaveYes').addEventListener('click', leaveToMain);
+  $('bLeaveNo').addEventListener('click', () => ($('bLeaveBox').hidden = true));
+  window.addEventListener('keydown', (e) => {
+    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden) return;
+    e.preventDefault();
+    toMainMenu();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (root.hidden || editorView.hidden || !$('bPasteBox').hidden || !$('bPublishBox').hidden) return;
     if (!$('bHelpBox').hidden) {

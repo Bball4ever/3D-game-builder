@@ -21,6 +21,7 @@ test('rebind, swap, sensitivity, saved after reload, reset', async ({ game: p })
     reload: 'R',
     dash: 'Tab',
     bomb: 'G',
+    mainMenu: 'M',
   });
   await p.click('button[data-action=forward]');
   await expect(p.locator('button[data-action=forward]')).toHaveText('Press a key…');

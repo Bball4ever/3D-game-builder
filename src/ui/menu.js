@@ -75,6 +75,7 @@ export function createMenu(
     onBackToBuilder = () => {},
     onCustomAgain = () => {},
     onCustomCancel = () => {},
+    onLeaveLevel = () => {},
     getWorlds = () => [],
     onStartWorld = () => {},
   } = {},
@@ -106,6 +107,7 @@ export function createMenu(
 
   // --- Pointer lock -------------------------------------------------------
   let started = false;
+  let leaveAsk = false; // the pause menu is asking "Leave this level?"
 
   const showLockHints = (v) => {
     lockHint.hidden = !v;
@@ -129,6 +131,7 @@ export function createMenu(
     menu.classList.toggle('hidden', locked);
     if (locked) {
       started = true;
+      leaveAsk = false;
       playBtn.textContent = 'Resume';
     } else if (screenPanels[getScreen()]) {
       showPanel(screenPanels[getScreen()]);
@@ -191,8 +194,64 @@ export function createMenu(
   function showStart() {
     showPanel(startPanel);
     playBtn.textContent = started ? 'Resume' : 'Click to play';
+    // Paused in a level: Main Menu. On the Main Menu itself: the Level Builder.
+    $('pauseMainMenuBtn').hidden = !started;
+    $('mainBuilderBtn').hidden = started;
+    $('leaveConfirm').hidden = !leaveAsk;
     renderControlsHint();
   }
+
+  // --- Main Menu ------------------------------------------------------------
+  // The start screen when you're not in the middle of a level. Leaving a level
+  // in the middle asks first, then starts it over, just like picking it again
+  // in World Select does (coins you picked up stay yours; nothing is unlocked).
+  /** Are you in the middle of a level (paused, or dead and about to respawn)? */
+  const midLevel = () => started && (getScreen() === null || getScreen() === 'dead');
+  function showMain() {
+    leaveAsk = false;
+    started = false;
+    showStart();
+  }
+  /** Main Menu, from anywhere. Not from the gift or gun pick (that would lose the pick). */
+  function goMainMenu() {
+    if (getScreen() === 'gift' || !loadoutPanel.hidden) return;
+    if (midLevel()) {
+      leaveAsk = true;
+      showStart();
+      return;
+    }
+    if (started) onLeaveLevel(); // a finished level (Level Complete and the like): on to where your progress says
+    showMain();
+  }
+  $('pauseMainMenuBtn').addEventListener('click', goMainMenu);
+  for (const b of ['settingsMainMenuBtn', 'statsMainMenuBtn', 'worldsMainMenuBtn', 'shopMainMenuBtn']) $(b).addEventListener('click', goMainMenu);
+  $('leaveNoBtn').addEventListener('click', () => {
+    leaveAsk = false;
+    showStart();
+  });
+  $('leaveYesBtn').addEventListener('click', () => {
+    onLeaveLevel();
+    showMain();
+  });
+  // The Main Menu key: works on every menu screen and in a level (it frees the mouse first).
+  function mainMenuKey(code, e) {
+    if (listeningFor || code !== getBinding('mainMenu')) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // typing
+    if (!$('builder').hidden) return; // the builder handles its own (it may ask first)
+    e.preventDefault();
+    if (document.pointerLockElement === canvas) {
+      if (getScreen() !== null) return;
+      leaveAsk = true;
+      document.exitPointerLock(); // the unlock shows the pause menu, with the question
+      return;
+    }
+    goMainMenu();
+  }
+  window.addEventListener('keydown', (e) => mainMenuKey(e.code, e));
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) mainMenuKey(`Mouse${e.button}`, e);
+  });
   function showSettings() {
     showPanel(settingsPanel);
     bindingMessage.textContent = '';
@@ -202,7 +261,7 @@ export function createMenu(
   }
   $('settingsBtn').addEventListener('click', showSettings);
   // Level Builder (custom levels).
-  $('builderBtn').addEventListener('click', () => onOpenBuilder());
+  $('mainBuilderBtn').addEventListener('click', () => onOpenBuilder());
   for (const b of ['quitCustomBtn', 'deathBuilderBtn', 'customBackBtn']) $(b).addEventListener('click', () => onBackToBuilder());
   $('customAgainBtn').addEventListener('click', () => {
     if (getScreen() === 'customDone') onCustomAgain();
@@ -215,7 +274,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · ${bindingLabel(getBinding('bomb'))} to throw a bomb (hold to throw farther) · Mouse to look · Esc to pause`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · ${bindingLabel(getBinding('bomb'))} to throw a bomb (hold to throw farther) · Mouse to look · Esc to pause · ${bindingLabel(getBinding('mainMenu'))} for the Main Menu`;
   }
 
   // --- Reset Progress -----------------------------------------------------
@@ -247,6 +306,7 @@ export function createMenu(
     $('shopTitle').textContent = gift ? 'Free upgrade!' : 'Shop';
     $('giftHint').hidden = !gift;
     $('shopBackBtn').hidden = gift;
+    $('shopMainMenuBtn').hidden = gift; // (leaving would lose the free pick)
     for (const t of tabs) t.hidden = gift && t.dataset.tab === 'guns';
     if (gift && shopTab === 'guns') shopTab = 'upgrades';
   }
@@ -761,6 +821,10 @@ export function createMenu(
       play();
     },
     showSettings,
+    /** Back to the Main Menu (from the Level Builder). */
+    showMain,
+    /** Main Menu from the Level Builder's key (the builder has already asked, if it needed to). */
+    goMainMenu,
     /** A custom level beaten. `coins` is { bonus, levelCoins, totalCoins } if it pays (Zane's Levels), else null. */
     showCustomDone({ levelName, time = 0, par = 0, source = 'mine', secrets = null, coins = null }) {
       showSecrets('customDone', secrets);

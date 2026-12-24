@@ -14,6 +14,7 @@ Both get faster and angrier at half health.
 
 ## Controls
 - Click to play (locks the mouse), Esc to pause
+- M (rebindable) or the Main Menu button goes to the Main Menu from the pause menu, Shop, Settings, Stats, World Select and the Level Builder. Leaving a level in the middle asks first, then starts it over next time (coins you picked up stay yours, nothing is unlocked).
 - WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster and Frosting Thrower)
 - Left Shift to scope: every gun zooms in (the Piping Bag Sniper the most, with a round scope view). Settings lets you rebind it and pick **Hold to zoom** or **Press to switch on and off**. Switching guns, dying or pausing drops you out of the scope.
 - Ladders: walk into one while facing it and you climb up on your own, then wait at the top. Jump to get off: you jump the way you're looking, so look at the platform and jump onto it, or turn around partway up and jump to drop down.
@@ -202,7 +203,7 @@ All hazard numbers (burner timing and damage, oven heat, fridge slowdown, mixer,
 Run `npm run check-levels` after editing. It reports problems with line and column: unknown symbols, holes in the outer wall, a bad heights grid, a ladder with no higher cell next to it, a ramp or stairs that bends, has no lower and higher end, or is too steep or too short (with how many cells it needs), a bad looks grid (including `w`, `g` or `e` off the floor and fridge walls with no fridge floor), a missing or bad par line, a door that isn't in a 1-cell gap between walls or a bad doors line, a recipe or exit you can't reach (walking, jumping, ladders or toaster pads), traps (places you can fall into but can't get back out of to the recipe and exit), more than one boss, a boss platform smaller than 6×6 or without the recipe on it, more than one placed donut, and more than 40 frost vents or 40 icicles. There's no limit on how many of each enemy a level has; over 100 enemies gets a note (it might run slow on a Chromebook), never a failure. To add a level, copy a map file, add it to `src/levels/index.js` and add it to its world in the `worlds` section of `src/config.js`.
 
 ### Level Builder
-You can also make levels in the game: **Settings → Level Builder**.
+You can also make levels in the game: **Main Menu → Level Builder**.
 - **New Level** starts a playable 40×30 room. You can resize it from 10×10 up to 60×60.
 - **Painting:** paint pieces, floor heights and looks on a top-down grid. Left click or drag paints, right click erases, the wheel zooms, and Space or the middle button pans. Undo and Redo work too (Ctrl+Z / Ctrl+Y).
 - **Help:** the Help button in the top bar opens short how-to pages, one per topic (walls and floors, heights, ramps and stairs, ladders, toaster pads, walls you launch over, fridges and freezers, stoves and ovens, hazards, doors, keys, secrets, shelves and layers, checkpoints, the recipe and exit, boss arenas, themes, templates, testing, saving and publishing). Their numbers come from `src/config.js`. Esc, Close or a click outside closes it. The pages are in `src/builder/help.js`.
@@ -228,7 +229,7 @@ You can also make levels in the game: **Settings → Level Builder**.
   - Download saves a `.txt` file in the same format as the real level files, with a safe file name.
   - Load opens one back up.
 - **Zane's Levels:** approved levels go in `src/levels/custom/` and show up for everyone in the Level Builder menu. `npm run check-levels` checks them too. A file there that can't be read is shown as broken instead of crashing the game.
-- **Publishing:** with a Publisher Key saved (Settings → Publisher Key), the editor has a Publish button and Zane's Levels rows have Unpublish. Publish saves the level straight into `src/levels/custom/` on `main`, and it shows up for everyone after the site redeploys (a few minutes).
+- **Publishing:** with a Publisher Key saved (the Publisher Key box at the bottom of the Level Builder's menu), the editor has a Publish button and Zane's Levels rows have Unpublish. Publish saves the level straight into `src/levels/custom/` on `main`, and it shows up for everyone after the site redeploys (a few minutes).
   - The key is a fine grained GitHub token for this repo only, with **Contents: Read and write** (GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens).
   - It's saved only in your browser and only sent to `api.github.com`. Forget Key removes it.
   - The deploy runs `npm run check-levels` first, so a broken level never goes live: the site keeps the last good version until it's fixed.

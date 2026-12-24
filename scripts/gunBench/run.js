@@ -271,8 +271,7 @@ export async function openSetup(p, setupId, gun, upgraded) {
   await p.waitForFunction(() => window.game?.update);
   await p.waitForTimeout(300);
   if (setup.map) {
-    await p.click('#settingsBtn');
-    await p.click('#builderBtn');
+    await p.click('#mainBuilderBtn');
     await p.waitForTimeout(300);
     await p.click('#bMyList .b-row button:has-text("Play")');
   } else {

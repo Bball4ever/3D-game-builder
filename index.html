@@ -64,8 +64,17 @@
         <button id="playBtn" class="primary">Click to play</button>
         <button id="worldsBtn">Worlds</button>
         <button id="statsBtn">Stats</button>
+        <button id="mainBuilderBtn">Level Builder</button>
         <button id="settingsBtn">Settings</button>
         <button id="quitCustomBtn" hidden>Back to Builder</button>
+        <button id="pauseMainMenuBtn" hidden>Main Menu</button>
+        <div id="leaveConfirm" class="confirm" hidden>
+          <p>Leave this level? You'll start it over next time.</p>
+          <div class="row">
+            <button id="leaveNoBtn">Cancel</button>
+            <button id="leaveYesBtn" class="danger">Leave</button>
+          </div>
+        </div>
         <button id="restartBtn" class="link" hidden>Restart this world</button>
         <p id="controlsHint" class="hint"></p>
         <p id="lockHint" class="hint warn" hidden>The browser needs a moment after Esc. Click again to play.</p>
@@ -123,13 +132,17 @@
         <h2>Stats</h2>
         <p class="hint">Your guns and gear with your upgrades, and what you're up against.</p>
         <div id="statsList" class="stats-list"></div>
-        <button id="statsBackBtn" class="primary">Back</button>
+        <div class="row">
+          <button id="statsMainMenuBtn" class="main-menu-btn">Main Menu</button>
+          <button id="statsBackBtn" class="primary">Back</button>
+        </div>
       </div>
 
       <div id="worldsPanel" class="panel wide" hidden>
         <h2>Worlds</h2>
         <p class="hint">Beat a world to unlock the next one. Coins, guns and upgrades come with you.</p>
         <div id="worldsList" class="worlds-list"></div>
+        <button id="worldsMainMenuBtn" class="main-menu-btn">Main Menu</button>
         <button id="worldsBackBtn" class="link">Back</button>
         <p class="hint warn lock-hint" hidden>The browser needs a moment. Click once more.</p>
       </div>
@@ -176,7 +189,10 @@
           <button class="tab" data-tab="armor">Armor</button>
         </div>
         <div id="shopList" class="shop-list"></div>
-        <button id="shopBackBtn" class="primary">Back</button>
+        <div class="row">
+          <button id="shopMainMenuBtn" class="main-menu-btn">Main Menu</button>
+          <button id="shopBackBtn" class="primary">Back</button>
+        </div>
       </div>
 
       <div id="loadoutPanel" class="panel" hidden>
@@ -211,21 +227,8 @@
         <p class="hint">Esc is used by the browser to release the mouse, so it can't be rebound.</p>
         <div class="row">
           <button id="resetBtn">Reset to defaults</button>
+          <button id="settingsMainMenuBtn" class="main-menu-btn">Main Menu</button>
           <button id="backBtn" class="primary">Back</button>
-        </div>
-        <button id="builderBtn">Level Builder</button>
-        <div class="publish-key">
-          <h3>Publisher Key</h3>
-          <p class="hint">Lets the Level Builder publish levels to Zane's Levels. It's saved only in this browser and only ever sent to GitHub.</p>
-          <div id="keyEntry" class="row">
-            <input id="publisherKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..." aria-label="Publisher Key" />
-            <button id="saveKeyBtn">Save Key</button>
-          </div>
-          <div id="keySaved" class="row" hidden>
-            <span class="good">Key saved.</span>
-            <button id="forgetKeyBtn">Forget Key</button>
-          </div>
-          <p id="keyMessage" class="hint" aria-live="polite"></p>
         </div>
         <div class="danger-zone">
           <button id="resetProgressBtn" class="danger">Reset Progress</button>
@@ -242,19 +245,39 @@
     </div>
 
     <div id="builder" hidden>
+      <div id="bLeaveBox" class="b-leave panel" hidden>
+        <p id="bLeaveText"></p>
+        <div class="row">
+          <button id="bLeaveNo">Cancel</button>
+          <button id="bLeaveYes" class="danger">Leave anyway</button>
+        </div>
+      </div>
       <div id="builderMenu" class="builder-menu">
         <div class="panel wide">
           <h2>Level Builder</h2>
           <p class="hint">Make your own levels. Custom levels don't give coins or count toward your progress.</p>
           <div class="row">
             <button id="bNewBtn" class="primary">New Level</button>
-            <button id="bMenuBackBtn">Back</button>
+            <button id="bMenuBackBtn">Main Menu</button>
           </div>
           <h3>My Levels</h3>
           <div id="bMyList" class="b-list"></div>
           <h3>Zane's Levels</h3>
           <div id="bZaneList" class="b-list"></div>
           <p id="bMenuMessage" class="hint" aria-live="polite"></p>
+          <div class="publish-key">
+            <h3>Publisher Key</h3>
+            <p class="hint">Lets the Level Builder publish levels to Zane's Levels. It's saved only in this browser and only ever sent to GitHub.</p>
+            <div id="keyEntry" class="row">
+              <input id="publisherKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..." aria-label="Publisher Key" />
+              <button id="saveKeyBtn">Save Key</button>
+            </div>
+            <div id="keySaved" class="row" hidden>
+              <span class="good">Key saved.</span>
+              <button id="forgetKeyBtn">Forget Key</button>
+            </div>
+            <p id="keyMessage" class="hint" aria-live="polite"></p>
+          </div>
         </div>
       </div>
 
@@ -284,6 +307,7 @@
           <button id="bPublishBtn" hidden>Publish</button>
           <button id="bTestBtn" class="primary">Test Play</button>
           <button id="bBackBtn">Back</button>
+          <button id="bMainMenuBtn">Main Menu</button>
         </div>
         <div class="b-main">
           <div class="b-palette">

@@ -2,7 +2,7 @@
 // (enemy drops and the par bonus; no secret stash coins); levels you build
 // yourself still pay nothing, even when they're a copy of one of Zane's.
 import { readFileSync } from 'node:fs';
-import { test, expect, setCustomLevels, startClick } from './helpers.js';
+import { test, expect, setCustomLevels, startClick, openBuilder } from './helpers.js';
 import { CONFIG } from '../src/config.js';
 
 const ZANE = 'level 5 Karis'; // a Zane's Level with a par bonus (2 coins)
@@ -10,8 +10,7 @@ const TEXT = readFileSync(new URL('../src/levels/custom/level-5-karis.txt', impo
 
 /** Open the Level Builder and press Play on a level in a list ('#bZaneList' or '#bMyList'). */
 async function playFrom(p, list, name) {
-  await p.click('#settingsBtn');
-  await p.click('#builderBtn');
+  await openBuilder(p);
   await p.waitForTimeout(300);
   await p.click(`${list} .b-row:has-text("${name}") button:has-text("Play")`);
   await p.waitForFunction(() => window.game.lvl.custom);

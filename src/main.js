@@ -59,6 +59,8 @@ const menu = createMenu(canvas, {
     if (c) playCustom(c.level, { source: c.source, id: c.id });
   },
   onCustomCancel: () => builder.openMenu(),
+  // Main Menu in the middle of a level: start it over (a custom level: back to your place in the main game).
+  onLeaveLevel: () => (game.lvl.custom ? game.leaveCustom() : game.nextLevel()),
 });
 game = createGame({ scene, input, hud, menu });
 builder = createBuilder({
@@ -67,7 +69,7 @@ builder = createBuilder({
     playCustom(level, info);
   },
   onClose: () => {
-    if (!game.lvl.custom) menu.showSettings();
+    if (!game.lvl.custom) menu.showMain();
   },
 });
 

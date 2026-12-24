@@ -2,7 +2,7 @@
 // pads, enemies on and under shelves, hazards, grease, ice and fridge floor
 // on a shelf, a floating ramp, an exit and a switch on a shelf. Test maps
 // come from maps/shelfMaps.js. Stepped by hand, so the numbers are exact.
-import { test, expect, play, freezeSim, sim, render, cell, aimAt } from './helpers.js';
+import { test, expect, play, freezeSim, sim, render, cell, aimAt, openBuilder } from './helpers.js';
 import * as M from './maps/shelfMaps.js';
 
 // From the custom test.
@@ -354,7 +354,7 @@ test("toaster pads and enemies on and under a shelf", async ({ game: p }) => {
   await p.reload(); await p.waitForTimeout(1200);
   const playMap = async (name) => {
     await p.evaluate(() => { const g = window.game; g.engine.runRenderLoop?.(() => {}); });
-    await p.click('#settingsBtn').catch(() => {}); await p.click('#builderBtn'); await p.waitForTimeout(400);
+    await openBuilder(p); await p.waitForTimeout(400);
     const check = await p.evaluate((name) => [...document.querySelectorAll('#bMyList .b-row')].find((r) => r.textContent.includes(name))?.textContent.slice(0, 120), name);
     await p.click(`#bMyList .b-row:has-text("${name}") button:has-text("Play")`); await p.waitForTimeout(700);
     if (await p.isVisible('#playBtn')) await play(p);
@@ -509,7 +509,7 @@ test("hazards, floating ramp, exit and switch on shelves", async ({ game: p }) =
   await p.evaluate((list) => localStorage.setItem('doughm.customLevels.v1', JSON.stringify(list)), list);
   await p.reload(); await p.waitForTimeout(1200);
   const playMap = async (name) => {
-    await p.click('#settingsBtn').catch(() => {}); await p.click('#builderBtn'); await p.waitForTimeout(400);
+    await openBuilder(p); await p.waitForTimeout(400);
     await p.click(`#bMyList .b-row:has-text("${name}") button:has-text("Play")`); await p.waitForTimeout(700);
     if (await p.isVisible('#playBtn')) await play(p);
     await freezeSim(p);
