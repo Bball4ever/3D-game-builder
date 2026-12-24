@@ -108,7 +108,7 @@ test("Level 3 shelf: stairs up, walking under, the door, and secret 3 (walk in, 
   expect(got.stashItems).not.toContain('gift');
   expect(got.coins).toBe(pileLeft ? 0 : 30);
   // Opened again (shot, bombed): the supplies are back; a claimed coin pile is not.
-  const supplies = ['bomb', 'bomb', 'bomb', 'ammo', 'ammo', 'ammo', 'ammo', 'ammo', 'donut', 'donut', 'donut', 'donut', 'donut'];
+  const supplies = ['bomb', 'bomb', 'bomb', 'stashAmmo', 'donut', 'donut', 'donut', 'donut', 'donut'];
   for (const k of ['shoot secret 3 twice', 'bomb secret 3']) expect(L[k], k).toEqual({ opened: [3], stashItems: pileLeft ? [...supplies, 'coinPile'] : supplies });
   expect(R).toEqual({
   "built": {
@@ -199,11 +199,7 @@ test("Level 3 shelf: stairs up, walking under, the door, and secret 3 (walk in, 
       "bomb",
       "bomb",
       "bomb",
-      "ammo",
-      "ammo",
-      "ammo",
-      "ammo",
-      "ammo",
+      "stashAmmo",
       "donut",
       "donut",
       "donut",

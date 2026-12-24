@@ -292,7 +292,7 @@ export function createMenu(
       `${move} to move · ${bindingLabel(getBinding('jump'))} to jump · ` +
       `${bindingLabel(getBinding('shoot'))} to shoot · ` +
       `${bindingLabel(getBinding('gun1'))} / ${bindingLabel(getBinding('gun2'))} or ` +
-      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('dash'))} to dash · ${bindingLabel(getBinding('bomb'))} to throw a bomb (hold to throw farther) · Mouse to look · Esc to pause · ${bindingLabel(getBinding('mainMenu'))} for the Main Menu`;
+      `${bindingLabel(getBinding('nextGun'))} to switch guns · ${bindingLabel(getBinding('scope'))} to scope · ${bindingLabel(getBinding('reload'))} to reload · ${bindingLabel(getBinding('smack'))} to smack · ${bindingLabel(getBinding('dash'))} to dash · ${bindingLabel(getBinding('bomb'))} to throw a bomb (hold to throw farther) · Mouse to look · Esc to pause · ${bindingLabel(getBinding('mainMenu'))} for the Main Menu`;
   }
 
   // --- Reset Progress -----------------------------------------------------
