@@ -111,6 +111,7 @@ export function createMenu(
 
   // --- Pointer lock -------------------------------------------------------
   let started = false;
+  let justPicked = false; // Start was pressed on the gun pick, but the mouse has not locked yet
   let leaveAsk = false; // the pause menu is asking "Leave this level?"
 
   const showLockHints = (v) => {
@@ -135,6 +136,7 @@ export function createMenu(
     menu.classList.toggle('hidden', locked);
     if (locked) {
       started = true;
+      justPicked = false;
       leaveAsk = false;
       playBtn.textContent = 'Resume';
     } else if (screenPanels[getScreen()]) {
@@ -151,7 +153,7 @@ export function createMenu(
    * to pick, pick them first. (Resuming a paused level just plays.)
    */
   function playOrPick() {
-    if (!started && needsPick() && canPickNow()) {
+    if (!started && !justPicked && needsPick() && canPickNow()) {
       showLoadout(() => onEquipLoadout(), showStart);
       return;
     }
@@ -196,6 +198,7 @@ export function createMenu(
   restartBtn.addEventListener('click', () => {
     onRestart();
     started = false;
+    justPicked = false;
     showStart();
   });
   // Clicking the dimmed background (not a panel) on the start screen also plays.
@@ -228,6 +231,7 @@ export function createMenu(
   function showMain() {
     leaveAsk = false;
     started = false;
+    justPicked = false;
     showStart();
   }
   /** Main Menu, from anywhere. Not from the gift or gun pick (that would lose the pick). */
@@ -308,6 +312,7 @@ export function createMenu(
   $('resetYesBtn').addEventListener('click', () => {
     onResetProgress();
     started = false;
+    justPicked = false;
     playBtn.textContent = 'Click to play';
     $('resetConfirm').hidden = true;
     $('resetProgressBtn').hidden = false;
@@ -491,11 +496,13 @@ export function createMenu(
   // --- Loadout --------------------------------------------------------------
   // Pick 2 guns at a level start: Next Level, Next World, Play Again, World
   // Select, a custom level, and Play on the Main Menu before the level starts.
-  // Your first click is slot 1, your second slot 2; click a picked gun to drop it.
+  // A click puts a gun in the first empty slot (slot 1, then slot 2); with both
+  // full, a new gun takes slot 2. Clicking a picked gun drops it and leaves its
+  // slot empty, so the other gun keeps its key.
   const loadoutActions = { complete: () => onNextLevel(), worldDone: () => onNextLevel(), win: () => onPlayAgain() };
   let pendingStart = null; // starting a custom level, a world or the Main Menu's level: runs after the gun pick
   let pendingCancel = null; // what Back does then
-  let picks = []; // the guns picked so far, slot 1 first
+  let picks = [null, null]; // [slot 1, slot 2]; null is an empty slot
   const loadoutStartBtn = $('loadoutStartBtn');
   function renderPicks() {
     for (const b of $('loadoutList').children) {
@@ -504,13 +511,14 @@ export function createMenu(
       b.classList.toggle('primary', slot >= 0);
       b.querySelector('.slot').textContent = slot >= 0 ? String(slot + 1) : '';
     }
-    loadoutStartBtn.disabled = picks.length !== 2;
+    loadoutStartBtn.disabled = !picks.every(Boolean);
   }
   function showLoadout(start = null, cancel = onCustomCancel) {
     pendingStart = start;
     pendingCancel = start ? cancel : null;
     const owned = ownedGuns();
-    picks = getLoadout().filter((id) => owned.includes(id));
+    const saved = getLoadout().filter((id) => owned.includes(id));
+    picks = [saved[0] ?? null, saved[1] ?? null];
     const buttons = owned.map((id) => {
       const b = document.createElement('button');
       b.dataset.gun = id;
@@ -518,8 +526,9 @@ export function createMenu(
       slot.className = 'slot';
       b.append(slot, document.createTextNode(G[id].name));
       b.addEventListener('click', () => {
-        if (picks.includes(id)) picks = picks.filter((x) => x !== id);
-        else if (picks.length < 2) picks.push(id);
+        const slot = picks.indexOf(id);
+        if (slot >= 0) picks[slot] = null;
+        else picks[picks[0] ? 1 : 0] = id; // slot 1 if empty, else slot 2 (replacing it when full)
         renderPicks();
       });
       return b;
@@ -529,13 +538,18 @@ export function createMenu(
     showPanel(loadoutPanel);
   }
   loadoutStartBtn.addEventListener('click', () => {
-    if (picks.length !== 2) return;
+    if (!picks.every(Boolean)) return;
     const start = pendingStart ?? loadoutActions[getScreen()];
     pendingStart = null;
     if (start) {
-      setLoadout(picks);
+      setLoadout([...picks]);
       start();
     }
+    // The level has started with these guns: if the mouse doesn't lock (Chrome
+    // waits about a second after Esc), the Main Menu shows its "click once
+    // more" hint, and Play locks the mouse instead of opening the pick again.
+    justPicked = true;
+    showStart();
     play();
   });
   $('loadoutBackBtn').addEventListener('click', () => {
