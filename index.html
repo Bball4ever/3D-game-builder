@@ -27,6 +27,7 @@
         <div class="boss-track"><div id="bossFill"></div><div class="boss-half"></div></div>
       </div>
       <div class="hud-box top-right"><span class="coin-icon"></span><span id="coinText">0</span></div>
+      <div id="fpsBox" class="hud-box top-right-2" hidden><span id="fpsText">0</span> FPS</div>
       <div class="bottom-left vitals">
         <div class="pills">
           <div id="dashBox" class="hud-box dash">
@@ -231,6 +232,17 @@
         <label class="check">
           <input id="showStats" type="checkbox" />
           <span>Show stats: health bars over enemies you've hit, and damage numbers</span>
+        </label>
+        <label class="slider">
+          <span>Graphics</span>
+          <select id="graphicsMode">
+            <option value="models">Models: enemies with faces, squash and stretch</option>
+            <option value="simple">Simple: plain shapes (fastest)</option>
+          </select>
+        </label>
+        <label class="check">
+          <input id="showFps" type="checkbox" />
+          <span>Show FPS: how many frames a second the game draws, under your coins</span>
         </label>
         <p class="hint">Esc is used by the browser to release the mouse, so it can't be rebound.</p>
         <div class="row">

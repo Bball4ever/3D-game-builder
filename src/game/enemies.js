@@ -6,6 +6,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
 import { applyKnock } from './hazards.js';
+import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
+import { buildTemplates, lookMaterial, placeModel } from './looks/build.js';
+import { RECIPES } from './looks/recipes.js';
+import { NO_SPLAT, motionState, squish, stepMotion, stepSplat } from './looks/motion.js';
 
 const HIT_FLASH_TIME = 0.1;
 
@@ -249,11 +253,13 @@ function makeTypes(scene) {
         ring.position.y = h * 0.78;
         ring.material = creamMat;
         ring.parent = root;
-        // A shadow on the floor under it, so you can see where it is.
+        return body;
+      },
+      // Not part of its look (both looks share it): a shadow on the floor under it, so you can see where it is.
+      extras(e) {
         const shadow = shadowSrc.createInstance('puffShadow');
         shadow.isPickable = false;
         e.shadow = shadow;
-        return body;
       },
     },
     pretzelRoller: {
@@ -285,11 +291,14 @@ function makeTypes(scene) {
           salt.material = saltMat;
           salt.parent = wheel;
         }
+        return body;
+      },
+      // The lane it's about to roll down (shared by both looks).
+      extras(e) {
         const lane = laneSrc.createInstance('pretzelLane');
         lane.isPickable = false;
         lane.setEnabled(false);
         e.lane = lane;
-        return body;
       },
     },
     waffleGuard: {
@@ -392,6 +401,10 @@ function makeTypes(scene) {
         top.position.y = h * 0.86;
         top.material = icingMat;
         top.parent = coil;
+        return body;
+      },
+      // Not part of its look (both looks share them).
+      extras(e) {
         // The ribbon it whips: a thin strip from it out to its reach, hidden until the whip.
         const ribbon = MeshBuilder.CreateBox('ribbon', { width: 0.12, height: 0.25, depth: 1 }, scene);
         ribbon.position.set(0, 0, 0.5);
@@ -403,7 +416,6 @@ function makeTypes(scene) {
         arc.isPickable = false;
         arc.setEnabled(false);
         e.arcMark = arc;
-        return body;
       },
     },
     iceCreamScoop: {
@@ -431,6 +443,9 @@ function makeTypes(scene) {
         held.position.y = 0.75;
         held.material = scoopMat;
         held.parent = arm;
+        return head;
+      },
+      extras(e) {
         // The scoop in flight (not part of the enemy, so it isn't parented).
         const ball = MeshBuilder.CreateSphere('scoopBall', { diameter: 0.5, segments: 8 }, scene);
         ball.material = scoopMat;
@@ -441,7 +456,6 @@ function makeTypes(scene) {
         ring.isPickable = false;
         ring.setEnabled(false);
         e.ring = ring;
-        return head;
       },
     },
     jellyBouncer: {
@@ -467,11 +481,13 @@ function makeTypes(scene) {
           sugar.material = sugarMat;
           sugar.parent = squish;
         }
+        return body;
+      },
+      extras(e) {
         const ring = bounceRingSrc.createInstance('bounceRing');
         ring.isPickable = false;
         ring.setEnabled(false);
         e.ring = ring;
-        return body;
       },
     },
     fortuneCookie: {
@@ -497,7 +513,9 @@ function makeTypes(scene) {
         }
         // The crack: a thin bright line, dark until it cracks.
         const crack = MeshBuilder.CreateBox('cookieCrack', { width: 0.06, height: h * 0.9, depth: w * 0.7 }, scene);
-        crack.material = mat(scene, 'crackMat', [0.25, 0.15, 0.05]);
+        e.crackMat?.dispose(); // (switching looks builds a new one)
+        e.crackMat = mat(scene, 'crackMat', [0.25, 0.15, 0.05]);
+        crack.material = e.crackMat;
         crack.parent = roll;
         e.crack = crack;
         return body;
@@ -551,6 +569,153 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const E = CONFIG.enemies;
   const STEP = CONFIG.level.stepHeight;
 
+  // --- Looks (Step 22): Models or Simple ------------------------------------
+  // Models: each type's templates (built from its recipe), made at level load
+  // for the types in the level. Simple: the plain shapes in makeTypes.
+  const lookMat = lookMaterial(scene);
+  const looks = new Map(); // typeId -> [template set per color variant]
+  const failed = new Set(); // types whose model wouldn't build: they use Simple
+  const forceFail = new Set(); // (tests: make a type's model fail to build)
+  let lookTypes = []; // the types this level needs models for
+  const splatting = []; // dying models playing their splat: { node, t, mat, tall, wide }
+  const L = CONFIG.looks;
+  const wantModels = () => getGraphics() === 'models';
+
+  /** Build the model templates for these types (skipping ones already built). */
+  function buildLooks(typeIds) {
+    for (const id of typeIds) {
+      if (looks.has(id) || failed.has(id) || !RECIPES[id]) continue;
+      const recipe = RECIPES[id];
+      try {
+        if (forceFail.has(id)) throw new Error('forced to fail (test)');
+        const variants = recipe.variants ?? [{}];
+        looks.set(id, variants.map((colors, i) => buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat)));
+      } catch (err) {
+        // Fall back to the simple look for this type, and say so once.
+        failed.add(id);
+        console.warn(`Doughm: the ${id} model didn't build, so it uses the simple look.`, err);
+      }
+    }
+  }
+
+  function disposeLooks() {
+    for (const sets of looks.values()) for (const set of sets) set.dispose();
+    looks.clear();
+  }
+
+  /** At level load: models for the level's enemy types, plus the ones that can appear mid-fight. */
+  function prepareLooks(typeIds) {
+    const want = new Set([...typeIds, 'moldyDough', 'cookieShard'].filter((t) => types[t]));
+    for (const id of [...looks.keys()]) {
+      if (!want.has(id)) {
+        for (const set of looks.get(id)) set.dispose();
+        looks.delete(id);
+      }
+    }
+    lookTypes = [...want];
+    if (wantModels()) buildLooks(lookTypes);
+  }
+
+  /** Put an enemy's look (Models or Simple) under its motion node. */
+  function dress(e) {
+    const type = types[e.type];
+    if (wantModels() && RECIPES[e.type] && !failed.has(e.type)) buildLooks([e.type]);
+    const sets = wantModels() ? looks.get(e.type) : null;
+    if (sets) {
+      const set = sets[e.variant % sets.length];
+      const made = placeModel(scene, set, e.motion, e.type);
+      Object.assign(e, made.nodes); // e.tilt, e.wheel, e.shield...
+      e.body = made.body;
+      e.tints = made.tints;
+      e.ownMat = made.ownMat;
+      e.face = set.face;
+      e.hat = set.hat;
+      e.look = 'models';
+    } else {
+      e.body = type.build(e.motion, e);
+      e.tints = [];
+      e.face = null;
+      e.look = 'simple';
+    }
+    if (!e.body.isAnInstance) {
+      e.body.overlayColor = new Color3(1, 1, 1);
+      e.body.overlayAlpha = 0.85;
+    }
+  }
+
+  /** The poses the warnings set on an enemy's moving parts, to carry across a restyle. */
+  const POSE_PARTS = ['tilt', 'wheel', 'shield', 'lid', 'arm', 'coil', 'hop', 'squish', 'crack'];
+
+  /** Switch one enemy to the current look, keeping its pose (wheel angle, shield, tilt...). */
+  function restyle(e) {
+    const pose = {};
+    for (const k of POSE_PARTS) {
+      const n = e[k];
+      if (n?.position && !n.isDisposed?.()) pose[k] = { p: n.position.clone(), r: n.rotation.clone(), s: n.scaling.clone() };
+    }
+    const glow = e.ownMat?.emissiveColor?.clone();
+    const color = e.ownMat?.diffuseColor?.clone();
+    const crackGlow = e.crack?.material?.emissiveColor?.clone();
+    for (const child of e.motion.getChildren()) child.dispose();
+    e.ownMat?.dispose();
+    e.ownMat = null;
+    dress(e);
+    for (const [k, v] of Object.entries(pose)) {
+      if (!e[k]?.position) continue;
+      e[k].rotation.copyFrom(v.r);
+      if (k === 'hop' || k === 'squish' || k === 'coil') {
+        e[k].position.copyFrom(v.p);
+        e[k].scaling.copyFrom(v.s);
+      }
+    }
+    if (e.ownMat && glow) e.ownMat.emissiveColor = glow;
+    if (e.ownMat && color && e.fuse !== null) e.ownMat.diffuseColor = color;
+    if (crackGlow && e.crack?.material) e.crack.material.emissiveColor = crackGlow;
+    if (e.hitFlash > 0) setFlash(e, true);
+  }
+
+  /** A hit flash (or a warning blink) on or off, on either look. */
+  function setFlash(e, on) {
+    if (!e.body.isAnInstance) e.body.renderOverlay = on;
+    for (const t of e.tints) {
+      const f = on ? L.flash : 1;
+      t.instancedBuffers.instanceColor.set(f, f, f, 1);
+    }
+  }
+
+  /** Graphics changed in Settings: swap every enemy's look right away. */
+  function applyGraphics() {
+    if (wantModels()) buildLooks(lookTypes);
+    for (const e of list) restyle(e);
+    if (!wantModels()) disposeLooks();
+  }
+  let lastGraphics = getGraphics();
+  onSettingsChange(() => {
+    if (getGraphics() === lastGraphics) return;
+    lastGraphics = getGraphics();
+    applyGraphics();
+  });
+
+  /** Dying models flatten for a moment, then go (at most maxSplats at once). */
+  function startSplat(e) {
+    const node = e.motion;
+    node.setParent(null); // keeps where it is; the enemy's root goes away
+    const sp = { node, t: 0, mat: e.ownMat, tall: node.scaling.y, wide: node.scaling.x };
+    e.ownMat = null;
+    splatting.push(sp);
+    while (splatting.length > L.maxSplats) endSplat(splatting[0]);
+  }
+
+  function endSplat(sp) {
+    sp.node.dispose();
+    sp.mat?.dispose();
+    splatting.splice(splatting.indexOf(sp), 1);
+  }
+
+  function clearSplats() {
+    while (splatting.length) endSplat(splatting[0]);
+  }
+
   /** Use a new level's colliders, flow fields, ceiling height, ladders and toaster pads. */
   function setLevel(levelColliders, flowFields, ceiling = Infinity, climbables = {}) {
     colliders = levelColliders;
@@ -568,13 +733,19 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const type = types[typeId];
     const { cfg } = type;
     const root = new TransformNode(typeId, scene);
+    // The look hangs off a motion node, so squash and stretch never move the hit box.
+    const motion = new TransformNode(`${typeId}Motion`, scene);
+    motion.parent = root;
     const half = [cfg.size[0] / 2, cfg.size[1] / 2, cfg.size[2] / 2];
     const enemy = {
       id,
       type: typeId,
       cfg,
       root,
+      motion,
       body: null,
+      tints: [], // model instances a hit flash tints
+      variant: Math.floor(Math.random() * 5), // a sprinkle's color
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
       vy: 0, // falling speed: enemies drop off ledges
@@ -613,12 +784,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (typeId === 'jellyBouncer') enemy.cooldown = cfg.bounceEvery * (0.5 + Math.random() * 0.5);
     if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
     enemy.homeY = enemy.pos[1];
-    const body = type.build(root, enemy);
-    if (!body.isAnInstance) {
-      body.overlayColor = new Color3(1, 1, 1);
-      body.overlayAlpha = 0.85;
-    }
-    enemy.body = body;
+    enemy.mo = motionState(enemy);
+    type.extras?.(enemy);
+    dress(enemy);
     list.push(enemy);
     syncMesh(enemy);
     return enemy;
@@ -640,6 +808,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function remove(e) {
     e.dead = true;
     flows?.release(e);
+    // A model splats as it goes (a pop or a split doesn't).
+    if (e.look === 'models' && e.killed && !NO_SPLAT.has(e.type)) startSplat(e);
     e.root.dispose();
     e.shadow?.dispose();
     e.lane?.dispose();
@@ -648,6 +818,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.ball?.dispose();
     e.ribbon?.dispose();
     e.ownMat?.dispose();
+    e.crackMat?.dispose();
     list.splice(list.indexOf(e), 1);
   }
 
@@ -664,16 +835,18 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const center = (e) => [e.pos[0], e.pos[1], e.pos[2]];
 
   /** Damage an enemy (waking it). Returns true if it died. */
-  function damage(e, amount) {
+  function damage(e, amount, { blocked = false } = {}) {
     if (e.dead) return false;
     wake(e);
+    // A model squishes when it's really hurt (not on a shield block, or a cracking cookie).
+    if (!blocked && amount > 0 && e.cracking === undefined) squish(e);
     if (e.type === 'fortuneCookie') {
       // It can't be hurt while it cracks, and damage stops at half until then.
       if (e.cracking !== undefined) return false;
       const half = e.cfg.health / 2;
       e.health = Math.max(half, e.health - amount);
       e.hitFlash = HIT_FLASH_TIME;
-      e.body.renderOverlay = true;
+      setFlash(e, true);
       if (e.health <= half) {
         e.cracking = 0;
         e.warning = true;
@@ -682,8 +855,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     e.health -= amount;
     e.hitFlash = HIT_FLASH_TIME;
-    if (!e.body.isAnInstance) e.body.renderOverlay = true;
+    setFlash(e, true);
     if (e.health > 0) return false;
+    e.killed = true;
     onKilled(e, { drops: true });
     remove(e);
     // A Yeast Bomb you kill pops where it is (a moment later, so blasts can chain).
@@ -1012,7 +1186,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       // Right below you: if there's a way up (a ramp, stairs, a ladder or a pad), take it.
       if (!followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
     }
-    if (c.dist <= cfg.attackRange && canReach) {
+    e.biting = c.dist <= cfg.attackRange && canReach;
+    if (e.biting) {
       e.attackTimer -= c.dt;
       if (e.attackTimer <= 0) {
         onMeleeHit(cfg.damage, center(e));
@@ -1604,6 +1779,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const BEHAVIOR = { moldyDough: melee, sprinkle: melee, cookieShard: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel, cinnamonSwirl, iceCreamScoop, jellyBouncer, fortuneCookie };
 
   function tick(dt, player) {
+    for (let i = splatting.length - 1; i >= 0; i--) if (stepSplat(splatting[i], dt)) endSplat(splatting[i]);
     // Yeast Bombs killed by shots and blasts pop now.
     for (let i = pendingPops.length - 1; i >= 0; i--) {
       pendingPops[i].delay -= dt;
@@ -1668,8 +1844,12 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
       if (e.hitFlash > 0) {
         e.hitFlash -= dt;
-        if (e.hitFlash <= 0 && !e.body.isAnInstance && e.fuse === null) e.body.renderOverlay = false;
+        if (e.hitFlash <= 0) {
+          if (e.fuse === null) setFlash(e, false);
+          else for (const t of e.tints) t.instancedBuffers.instanceColor.set(1, 1, 1, 1);
+        }
       }
+      if (e.look === 'models') stepMotion(e, dt);
       syncMesh(e);
     }
 
@@ -1711,9 +1891,26 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
   function clear() {
     while (list.length) remove(list[list.length - 1]);
+    clearSplats();
     pendingPops.length = 0;
     padWait.clear();
   }
 
-  return { list, setLevel, spawn, damage, knockOff, wake, wakeAll, tick, raycastEnemies, clear, shieldBlocks };
+  return {
+    list,
+    setLevel,
+    spawn,
+    damage,
+    knockOff,
+    wake,
+    wakeAll,
+    tick,
+    raycastEnemies,
+    clear,
+    shieldBlocks,
+    prepareLooks,
+    restyle,
+    // (For tests: the model templates, the splats playing, and making a type's model fail.)
+    looks: { templates: looks, splatting, forceFail, failed, recipes: RECIPES, buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, RECIPES[id], colors, lookMat) },
+  };
 }

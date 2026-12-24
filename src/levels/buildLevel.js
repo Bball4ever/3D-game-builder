@@ -978,8 +978,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     const fridgeDoor = lookOn(col, row, layer) === 'cold';
     const h = Math.min(fridgeDoor ? HZ.fridge.ceilingHeight : DR.height, wallHeight - y0 - 1);
     const above = wallHeight - y0 - h;
-    addBox('doorLintel', { width: CS, height: above, depth: CS }, [x, y0 + h + above / 2, z], M.wall);
-    addBox('doorTrim', { width: CS + 0.02, height: 0.4, depth: CS + 0.02 }, [x, y0 + h + 0.2, z], M.wallTrim, { collide: false });
+    // (Built after the merge pass, so they hang off the level root: freed with the level.)
+    addBox('doorLintel', { width: CS, height: above, depth: CS }, [x, y0 + h + above / 2, z], M.wall, { merge: false });
+    addBox('doorTrim', { width: CS + 0.02, height: 0.4, depth: CS + 0.02 }, [x, y0 + h + 0.2, z], M.wallTrim, { collide: false, merge: false });
     const along = axis === 'x' ? { width: CS, depth: DR.thickness } : { width: DR.thickness, depth: CS };
     const node = new TransformNode(`door@${col},${row}`, scene);
     node.parent = root;

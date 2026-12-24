@@ -11,6 +11,8 @@ import { createHud } from './ui/hud.js';
 import { createGame } from './game/game.js';
 import { createBuilder } from './builder/builder.js';
 import { getLevel } from './builder/customLevels.js';
+import { getShowFps } from './input/settings.js';
+import { CONFIG } from './config.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new Engine(canvas, true);
@@ -83,6 +85,15 @@ engine.runRenderLoop(() => {
   if (!builder.isOpen()) scene.render();
 });
 window.addEventListener('resize', () => engine.resize());
+
+// Show FPS: a small number under the coins, from a timer (not every frame). Hidden in the Level Builder.
+const fpsBox = document.getElementById('fpsBox');
+const fpsText = document.getElementById('fpsText');
+setInterval(() => {
+  const show = getShowFps() && !builder.isOpen();
+  fpsBox.hidden = !show;
+  if (show) fpsText.textContent = Math.round(engine.getFps());
+}, CONFIG.looks.fpsEvery * 1000);
 
 // Handy for debugging and tests in the console.
 window.game = { engine, scene, input, hud, builder, ...game };

@@ -65,6 +65,7 @@ button.primary:hover { background: #3d8cf0; }
 .stat b.missed { color: #ff9a8a; }
 .stat b.made { color: #8fe39a; }
 #hud .top-right { top: 16px; right: 16px; font-size: 20px; }
+#hud .top-right-2 { top: 64px; right: 16px; font-size: 13px; padding: 4px 10px; }
 #hud .bottom-left { bottom: 16px; left: 16px; }
 #hud .bottom-right { bottom: 16px; right: 16px; }
 #hud .vitals { position: absolute; display: flex; flex-direction: column; gap: 6px; }
