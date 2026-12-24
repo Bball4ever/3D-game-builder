@@ -1,0 +1,95 @@
+// Doughm level map. Each character is one 2 m x 2 m cell. Lines starting with // are comments.
+// You're tiny (bread roll size), so a counter is a 6 m cliff.
+// Legend:
+//   #  wall (giant cabinets)  .  floor        (space)  outside the level
+//   P  player start       E  exit door (put it in a wall, next to P)
+//   R  secret recipe      C  checkpoint
+//   m  Moldy Dough        s  Crumb Spitter (spits from afar)
+//   y  Yeast Bomb (swells and pops; shoot it to pop it early)   l  Stale Loaf (slow tank, slams you back)
+//   z  Sprinkle Swarm (a group of 5 small, quick sprinkles)      u  Cream Puff (flies, dives at you)
+//   t  Pretzel Roller (coils, then rolls at you in a straight line)   W  Waffle Guard (shield blocks shots from the front)
+//   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
+//   r  Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon)   p  Ice Cream Scoop (a pink ring shows where it lobs; slippery puddle)
+//   v  Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) x  Fortune Cookie (cracks at half health, splits into 3 shards)
+//   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
+//      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
+//   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
+//   d  donut (heals, at most 1 per level)   a  ammo (refills your second gun)
+//   *  Cherry Bomb (+1 bomb; grows back 45 s after it's taken; not on a boss's platform)
+//   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
+//   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
+//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies climb it too, slower)
+//   /  cutting board ramp   B  cookbook stairs: a straight line of cells, with a lower floor cell at
+//      one end and a higher one at the other. Leave their heights blank. Ramps can be at most 30
+//      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,
+//      6 m takes 6 cells of ramp or 4 of stairs.
+//   T  toaster pad (launches you about 9 m up; enemies ride it too, one at a time)
+//   X  mixer (spinning blades hurt and knock you back; jump over them)
+//   U  pressure cooker (shoot it and it blows up, hurting everyone nearby)
+//   D  door: slides up when you get close, shuts a few seconds after you leave; enemies can't
+//      open it. Put it in a 1-cell gap between two walls, with floor at its height on both open sides.
+//   j n q  cookie-cutter keys: red heart, blue star, yellow gingerbread man. Pick one up to open
+//      every locked door of its color. Keys you held at your last checkpoint stay yours if you die.
+//   J N Q  locked doors (red, blue, yellow): the same placement as D, but they only open once
+//      you have the matching key (j, n or q). Enemies only get through while it's open.
+//   V  frost vent (puffs freezing air on a timer; anyone in the puff slows right down)
+//   I  icicle (hangs from the ceiling; shakes when you come near, then drops and hurts; grows back)
+//   1-9  secret wall: looks exactly like the wall around it. Same digit = one secret (its cells open
+//      together). Put it in a wall line like a door. It opens when you walk into it, shoot it twice
+//      (the first shot shows a crack) or pop a Cherry Bomb next to it; then it sinks into the floor
+//      and stays open for the rest of the level.
+//   $  Secret Stash (exactly 1 in each secret's room): 3 Cherry Bombs, 5 ammo and 5 donuts each
+//      life, plus coins and a free upgrade you can take once ever (main levels only).
+// par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
+// doors: optional, custom levels only, e.g. 'doors: open 4, close 3' (meters, seconds).
+// theme: optional, 'theme: freezer' for the freezer look (kitchen is the default).
+// secret: optional, gives a secret wall a switch too (a bottle cap to step on; column,row from 1),
+//   e.g. 'secret 2: switch 12,5'.
+// heights: an optional second grid after the map, the same size. Each digit is how high that
+//   cell's floor is, 2 m per digit (. or space = 0). 1 = box (2 m, jumpable), 3 = counter (6 m),
+//   5 = shelf (10 m), 6 = fridge (12 m), 8 = top shelf (16 m). Only floor-like cells can be raised.
+// looks: an optional third grid of letters for what a cell looks like: c counter, i island,
+//   s stove, k sink, f fridge, h shelf, b box (. = counter). Some also play:
+//   s  stove: burners flare up in a wave and hurt, and ovens below its open sides are hot
+//   w  walk-in fridge floor (cold: you slow down the longer you stay)
+//   g  grease spill (you slide)
+//   e  ice (even slicker than grease, and enemies slide too)
+//   f  on a '#' wall next to 'w' floor: a fridge wall
+// Check your map with: npm run check-levels
+
+name: My Level
+par: 120, bonus 0
+
+########################################
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#...................G..................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#......................................#
+#..........................aa..........#
+#...............aaaaaaaaaaaaaaaa.......#
+#................aaaaaa..aa............#
+#............aa.aaaaaaaaaaaaaaaa.......#
+#............aaaaaaaaaaaaaaaaaa........#
+#...............aaaaaaaaaaaaaaa........#
+#......................................#
+#..................d...................#
+#...................PR.................#
+####################E###################
+
+layer: shelf
+heights:
