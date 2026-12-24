@@ -289,11 +289,11 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns (parts 1 and 2 done; part 3 is next)
+### Step 20: More guns (done)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 
-### Step 20 part 3: Pick any 2 guns
+### Step 20 part 3: Pick any 2 guns (done)
 - At the start of each level, I pick any 2 guns I own to carry. The pistol isn't required anymore. It's just one of the options.
 - I keep the same 2 guns for the whole level, including after I die. The pick happens again at the next level start (Next Level, world select, Play Again and restarting a level).
 - If I only own the pistol, I carry just the pistol.
