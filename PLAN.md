@@ -97,6 +97,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 19 (2 of 2): the Cinnamon Swirl `r`, Ice Cream Scoop `p`, Jelly Donut Bouncer `v` and Fortune Cookie `x`, each with a warning first; Part 1's Waffle Guard and Sourdough Starter moved to `W` and `S`; placed in all 6 main levels with par +5 s per new enemy; and the fight bot (`npm run fight-bot`) to check how hard levels are.
 - Step 20 (1 of 2): the Toaster Zapper (55: a zap that jumps on to 2 more enemies close by), the Chili Pepper Popper (50: peppers that burn for 3 s, reset and never stack, and spread to at most 2 neighbors) and the Croissant Boomerang (60: thrown out and back through every enemy, never runs out, can't be lost), each with its own model, shots, splats, kill splats and shop upgrades. Part 2 (the Gumdrop Mine Layer, the Marshmallow Mortar and the retune) is next. For the retune, check the Croissant hardest, in crowds, in hallways and on both bosses.
 - Step 20 (2a): the Gumdrop Mine Layer (65: sticky mines that pop when an enemy comes close, never stack and never hurt you) and the Marshmallow Mortar (75: look higher to lob farther over cover, with a landing ring); blasts from either only hurt a boss that can see you. Part 2b (the gun bench and the retune) is next.
+- Step 21-1 (done before Step 20 part 2b's retune, as asked): a Main Menu button on the pause menu, Shop, Settings, Stats, World Select and the Level Builder, plus a Main Menu key (M, rebindable). Leaving a level in the middle asks first and starts it over, like picking it again in World Select. The Level Builder and the Publisher Key box moved from Settings to the Main Menu side, keeping saved levels and the key.
 
 ## Steps
 
@@ -287,7 +288,7 @@ Ask me to confirm the names first.
 - Add new enemy types. Ask me for names and ideas first, with options.
 - Each one gets a clear warning before it attacks, a config section, a map letter, a builder palette spot, a Help entry and tests. Then retune.
 
-### Step 20: More guns (part 1 and part 2a done; 2b, the retune, is next)
+### Step 20: More guns (part 1 and part 2a done; 2b, the retune, is next, after Step 21-1)
 - Add new guns. Ask me for names and ideas first, with options.
 - Each one gets its own job, its own effects like Step 2, reloading like Step 11, shop prices and upgrades. Then retune.
 
@@ -304,7 +305,8 @@ Ask me to confirm the names first.
 - The Stats page shows my current 2 guns and the melee smack.
 - Retune by rerunning the gun bench from part 2 with 2 gun loadouts and the melee smack, plus the fight bot, and make sure Level 1 is still beatable with just the pistol.
 
-### Step 21-1: Main menu changes
+### Step 21-1: Main menu changes (done)
+- Done out of order, before Step 20 part 2b's retune and part 3, because you asked. Next is Step 20 part 2b (PR B2, the retune).
 - A Main Menu button I can reach from anywhere: in a level (the pause menu), the shop, Settings, Stats, world select and the Level Builder. It also gets its own key (pick a free default, rebindable in Settings).
 - Leaving a level in the middle asks me to confirm first, and it works just like restarting the level, with the same coin and progress rules, so it can't be used to farm coins or skip anything.
 - Leaving the Level Builder with unsaved changes asks me to confirm first.
