@@ -69,7 +69,7 @@ test('the pick shows at every level start, and the guns you pick are the ones yo
   expect(await carried(p)).toEqual(['pistol', 'sniper']);
 });
 
-test('Start needs 2 picks; pick order sets the slots; 1, 2 and the wheel switch', async ({ game: p }) => {
+test('Start needs 2 picks; pick order sets the slots; a new gun takes slot 2 when both are full; 1, 2 and the wheel switch', async ({ game: p }) => {
   await withShop(p, THREE);
   await menuClick(p, '#playBtn');
   await menuClick(p, '#loadoutList button[data-gun=pistol]');
@@ -79,7 +79,11 @@ test('Start needs 2 picks; pick order sets the slots; 1, 2 and the wheel switch'
   await menuClick(p, '#loadoutList button[data-gun=sniper]');
   await expect(p.locator('#loadoutStartBtn')).toBeDisabled();
   await menuClick(p, '#loadoutList button[data-gun=whisk]');
-  await menuClick(p, '#loadoutList button[data-gun=shotgun]'); // a third pick does nothing
+  expect(await picks(p)).toEqual(['pistol:', 'shotgun:', 'whisk:2', 'sniper:1']);
+  // With both full, a new gun takes slot 2.
+  await menuClick(p, '#loadoutList button[data-gun=shotgun]');
+  expect(await picks(p)).toEqual(['pistol:', 'shotgun:2', 'whisk:', 'sniper:1']);
+  await menuClick(p, '#loadoutList button[data-gun=whisk]');
   expect(await picks(p)).toEqual(['pistol:', 'shotgun:', 'whisk:2', 'sniper:1']);
   await startClick(p, '#loadoutStartBtn');
   await freezeSim(p);
