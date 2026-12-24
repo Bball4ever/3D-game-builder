@@ -19,7 +19,9 @@
 // uses whichever gun suits the distance. BOT_SMACK=0 turns its smack off.
 // Without BOT_PISTOL it has a usual loadout for where you'd be by then:
 // Level 1 the pistol only, Levels 2-3 the Sprinkle Shotgun and Whisk Blaster,
-// Levels 4-6 the Whisk Blaster and Piping Bag Sniper, a health and an armor upgrade.
+// Levels 4-6 the Whisk Blaster with the Pistol, a health and an armor upgrade (as
+// before part 3: a bot that misses a lot plays the Whisk + Sniper pair badly, so
+// it would make those levels look harder than they are).
 //
 // The smack, like a person (as the gun bench): only when an enemy is in reach
 // and it isn't a Yeast Bomb, and only when it helps (the gun is empty or
@@ -40,7 +42,7 @@ const SMACK = process.env.BOT_SMACK !== '0';
 /** What it carries on level n: { guns, loadout, ... } for the shop save. */
 const loadout = (n) => {
   const extra = n >= 4 ? { health: 1, armor: 1 } : {};
-  const list = GUN ? (GUN.includes(',') ? GUN.split(',') : ['pistol', GUN]) : PISTOL || n === 1 ? ['pistol'] : n <= 3 ? ['shotgun', 'whisk'] : ['whisk', 'sniper'];
+  const list = GUN ? (GUN.includes(',') ? GUN.split(',') : ['pistol', GUN]) : PISTOL || n === 1 ? ['pistol'] : n <= 3 ? ['shotgun', 'whisk'] : ['pistol', 'whisk'];
   return { guns: ['pistol', ...list].filter((v, i, a) => a.indexOf(v) === i), loadout: list, ...(list.length > 1 ? extra : {}) };
 };
 /** 'backup' (a gun with the Pistol), 'pair' (2 guns) or 'pistol' (the Pistol only). */
@@ -48,7 +50,7 @@ const modeFor = (n) => {
   const l = loadout(n).loadout;
   return l.length === 1 ? 'pistol' : l[0] === 'pistol' ? 'backup' : 'pair';
 };
-const label = () => (PISTOL ? ' (pistol only)' : GUN ? ` (${GUN})` : ' (L1 pistol, L2-3 shotgun+whisk, L4-6 whisk+sniper)') + (SMACK ? ', with the smack' : ', no smack');
+const label = () => (PISTOL ? ' (pistol only)' : GUN ? ` (${GUN})` : ' (L1 pistol, L2-3 shotgun+whisk, L4-6 whisk with the pistol)') + (SMACK ? ', with the smack' : ', no smack');
 
 // The bot's brain, run inside the page. One call plays `steps` fixed steps.
 const BRAIN = `
