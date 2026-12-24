@@ -249,5 +249,5 @@ test('Croissant Boomerang upgrades: a second croissant at Ammo 1, never more; th
   await arena(p);
   const three = await p.evaluate(() => { const g = window.game; g.guns.equip('croissant'); const s = g.guns.carried[1].stats; return [s.mag, s.outRange, Math.round(s.flySpeed * 100) / 100, s.fireInterval]; });
   expect(one).toEqual([2, K.outRange]);
-  expect(three).toEqual([K.maxCount, K.outRange + 2 * K.rangeStep, Math.round(K.flySpeed * (1 + 3 * CONFIG.upgrades.fireRateStep) * 100) / 100, K.fireInterval]);
+  expect(three).toEqual([K.maxCount, K.outRange + 2 * K.rangeStep, Math.round(K.flySpeed * (1 + 3 * K.speedStep) * 100) / 100, K.fireInterval]);
 });

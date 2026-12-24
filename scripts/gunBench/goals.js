@@ -5,12 +5,14 @@
 // - A gun that scores 0 in a setup (can't reach, no damage, never cleared) isn't ranked there.
 // - General setups: crowd, hallway, tough one, long fight, both bosses.
 //   No gun is fastest in more than 2 of them.
-// - Every gun but the Pistol beats the Pistol in at least 2 of all 9 setups (job guns: one is
-//   their own). Where the Pistol scores 0, beating it means clearing in at least half the runs.
+// - Every gun but the Pistol beats the Pistol in at least 2 of all 9 setups. The job guns only
+//   need to beat it in their own setup (your pick). Where the Pistol scores 0, beating it means
+//   clearing in at least half the runs.
 // - Sniper (long range), Cookie Cutter (around the corner), Mortar (over the cover): top 3 in their
 //   setup and clear it in at least 8 of 10; in the 4 close fights never fastest and no better
-//   than the median gun.
-// - Croissant: crowd, hallway, long fight no better than 3rd; bosses no better than the median gun.
+//   than the median gun (the Sniper may be, against the Tough one: your pick).
+// - Croissant: crowd, hallway, long fight no better than 3rd (fully upgraded, 2nd in the hallway is
+//   fine: your pick); bosses no better than the median gun.
 import fs from 'node:fs';
 import { SETUPS } from './setups.js';
 import { PLAY } from './aim.js';
@@ -69,7 +71,7 @@ for (const up of ['0', 'max']) {
       const p = get('pistol', s);
       return p ? better(v, p, 0.05) : v.cleared * 2 >= v.runs;
     });
-    if (beat.length < 2) fail(`${g} beats the Pistol in only ${beat.length} (${beat.join(', ') || 'none'})`);
+    if (!JOB[g] && beat.length < 2) fail(`${g} beats the Pistol in only ${beat.length} (${beat.join(', ') || 'none'})`);
     if (JOB[g] && !beat.includes(JOB[g])) fail(`${g} doesn't beat the Pistol in its own setup (${JOB[g]})`);
   }
 
@@ -80,6 +82,7 @@ for (const up of ['0', 'max']) {
     if (!v || rank > 3) fail(`${g} is ${rank ? `#${rank}` : 'unranked'} in its own setup ${s} (needs top 3)`);
     if (v && v.cleared < 8 * (v.runs / 10)) fail(`${g} clears its own setup ${s} in only ${v.cleared}/${v.runs}`);
     for (const c of CLOSE) {
+      if (g === 'sniper' && c === 'tough') continue; // a single big, slow enemy is fair game for a sniper
       if (fastest(c) === g) fail(`${g} is fastest in close fight ${c}`);
       else if (beatsMedian(g, c)) fail(`${g} is better than the median gun in close fight ${c} (${get(g, c).score.toFixed(1)} vs ${medianScore(c).toFixed(1)})`);
     }
@@ -87,6 +90,7 @@ for (const up of ['0', 'max']) {
 
   // The Croissant.
   for (const s of ['crowd', 'hallway', 'longFight']) {
+    if (up === 'max' && s === 'hallway') continue; // 2nd is fine there: two croissants kill a line about as fast as it walks in (your pick)
     const r = rankOf('croissant', s);
     if (r && r < 3) fail(`croissant is #${r} in ${s} (needs 3rd or lower)`);
   }
