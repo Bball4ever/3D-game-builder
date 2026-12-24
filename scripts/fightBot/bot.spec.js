@@ -29,10 +29,10 @@ const LIMIT = 600; // seconds of game time
 const GUN = process.env.BOT_GUN || null;
 
 const loadout = (n) => {
-  if (GUN) return { guns: ['pistol', GUN], loadout: GUN, ...(n >= 4 ? { health: 1, armor: 1 } : {}) };
-  if (PISTOL || n === 1) return { guns: ['pistol'], loadout: null };
-  if (n <= 3) return { guns: ['pistol', 'shotgun'], loadout: 'shotgun' };
-  return { guns: ['pistol', 'whisk'], loadout: 'whisk', health: 1, armor: 1 };
+  if (GUN) return { guns: ['pistol', GUN], loadout: ['pistol', GUN], ...(n >= 4 ? { health: 1, armor: 1 } : {}) };
+  if (PISTOL || n === 1) return { guns: ['pistol'], loadout: ['pistol'] };
+  if (n <= 3) return { guns: ['pistol', 'shotgun'], loadout: ['pistol', 'shotgun'] };
+  return { guns: ['pistol', 'whisk'], loadout: ['pistol', 'whisk'], health: 1, armor: 1 };
 };
 
 // The bot's brain, run inside the page. One call plays `steps` fixed steps.

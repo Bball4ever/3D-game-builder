@@ -9,7 +9,7 @@ const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the leve
 const GRAVITY = 20;
 
 /**
- * Things you walk over to collect: coins, healing donuts, ammo, Cherry Bombs and
+ * Things you walk over to collect: coins, healing donuts, ammo (and Secret Stash ammo), Cherry Bombs and
  * cookie-cutter keys (key_red, key_blue, key_yellow). They pop out of a
  * dead enemy, fall, settle, and spin. Meshes are pooled per kind.
  */
@@ -36,6 +36,18 @@ export function createPickups(scene) {
   stem.diffuseColor = new Color3(0.35, 0.45, 0.15);
   stem.emissiveColor = new Color3(0.1, 0.15, 0.03);
 
+  /** A sprinkle tin (an ammo pickup): `lidMat` on top, `size` times the normal size. */
+  function sprinkleTin(lidMat, size) {
+    const can = MeshBuilder.CreateCylinder('ammo', { diameter: 0.34 * size, height: 0.32 * size, tessellation: 14 }, scene);
+    can.material = tin;
+    const top = MeshBuilder.CreateCylinder('ammoLid', { diameter: 0.38 * size, height: 0.07 * size, tessellation: 14 }, scene);
+    top.position.y = 0.18 * size;
+    top.material = lidMat;
+    top.parent = can;
+    top.isPickable = false;
+    return can;
+  }
+
   const kinds = {
     coin: {
       radius: CONFIG.coins.pickupRadius,
@@ -59,17 +71,11 @@ export function createPickups(scene) {
     },
     ammo: {
       radius: CONFIG.ammoPickup.pickupRadius,
-      make() {
-        // A sprinkle tin: a blue can with a yellow lid.
-        const can = MeshBuilder.CreateCylinder('ammo', { diameter: 0.34, height: 0.32, tessellation: 14 }, scene);
-        can.material = tin;
-        const top = MeshBuilder.CreateCylinder('ammoLid', { diameter: 0.38, height: 0.07, tessellation: 14 }, scene);
-        top.position.y = 0.18;
-        top.material = lid;
-        top.parent = can;
-        top.isPickable = false;
-        return can;
-      },
+      make: () => sprinkleTin(lid, 1), // a blue can with a yellow lid
+    },
+    stashAmmo: {
+      radius: CONFIG.ammoPickup.pickupRadius,
+      make: () => sprinkleTin(gold, 1.3), // a Secret Stash's big tin, gold lid: fills both guns
     },
     bomb: {
       radius: CONFIG.bomb.pickupRadius,

@@ -34,7 +34,7 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await p.evaluate(() => {
     window.game.input.takeMouseDelta = () => ({ x: 0, y: 0 });
   });
-  // Buy two guns: Next Level asks which to carry. Back returns to Level Complete.
+  // Buy two guns (3 owned): Next Level asks which 2 to carry. Back returns to Level Complete.
   await finish(p);
   await menuClick(p, '#completeShopBtn');
   await menuClick(p, '.tab[data-tab=guns]'); // (it opens on the tab you used last)
@@ -44,21 +44,29 @@ test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p })
   await expect(p.locator('#completeTotalCoins')).toHaveText('40');
   await startClick(p, '#nextLevelBtn');
   await expect(p.locator('#loadoutPanel')).toBeVisible();
-  expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent + (b.classList.contains('picked') ? ' (picked)' : '')))).toEqual(['Sprinkle Shotgun (picked)', 'Whisk Blaster']);
+  // Every gun you own, the pistol too; your last pick (pistol, shotgun) is filled in.
+  const list = () => p.$$eval('#loadoutList button', (bs) => bs.map((b) => `${b.dataset.gun}:${b.querySelector('.slot').textContent}`));
+  expect(await list()).toEqual(['pistol:1', 'shotgun:2', 'whisk:']);
   await menuClick(p, '#loadoutBackBtn');
   await expect(p.locator('#completePanel')).toBeVisible();
   await startClick(p, '#nextLevelBtn');
-  await startClick(p, '#loadoutList button[data-gun=whisk]');
+  // The pistol is just an option: drop it, then Start waits for a second pick.
+  await menuClick(p, '#loadoutList button[data-gun=pistol]');
+  expect(await list()).toEqual(['pistol:', 'shotgun:1', 'whisk:']);
+  await expect(p.locator('#loadoutStartBtn')).toBeDisabled();
+  await menuClick(p, '#loadoutList button[data-gun=whisk]');
+  expect(await list()).toEqual(['pistol:', 'shotgun:1', 'whisk:2']);
+  await startClick(p, '#loadoutStartBtn');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(2);
-  expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`))).toEqual(['pistol:15/null', 'whisk:40/110']);
-  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toBe('whisk');
+  expect(await p.evaluate(() => window.game.guns.carried.map((c) => `${c.id}:${c.mag}/${c.reserve}`))).toEqual(['shotgun:2/22', 'whisk:40/110']);
+  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('doughm.shop.v1')).loadout)).toEqual(['shotgun', 'whisk']);
   // The wheel swaps between the two carried guns: each notch, down or up,
   // goes to the other one.
   let gun = await p.evaluate(() => window.game.guns.active.id);
-  expect(['pistol', 'whisk']).toContain(gun);
+  expect(['shotgun', 'whisk']).toContain(gun);
   for (const dy of [100, 100, -100, -100]) {
     const next = await sendInput(p, [{ wheel: dy }]);
-    expect(next).toBe(gun === 'pistol' ? 'whisk' : 'pistol');
+    expect(next).toBe(gun === 'shotgun' ? 'whisk' : 'shotgun');
     gun = next;
   }
 });

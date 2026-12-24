@@ -27,8 +27,8 @@ import { createBoss } from './boss.js';
 import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
-import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLoadout, playerStats, resetShop, secretClaimed, setBombs } from './shop.js';
-import { getScopeMode, getShowStats } from '../input/settings.js';
+import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLoadout, playerStats, resetShop, secretClaimed, setBombs, smackStats } from './shop.js';
+import { getBinding, getScopeMode, getShowStats } from '../input/settings.js';
 import { createStatsOverlay } from '../ui/stats.js';
 import { enemyInfo } from './enemyInfo.js';
 
@@ -110,6 +110,8 @@ export function createGame({ scene, input, hud, menu }) {
     savedDeadIds: new Set(), // ...as they were at the last checkpoint: these stay dead
     takenIds: new Set(), // map donuts picked up
     bombRegrow: new Map(), // map Cherry Bombs picked up: id -> seconds until it grows back
+    ammoRegrow: new Map(), // map ammo picked up: id -> seconds until it grows back (all of it is back every life too)
+    loadout: ['pistol'], // the guns you carry in this level, picked at its start (kept through deaths)
     secretsOpen: new Set(), // secret numbers opened in this level (they stay open after a death)
     keys: new Set(), // key colors you hold in this level (cookie cutters: 'red', 'blue', 'yellow')
     savedKeys: new Set(), // ...as they were at the last checkpoint: these stay yours
@@ -118,6 +120,10 @@ export function createGame({ scene, input, hud, menu }) {
     nearExit: false,
     time: 0, // seconds played on this level (only while playing, across deaths), for the par time
   };
+
+  // The rolling pin smack: `wait` until you can smack again, `hitIn` until a swing lands.
+  const SMK = CONFIG.smack;
+  const smack = { wait: 0, hitIn: 0, warned: false };
 
   const enemies = createEnemies(scene, {
     onMeleeHit: (damage, from) => damagePlayer(damage, from),
@@ -668,6 +674,9 @@ export function createGame({ scene, input, hud, menu }) {
     } else if (gunId === 'mortar') {
       splats.onFloor('splat_bigMarsh', feet);
       particles.burst('bit_marsh', e.pos, 8, { speed: 4, up: 4, gravity: 3 });
+    } else if (gunId === 'smack') {
+      splats.onFloor('splat_flour', feet);
+      particles.burst('bit_flour', e.pos, 10, { speed: 4, up: 3, gravity: 2 });
     } else if (gunId === 'bomb') {
       splats.onFloor('splat_jam', feet, 1.6);
       particles.burst('bit_jam', e.pos, 8, { speed: 5, up: 4 });
@@ -722,7 +731,7 @@ export function createGame({ scene, input, hud, menu }) {
       } else if (t.type === 'donut' && !lvl.takenIds.has(t.id)) {
         pickups.spawn('donut', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'ammo') {
-        pickups.spawn('ammo', [x, y + 0.3, z], { pop: false });
+        pickups.spawn('ammo', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'bomb' && !lvl.bombRegrow.has(t.id)) {
         pickups.spawn('bomb', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'stash' && lvl.secretsOpen.has(t.secret)) {
@@ -741,7 +750,7 @@ export function createGame({ scene, input, hud, menu }) {
     const S = SE.stash;
     const spread = SE.spread;
     for (let i = 0; i < S.bombs; i++) pickups.spawn('bomb', pos, { spread });
-    for (let i = 0; i < S.ammo; i++) pickups.spawn('ammo', pos, { spread });
+    for (let i = 0; i < S.ammo; i++) pickups.spawn('stashAmmo', pos, { spread }); // fills both guns
     for (let i = 0; i < S.donuts; i++) pickups.spawn('donut', pos, { spread }); // (no id: doesn't count as the level's donut)
     if (lvl.custom) return;
     for (const kind of ['coinPile', 'gift']) {
@@ -809,7 +818,9 @@ export function createGame({ scene, input, hud, menu }) {
     burns.clear();
     splats.clear();
     particles.clear();
-    guns.equip(getLoadout());
+    guns.equip(lvl.loadout);
+    lvl.ammoRegrow.clear(); // every map ammo is back (placeThings), so no timer may add a second one
+    smack.wait = smack.hitIn = 0;
     unscope();
     guns.setVisible(true);
     placeThings();
@@ -825,6 +836,18 @@ export function createGame({ scene, input, hud, menu }) {
     run.maxHealth = run.health = stats.maxHealth;
     run.maxArmor = run.armor = stats.armor;
     run.screen = null;
+  }
+
+  /**
+   * Carry the guns you just picked (Play on the Main Menu): only before the
+   * level's clock has started, so a pick can never refill ammo mid-level.
+   */
+  function equipLoadout() {
+    if (!lvl.built || lvl.time > 0 || run.screen) return false;
+    lvl.loadout = getLoadout();
+    guns.equip(lvl.loadout);
+    unscope();
+    return true;
   }
 
   /** Load level `index` fresh: no recipe, no checkpoints, everyone alive. */
@@ -919,6 +942,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.bombRegrow.clear();
+    lvl.loadout = getLoadout();
     lvl.keys.clear();
     lvl.secretsOpen.clear();
     secrets.setLevel(built, lvl.secretsOpen);
@@ -1286,19 +1310,111 @@ export function createGame({ scene, input, hud, menu }) {
     explode(point, { damage: BOMB.damage, splashRadius: BOMB.splashRadius, splashMin: BOMB.splashMin, selfDamageScale: BOMB.selfDamageScale, popsYeast: true, splatId: 'bomb' });
   }
 
-  /** Map Cherry Bombs you took grow back in the same spot. */
-  function regrowBombs(dt) {
-    for (const [id, left] of lvl.bombRegrow) {
+  /** Map pickups you took (Cherry Bombs, ammo) grow back in the same spot: `timers` is id -> seconds left. */
+  function regrow(timers, kind, dt) {
+    for (const [id, left] of timers) {
       if (left - dt > 0) {
-        lvl.bombRegrow.set(id, left - dt);
+        timers.set(id, left - dt);
         continue;
       }
-      lvl.bombRegrow.delete(id);
+      timers.delete(id);
       const t = level().things.find((x) => x.id === id);
       if (!t) continue;
       const [x, , z] = cellCenter(t.col, t.row);
-      pickups.spawn('bomb', [x, lvl.built.cellHeight(t.col, t.row, t.layer) + 0.3, z], { pop: false, id });
+      pickups.spawn(kind, [x, lvl.built.cellHeight(t.col, t.row, t.layer) + 0.3, z], { pop: false, id });
     }
+  }
+
+  /** Smack: start a swing when ready (not while switching guns); the hit lands halfway through it. */
+  function stepSmack(dt) {
+    smack.wait = Math.max(0, smack.wait - dt);
+    // No key for it (your saved keys already used F): say so once, after the level's own banner.
+    if (!smack.warned && lvl.time > 3 && !getBinding('smack')) {
+      smack.warned = true;
+      hud.showBanner('Smack has no key: set one in Settings');
+    }
+    if (input.pressed('smack') && smack.wait === 0 && guns.swing()) {
+      smack.wait = smackStats().cooldown;
+      smack.hitIn = SMK.swingTime / 2;
+      unscope();
+    }
+    if (smack.hitIn > 0) {
+      smack.hitIn -= dt;
+      if (smack.hitIn <= 0) {
+        smack.hitIn = 0;
+        smackHit();
+      }
+    }
+  }
+
+  /**
+   * The rolling pin lands: three short rays (your aim and `width` to each
+   * side) find the nearest enemy or boss within reach that no wall, closed
+   * door or secret wall is in front of. Always the same damage (no center
+   * bonus); a Waffle Guard's shield lets its share through from the front.
+   * It never sets off pressure cookers. A miss that reaches a wall counts as a
+   * shot on a secret wall.
+   */
+  function smackHit() {
+    if (!lvl.built) return;
+    const S = smackStats();
+    const { origin, dir } = player.aim();
+    const flat = Math.hypot(dir[0], dir[2]) || 1;
+    const side = [dir[2] / flat, 0, -dir[0] / flat];
+    const walls = lvl.built.colliders;
+    let best = null;
+    for (const k of [0, 1, -1]) {
+      const o = origin.map((v, i) => v + side[i] * SMK.width * k);
+      const e = enemies.raycastEnemies(o, dir);
+      const b = boss.alive() ? boss.raycastBoss(o, dir) : null;
+      const hit = (b?.t ?? Infinity) < (e?.t ?? Infinity) ? b : e;
+      if (!hit || hit.t > S.range || raycast(o, dir, walls) < hit.t) continue;
+      if (!best || hit.t < best.t) best = { ...hit, o };
+    }
+    if (!best) {
+      const t = raycast(origin, dir, walls);
+      if (t <= S.range) {
+        const point = origin.map((v, i) => v + dir[i] * t);
+        secrets.shotAt(point);
+        guns.showImpact(point);
+      }
+      return;
+    }
+    const target = best.enemy;
+    const point = best.o.map((v, i) => v + dir[i] * best.t);
+    guns.showImpact(point);
+    if (target.isBoss) {
+      if (hurtBoss(S.damage, { point }) > 0) hud.hitMarker(!boss.alive(), false);
+      return;
+    }
+    const blocked = enemies.shieldBlocks(target, dir);
+    if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
+    const killed = damageEnemy(target, S.damage * (blocked ? target.cfg.shieldShare : 1), 'smack', { point });
+    hud.hitMarker(killed, false);
+  }
+
+  /** For the HUD: is the smack ready, how full its ring is, and does it have a key? */
+  function smackInfo() {
+    const cd = smackStats().cooldown;
+    return { ready: smack.wait === 0, left: smack.wait, charge: 1 - smack.wait / cd, bound: !!getBinding('smack') };
+  }
+
+  /**
+   * Walking onto ammo: it goes to the gun in hand, else the other one. Taken
+   * here, one pickup at a time, so a second tin you can't use stays put.
+   */
+  function takeAmmo() {
+    const { name, added } = guns.addAmmo(CONFIG.ammoPickup.share);
+    if (added > 0) hud.showBanner(`${name} ammo +${added}`);
+    return added > 0;
+  }
+
+  /** A Secret Stash's tin: both guns full (magazine and spare ammo). */
+  function takeStashAmmo() {
+    if (!guns.canFillAll()) return false;
+    guns.fillAll();
+    hud.showBanner('Secret Stash: both guns full');
+    return true;
   }
 
   let dashesSeen = 0;
@@ -1319,6 +1435,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (input.pressed('gun2')) guns.select(1);
     if (input.pressed('nextGun')) guns.cycle(1);
     if (input.pressed('prevGun')) guns.cycle(-1);
+    stepSmack(dt);
     updateAccuracy(dt);
     const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'), input.pressed('reload'));
     if (fired) shoot(fired);
@@ -1352,7 +1469,7 @@ export function createGame({ scene, input, hud, menu }) {
     icingTime = Math.max(0, icingTime - dt);
     player.state.slows.icing = icingTime > 0 ? CONFIG.cinnamonSwirl.slow : 1;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
-      kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? guns.canTakeAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
+      kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? takeAmmo() : kind === 'stashAmmo' ? takeStashAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
     if (got.coin && paysCoins()) {
       lvl.coins += got.coin;
@@ -1361,6 +1478,7 @@ export function createGame({ scene, input, hud, menu }) {
     for (let i = 0; i < got.donut; i++) heal(CONFIG.donut.heal);
     for (const id of got.ids) {
       if (id.startsWith('bomb@')) lvl.bombRegrow.set(id, BOMB.regrow);
+      else if (id.startsWith('ammo@')) lvl.ammoRegrow.set(id, CONFIG.ammoPickup.regrow);
       else if (id.includes('|')) claimSecret(id); // a Secret Stash's coins or gift: once ever
       else if (id.startsWith('key@')) {
         const t = level().things.find((x) => x.id === id);
@@ -1379,11 +1497,8 @@ export function createGame({ scene, input, hud, menu }) {
       setBombCount(bombCount() + got.bomb);
       hud.showBanner(`Cherry Bomb +${got.bomb}`);
     }
-    regrowBombs(dt);
-    for (let i = 0; i < got.ammo; i++) {
-      const { name, added } = guns.addAmmo(CONFIG.ammoPickup.share);
-      hud.showBanner(`${name} ammo +${added}`);
-    }
+    regrow(lvl.bombRegrow, 'bomb', dt);
+    regrow(lvl.ammoRegrow, 'ammo', dt);
     checkTriggers();
   }
 
@@ -1467,6 +1582,7 @@ export function createGame({ scene, input, hud, menu }) {
       boss: boss.bar(),
       scopeOverlay: playing() && !!guns.carried[guns.active.slot].stats.scopeOverlay && scope.k > 0.6,
       dash: player.dashInfo(),
+      smack: smackInfo(),
       keys: [...lvl.keys],
       aimCenter: aimOnCenter(),
       // The spread, as how far from the middle a shot could land on screen (pixels).
@@ -1493,6 +1609,7 @@ export function createGame({ scene, input, hud, menu }) {
   return {
     update,
     respawn,
+    equipLoadout,
     startLevel,
     startCustom,
     leaveCustom,

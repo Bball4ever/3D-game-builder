@@ -14,9 +14,20 @@ async function setUp(p) {
   await p.click('button[data-item="up:sniper:damage"]');
   await expect(p.locator('#shopCoins')).toHaveText('125');
   await p.click('#shopBackBtn');
+  // Try Again keeps the level's guns; leave the level, and Play on the Main Menu picks 2 of the 4.
   await startClick(p, '#tryAgainBtn');
-  expect(await p.$$eval('#loadoutList button', (bs) => bs.map((b) => b.textContent))).toEqual(['Frosting Thrower', 'Piping Bag Sniper', 'Cookie Cutter Launcher']);
-  await startClick(p, '#loadoutList button:has-text("Piping Bag Sniper")');
+  expect(await p.evaluate(() => window.game.guns.carried.map((c) => c.id))).toEqual(['pistol']);
+  await p.evaluate(() => document.exitPointerLock());
+  await menuClick(p, '#pauseMainMenuBtn');
+  await menuClick(p, '#leaveYesBtn');
+  await menuClick(p, '#playBtn');
+  const list = () => p.$$eval('#loadoutList button', (bs) => bs.map((b) => `${b.dataset.gun}:${b.querySelector('.slot').textContent}`));
+  expect(await list()).toEqual(['pistol:1', 'frosting:2', 'sniper:', 'cutter:']); // (your first gun was picked for you)
+  await menuClick(p, '#loadoutList button[data-gun=frosting]');
+  await menuClick(p, '#loadoutList button[data-gun=sniper]');
+  expect(await list()).toEqual(['pistol:1', 'frosting:', 'sniper:2', 'cutter:']);
+  await startClick(p, '#loadoutStartBtn');
+  expect(await p.evaluate(() => window.game.guns.carried.map((c) => c.id))).toEqual(['pistol', 'sniper']);
   await p.waitForTimeout(300);
   await freezeSim(p);
 }

@@ -15,7 +15,7 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 
 ## Decisions already made
 - Single player only. No multiplayer.
-- You carry the pistol plus one gun you own, picked before each life.
+- You carry any 2 guns you own (only the pistol if that's all you own), picked at each level start and kept through deaths. You always have a rolling pin smack.
 - You keep all coins you've picked up when you die. Coins still on the ground are lost.
 - When you die, enemies you killed since your last checkpoint come back. Enemies killed before reaching it stay dead. The recipe counts as a checkpoint.
 - The shop opens after you die and on the Level Complete screen.
@@ -305,6 +305,19 @@ Ask me to confirm the names first.
 - Update the decisions in PLAN.md: I carry any 2 guns I own, picked at each level start.
 - The Stats page shows my current 2 guns and the melee smack.
 - Retune by rerunning the gun bench from part 2 with 2 gun loadouts and the melee smack, plus the fight bot, and make sure Level 1 is still beatable with just the pistol.
+
+### Step 20-1: Ladder controls
+Fix how ladders work, as its own small PR. I want them to work more like Shell Shockers:
+- On a ladder, the forward key climbs up, the back key climbs down, and if I let go I stop and stay where I am on the ladder.
+- The side keys don't do anything on a ladder, so I don't slip off by accident.
+- When I reach the top, I automatically step off in whatever direction I'm facing. If I'm facing away from the top, I just fall.
+- If I jump anywhere else on the ladder, I let go and jump in the direction I'm pointing. If I'm pointing at the ladder, I just let go and drop. Dashing on a ladder works the same way as jumping.
+- I can only grab a ladder from the bottom by walking into it. Walking off the top edge never grabs it.
+- I can still shoot, reload and switch guns while I'm on a ladder.
+- Climb speed goes in the config.
+- This is only for me. Enemies keep using ladders the same way they do now.
+- Update the ladder tests and the decisions in PLAN.md, since the old rule was that you go straight up and have to jump to get off.
+- Update the level checker so it knows ladders only go up now, and make sure every high spot I can climb to still has a safe way back down.
 
 ### Step 21-1: Main menu changes (done)
 - Done out of order, before Step 20 part 2b's retune and part 3, because you asked.

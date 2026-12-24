@@ -83,7 +83,7 @@ test("the Level 1 secret stash", async ({ game: p }) => {
     "secrets": "1:open",
     "room": {
       "bomb": 3,
-      "ammo": 5,
+      "stashAmmo": 1,
       "donut": 5,
       "coinPile": 1,
       "gift": 1
@@ -100,7 +100,7 @@ test("the Level 1 secret stash", async ({ game: p }) => {
   "in the room": {
     "secrets": "1:open",
     "room": {
-      "ammo": 5,
+      "stashAmmo": 1,
       "donut": 5
     },
     "screen": "gift",
@@ -122,7 +122,8 @@ test("the Level 1 secret stash", async ({ game: p }) => {
       "up:pistol:accuracy",
       "health",
       "speed",
-      "dash"
+      "dash",
+      "smack"
     ],
     "menuShown": true
   },
@@ -145,7 +146,7 @@ test("the Level 1 secret stash", async ({ game: p }) => {
     "secrets": "1:open",
     "room": {
       "bomb": 3,
-      "ammo": 5,
+      "stashAmmo": 1,
       "donut": 5
     },
     "screen": null,
@@ -161,7 +162,7 @@ test("the Level 1 secret stash", async ({ game: p }) => {
     "secrets": "1:open",
     "room": {
       "bomb": 3,
-      "ammo": 5,
+      "stashAmmo": 1,
       "donut": 5
     },
     "screen": null,
@@ -176,7 +177,7 @@ test("the Level 1 secret stash", async ({ game: p }) => {
     "secrets": "1:open",
     "room": {
       "bomb": 3,
-      "ammo": 5,
+      "stashAmmo": 1,
       "donut": 5,
       "coinPile": 1,
       "gift": 1

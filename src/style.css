@@ -74,15 +74,16 @@ button.primary:hover { background: #3d8cf0; }
 #hud .bar { width: 180px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
 #healthFill { height: 100%; width: 100%; background: #6fd36f; transition: width 0.15s; }
 /* Dash: a ring that fills as --k goes 0 -> 1 while cooling down, and glows when ready. */
-#hud .vitals .dash { align-self: flex-start; padding: 5px 12px 5px 12px; }
-#dashRing { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+#hud .vitals .pills { display: flex; gap: 6px; align-self: flex-start; }
+#hud .vitals .dash { padding: 5px 12px 5px 12px; }
+#dashRing, #smackRing { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(rgba(255, 210, 90, 0.85) calc(var(--k, 1) * 360deg), rgba(255, 255, 255, 0.18) 0); }
-#dashRing span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(30, 20, 12, 0.9);
+#dashRing span, #smackRing span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(30, 20, 12, 0.9);
   font-size: 15px; line-height: 1; color: rgba(255, 255, 255, 0.45); }
-#dashText { min-width: 52px; font-size: 13px; color: rgba(255, 255, 255, 0.6); font-variant-numeric: tabular-nums; }
-#dashBox.ready #dashRing { box-shadow: 0 0 8px rgba(255, 210, 90, 0.9); }
-#dashBox.ready #dashRing span { color: #ffd25a; }
-#dashBox.ready #dashText { color: #ffd25a; }
+#dashText, #smackText { min-width: 52px; font-size: 13px; color: rgba(255, 255, 255, 0.6); font-variant-numeric: tabular-nums; }
+#dashBox.ready #dashRing, #smackBox.ready #smackRing { box-shadow: 0 0 8px rgba(255, 210, 90, 0.9); }
+#dashBox.ready #dashRing span, #smackBox.ready #smackRing span { color: #ffd25a; }
+#dashBox.ready #dashText, #smackBox.ready #smackText { color: #ffd25a; }
 #dashBox.used #dashRing { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
 #healthFill.low { background: #ff6b5a; }
 #armorFill { height: 100%; width: 0; background: #5aa9ff; transition: width 0.15s; }
@@ -207,6 +208,12 @@ button.link:hover { background: none; color: #fff; }
 .shop-empty { margin: 8px 0; color: #b8c0cc; font-size: 14px; }
 .loadout-list { display: flex; flex-direction: column; gap: 6px; }
 .loadout-list button.picked { border-color: #8fe39a; }
+.loadout-list button { position: relative; }
+.loadout-list .slot { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); min-width: 18px; height: 18px; border-radius: 9px;
+  font-size: 12px; line-height: 18px; text-align: center; background: #8fe39a; color: #1d140c; font-weight: 700; }
+.loadout-list .slot:empty { display: none; }
+#loadoutStartBtn { margin-top: 10px; }
+#loadoutStartBtn:disabled { opacity: 0.45; cursor: default; }
 .danger-zone { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a4150; display: flex; flex-direction: column; gap: 8px; }
 button.danger { background: #8e2b25; border-color: #b23a32; }
 button.danger:hover { background: #a8332c; }
@@ -361,3 +368,6 @@ label.check { display: flex; gap: 8px; align-items: center; text-align: left; ma
 .confirm { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .confirm p { margin: 0; }
 .b-leave { position: fixed; z-index: 50; left: 50%; top: 40%; transform: translate(-50%, -50%); }
+
+/* The smack pill when it has no key: a warning to set one in Settings. */
+#smackBox.unbound #smackText { color: #ffb37a; min-width: 0; }
