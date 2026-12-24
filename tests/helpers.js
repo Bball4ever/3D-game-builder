@@ -206,7 +206,8 @@ export async function startSettled(p, { pickCounts = false } = {}) {
           const el = document.getElementById(id);
           return !!el && !el.hidden && el.offsetParent !== null;
         };
-        return document.pointerLockElement !== null || shown('lockHint') || (pickCounts && shown('loadoutPanel'));
+        // Locked counts once the game has seen the lock too (its event can land a moment later).
+        return (document.pointerLockElement !== null && window.game.input.enabled) || shown('lockHint') || (pickCounts && shown('loadoutPanel'));
       }, pickCounts),
     )
     .toBe(true);

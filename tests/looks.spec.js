@@ -24,7 +24,9 @@ const H = `
   const setup = () => { g.run.screen = null; g.enemies.clear(); g.run.health = 100; g.player.reset(cc(19, 13), 0); };
   const still = (t, col, row) => { const e = g.enemies.spawn(t, cc(col, row), {}); e.sightTimer = 1e9; return e; };
   const step = (n = 1) => { for (let i = 0; i < n; i++) { for (const e of g.enemies.list) if (!e.awake) e.sightTimer = 1e9; g.update(1 / 60); } };
-  const counts = () => ({ meshes: g.scene.meshes.length, materials: g.scene.materials.length, textures: g.scene.textures.length, nodes: g.scene.transformNodes.length });
+  // (Pickups that pop out of kills go back to a pool that keeps its meshes for reuse: not counted.)
+  const pooled = (m) => ['coin', 'donut', 'ammo', 'bomb', 'stashAmmo'].includes(m.name) && !m.isEnabled();
+  const counts = () => ({ meshes: g.scene.meshes.filter((m) => !pooled(m)).length, materials: g.scene.materials.length, textures: g.scene.textures.length, nodes: g.scene.transformNodes.length });
 `;
 
 test('Graphics and Show FPS: saved, checked when loaded, reset with the rest, and the FPS number shows under the coins', async ({ game: p }) => {
