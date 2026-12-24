@@ -51,8 +51,8 @@ ${grid('#######', '#.....#', '#..P..#', '###E###')}`,
     id: 'ladders',
     title: 'Ladders',
     html: `
-<p>A <b>ladder</b> (<code>L</code>) goes on the low cell, against exactly one higher cell. Walk into it while facing it and you climb up by yourself, then wait at the top.</p>
-<p>Jump to get off: you jump the way you're looking. Enemies climb ladders too, but can't attack while they're on one.</p>
+<p>A <b>ladder</b> (<code>L</code>) goes on the low cell, against exactly one higher cell. Walk into it from the floor while facing it to grab it. Forward climbs up, back climbs down, and with no key you stay put. Climb over the top facing it and you step off onto it.</p>
+<p>Jump (or dash) to let go: looking at the ladder you drop, otherwise you jump the way you're looking. Partway up you can jump off across a gap to a spot about as high as the ladder's top, and the checker counts that. Enemies climb ladders too, but can't attack while they're on one.</p>
 `,
   },
   {

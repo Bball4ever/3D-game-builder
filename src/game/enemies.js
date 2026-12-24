@@ -765,6 +765,17 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
   }
 
+  /**
+   * Can a melee hit reach you? Only if your feet are below its middle (so a
+   * counter keeps you out of reach), or, on a ladder, if your feet are within
+   * its height plus its attack range of its feet (so hanging low on a ladder
+   * isn't a safe spot).
+   */
+  function reachable(e, c) {
+    if (c.feet < e.pos[1]) return true;
+    return c.climbing && c.feet < e.pos[1] + e.half[1] + e.cfg.attackRange;
+  }
+
   /** Is there a clear line from the enemy's eyes to the player's center? */
   function lineOfSight(e, p) {
     const origin = [e.pos[0], e.pos[1] + e.half[1] * 0.6, e.pos[2]];
@@ -995,7 +1006,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const { cfg } = e;
     // It can only reach you if your feet are below its middle, so standing on
     // a counter or flour sacks keeps you out of reach.
-    const canReach = c.feet < e.pos[1];
+    const canReach = reachable(e, c);
     if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach) {
       // Right below you: if there's a way up (a ramp, stairs, a ladder or a pad), take it.
@@ -1083,7 +1094,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Stale Loaf: lumber up, rear back, slam you away. */
   function staleLoaf(e, c) {
     const { cfg } = e;
-    const canReach = c.feet < e.pos[1];
+    const canReach = reachable(e, c);
     if (e.windup > 0) {
       e.windup -= c.dt;
       e.tilt.rotation.x = -LOAF_REAR * Math.min(1, 1 - e.windup / cfg.attackWindup);
@@ -1262,7 +1273,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Waffle Guard: walk up behind the shield, lift it (the warning), swing. */
   function waffleGuard(e, c) {
     const { cfg } = e;
-    const canReach = c.feet < e.pos[1];
+    const canReach = reachable(e, c);
     if (e.windup > 0) {
       e.windup -= c.dt;
       e.shield.rotation.x = -SHIELD_LIFT * Math.min(1, 1 - e.windup / cfg.attackWindup);
@@ -1539,7 +1550,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         const dx = c.p[0] - H.to[0];
         const dz = c.p[2] - H.to[2];
         const d = Math.hypot(dx, dz);
-        if (d <= cfg.shockRadius && c.grounded && Math.abs(c.feet - H.to[1]) <= cfg.shockHeight) {
+        const low = c.grounded || (c.climbing && c.feet - H.to[1] <= cfg.shockLadderHeight); // low on a ladder counts
+        if (d <= cfg.shockRadius && low && Math.abs(c.feet - H.to[1]) <= cfg.shockHeight) {
           const ux = d > 1e-3 ? dx / d : c.nx;
           const uz = d > 1e-3 ? dz / d : c.nz;
           onSlam(cfg.damage, H.to, [ux * cfg.knockback, cfg.knockUp, uz * cfg.knockback]);
@@ -1606,6 +1618,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const p = player.state.position;
     lastPlayer = p;
     const feet = p[1] - player.half[1];
+    const climbing = Boolean(player.state.climbing);
+    // On a ladder they also check sight to your eyes, so peeking over an edge gets you seen.
+    const eyes = climbing ? [p[0], feet + CONFIG.move.eyeHeight, p[2]] : null;
     // Is the enemy's box touching the player's?
     const touching = (e) =>
       Math.abs(p[0] - e.pos[0]) <= player.half[0] + e.half[0] &&
@@ -1620,7 +1635,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       e.sightTimer -= dt;
       if (e.sightTimer <= 0) {
         e.sightTimer = E.sightCheckInterval;
-        e.canSee = lineOfSight(e, p);
+        e.canSee = lineOfSight(e, p) || (eyes !== null && lineOfSight(e, eyes));
       }
 
       if (!e.awake) {
@@ -1628,7 +1643,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       }
 
       if (e.frostTime > 0) e.frostTime = Math.max(0, e.frostTime - dt);
-      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: speedOf(e), grounded: player.state.grounded };
+      const c = { p, feet, dist, nx: dx / dist, nz: dz / dist, dt, touching, spd: speedOf(e), grounded: player.state.grounded, climbing };
       if (e.cfg.hoverHeight) {
         if (e.awake) e.yaw = Math.atan2(dx, dz);
         creamPuff(e, c);

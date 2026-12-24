@@ -260,6 +260,21 @@ window.__bot = (() => {
       }
     }
     s.last = [...p];
+    // On a ladder: face it and hold only forward, with no fighting, so the
+    // ladder controls never read a stray key as "climb down" or a stuck-jump
+    // as "let go". Rising counts as moving (no stuck checks).
+    const lad = g.player.state.climbing;
+    if (lad) {
+      held.clear();
+      held.add('forward');
+      g.__press.delete('jump');
+      g.__press.delete('dash');
+      g.__press.delete('smack');
+      g.__press.delete('shoot');
+      g.player.state.yaw = Math.atan2(lad.dir[0], lad.dir[2]);
+      g.player.state.pitch = 0;
+      s.stuck = 0;
+    }
     g.__held = held;
     const before = g.run.health;
     g.update(H);

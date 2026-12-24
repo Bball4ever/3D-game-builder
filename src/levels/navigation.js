@@ -28,6 +28,9 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  *   dashLift       how much higher an upward air dash gets the player (default 0)
  *   dashCells      a jump plus a flat air dash lands this many cells away,
  *                  at the same height or lower (default 2: a one-cell gap, no dash)
+ *   ladderReach    how far above a ladder's top your feet can get jumping (or
+ *                  dashing) off it, with the usual margin (default: no jumping
+ *                  off ladders, only climbing to the top)
  *   toasterHeight  how high a toaster pad launches you (default 6)
  *   toasterCells   how far (in cells) you can steer during a launch (default 3)
  *   shelfThickness how thick a floating shelf is (default 0.4)
@@ -40,7 +43,7 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
  */
 export function createNav(
   level,
-  { step = 0.3, jumpUp = 2, dashLift = 0, dashCells = 2, toasterHeight = 6, toasterCells = 3, shelfThickness = 0.4, clearance = 1.8, doorOpen = () => false, locked = () => false } = {},
+  { step = 0.3, jumpUp = 2, dashLift = 0, dashCells = 2, ladderReach = null, toasterHeight = 6, toasterCells = 3, shelfThickness = 0.4, clearance = 1.8, doorOpen = () => false, locked = () => false } = {},
 ) {
   const { width, links } = level;
   const rows = level.height;
@@ -265,6 +268,41 @@ export function createNav(
         if (path.some(([x, y]) => shelfBetween(x, y, hA + step, arc))) break;
         const far = highest(gc, grow, hA + step);
         if (far >= 0 && isSurface(gc, far)) add(gc, far);
+      }
+    }
+    // Off a ladder: you can jump or dash off it anywhere up to its top, away
+    // from it (every way but into it). The cells right beside a ladder are
+    // never higher than its foot (the map checker allows only one higher
+    // neighbor), so this reaches cells 2 or more away, over a gap, up to
+    // ladderReach above the top. Climbing still goes only up (to the top);
+    // coming down from the top is a drop back into this cell.
+    const top = ladderReach === null ? null : ladderTop(c, r);
+    if (top) {
+      const hT = h(top[0], top[1]);
+      const l = link(c, r);
+      const arc = hT + ladderReach + 0.4 + clearance;
+      for (const [dc, dr] of ORTHO) {
+        if (dc === l.dc && dr === l.dr) continue; // into the ladder
+        for (let k = 2; k <= gapReach; k++) {
+          const gc = c + k * dc;
+          const grow = row + k * dr;
+          if (!inMap(gc, grow)) break;
+          let midOk = true;
+          for (let j = 1; j < k && midOk; j++) {
+            const mc = c + j * dc;
+            const mrow = row + j * dr;
+            const midV = highest(mc, mrow, hT + step);
+            midOk = midV >= 0 && !['wall', 'void', 'shelf', 'secret'].includes(cell(mc, midV)) && !lockedDoor(mc, midV);
+          }
+          if (!midOk) break;
+          const path = Array.from({ length: k + 1 }, (_, j) => [c + j * dc, row + j * dr]);
+          if (path.some(([x, y]) => shelfBetween(x, y, hT + step, arc))) break;
+          const far = highest(gc, grow, hT + ladderReach);
+          if (far >= 0 && isSurface(gc, far) && !RAMPISH.includes(cell(gc, far))) {
+            const land = h(gc, far);
+            if (!shelfBetween(gc, grow, land, land + clearance)) add(gc, far);
+          }
+        }
       }
     }
     return out;

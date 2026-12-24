@@ -182,16 +182,23 @@ export function createBoss(scene, hooks) {
 
   /** Can the boss see the player? */
   function canSee(p) {
+    return seen(p) || (ladderEyes !== null && seen(ladderEyes));
+  }
+  function seen(p) {
     const eye = [boss.pos[0], boss.pos[1] + boss.half[1] * 0.4, boss.pos[2]];
     const d = p.map((v, i) => v - eye[i]);
     const len = Math.hypot(...d);
     return raycast(eye, d.map((v) => v / len), colliders) > len - 0.3;
   }
+  // On a ladder the boss also checks sight to your eyes, so peeking over its
+  // platform's edge gets you seen (set each tick).
+  let ladderEyes = null;
 
   function tick(dt, player) {
     if (!boss) return;
     const B = boss.cfg;
     const p = player.state.position;
+    ladderEyes = player.state.climbing ? [p[0], p[1] - player.half[1] + CONFIG.move.eyeHeight, p[2]] : null;
     const L = boss.look;
     kind.tick(dt, boss, player);
 
