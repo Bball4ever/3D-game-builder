@@ -355,7 +355,7 @@ export const CONFIG = {
       name: 'Sprinkle Shotgun',
       accuracy: { standing: 0, moving: 0.5, air: 1.5, perShot: 0.3, max: 1 }, // on top of its pellet spread
       price: 30,
-      damage: 12, // per pellet
+      damage: 10, // per pellet
       pellets: 8,
       spread: (7 * Math.PI) / 180, // cone half-angle
       falloffStart: 6, // full damage up to here...
@@ -375,7 +375,7 @@ export const CONFIG = {
       name: 'Whisk Blaster',
       accuracy: { standing: 0.4, moving: 2, air: 5, perShot: 0.15, max: 3 }, // on top of its own spray
       price: 40,
-      damage: 15,
+      damage: 13,
       spread: (1.5 * Math.PI) / 180,
       fireInterval: 0.08,
       auto: true,
@@ -426,11 +426,11 @@ export const CONFIG = {
       name: 'Piping Bag Sniper',
       accuracy: { standing: 0.1, scopedStill: 0, moving: 6, air: 12, perShot: 1, max: 1 },
       price: 50,
-      damage: 100,
-      fireInterval: 1.5,
+      damage: 60,
+      fireInterval: 0.9,
       auto: false,
-      mag: 2, // shots per magazine
-      reserve: 8, // spare ammo
+      mag: 3, // shots per magazine
+      reserve: 9, // spare ammo
       reloadTime: 1.5, // seconds
       projectileSpeed: 250,
       range: 150,
@@ -442,13 +442,13 @@ export const CONFIG = {
       name: 'Cookie Cutter Launcher',
       accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.6, max: 2 },
       price: 70,
-      damage: 55, // 2 hits for a Moldy Dough
-      fireInterval: 0.6,
+      damage: 45, // 2 hits for a Moldy Dough
+      fireInterval: 0.75,
       auto: false,
       mag: 6, // shots per magazine
       reserve: 9, // spare ammo
       reloadTime: 1.0, // seconds
-      projectileSpeed: 30,
+      projectileSpeed: 36,
       range: 90, // meters a disc can fly in total, bounces included
       lifetime: 3, // seconds before a disc breaks on its own
       bounces: 3, // off walls, floors and counters; it breaks on the first enemy
@@ -480,15 +480,15 @@ export const CONFIG = {
       name: 'Chili Pepper Popper',
       accuracy: { standing: 0.4, moving: 2, air: 5, perShot: 0.4, max: 2 },
       price: 50,
-      damage: 15, // the pepper's hit (with the center-hit bonus)
+      damage: 24, // the pepper's hit (with the center-hit bonus)
       burnTime: 3, // then it burns this long (a new hit sets it back to this; burns never stack)...
-      burnDps: 24, // ...at this much a second, no center bonus (72 in all)
-      burnTicks: 4, // burn damage lands this many times a second (6 each)
+      burnDps: 40, // ...at this much a second, no center bonus (120 in all)
+      burnTicks: 4, // burn damage lands this many times a second (10 each)
       bossBurnScale: 0.5, // the boss burns at half rate
       spreadEvery: 1, // a burn from a direct hit can light one more enemy this often...
-      spreadMax: 2, // ...at most this many times...
-      spreadRange: 2, // ...within this many meters
-      spreadTime: 1.5, // a spread burn lasts this long and can't spread again (36)
+      spreadMax: 3, // ...at most this many times...
+      spreadRange: 3, // ...within this many meters
+      spreadTime: 1.5, // a spread burn lasts this long and can't spread again (60)
       puffEvery: 0.25, // flame puffs from a burning enemy, at most this often
       fireInterval: 0.45,
       auto: false,
@@ -504,7 +504,7 @@ export const CONFIG = {
       name: 'Croissant Boomerang',
       accuracy: { standing: 0.5, moving: 2.5, air: 6, perShot: 0, max: 0.5 },
       price: 60,
-      damage: 35, // every enemy it passes through, once going out and once coming back (no center bonus)
+      damage: 22, // every enemy it passes through, once going out and once coming back (no center bonus)
       returns: true, // thrown and caught: no spare ammo, no reload, can't be lost
       noCenter: true, // no center-hit bonus, so no gold crosshair
       flySpeed: 26, // m/s (the Fire rate upgrade makes it faster)
@@ -518,7 +518,7 @@ export const CONFIG = {
       auto: false,
       mag: 1, // croissants you own
       reserve: null,
-      reloadTime: 0.3, // catch time: ready again this long after it's caught (Reload shortens it)
+      reloadTime: 0.45, // catch time: ready again this long after it's caught (Reload shortens it)
       range: 18, // for the Stats page
       spinSpeed: 20,
       recoilKick: 0.05,
@@ -558,20 +558,20 @@ export const CONFIG = {
       accuracy: { standing: 0.3, moving: 2, air: 5, perShot: 0.5, max: 1.5 },
       price: 75,
       lobbed: 'mortar', // a high arc to a spot on the floor (see mortars.js)
-      damage: 80, // at the middle of the blast
-      splashRadius: 3.5,
-      splashMin: 0.25,
+      damage: 65, // at the middle of the blast
+      splashRadius: 2.5,
+      splashMin: 0.6,
       selfDamageScale: 0.5, // your own shells hurt you this much
       minRange: 8, // meters, looking level
       maxRange: 30, // meters, looking up this much or more:
       maxRangePitch: 45, // degrees up
-      nearRange: 3, // looking down, it lands where you aim but never closer than this
+      nearRange: 5, // looking down, it lands where you aim but never closer than this
       flightTime: 1.1, // seconds in the air
       arcHeight: 5, // the top of the arc is this far above the higher end
       size: 0.32,
       ringTime: 0.4, // a landed shell's ring fades over this long
       ringEvery: 0.1, // seconds between updates of the aiming ring
-      fireInterval: 1.2,
+      fireInterval: 1.4,
       auto: false,
       mag: 3,
       reserve: 6,

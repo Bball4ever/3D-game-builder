@@ -81,7 +81,7 @@ function aimGun(id, e, { eye, sees, job }) {
   const d = Math.hypot(mid[0] - eye[0], mid[2] - eye[2]);
   const S = g.guns.carried[g.guns.active.slot].stats;
   if (P.aim === 'mortar') {
-    if (d < 3) return false;
+    if (d < S.nearRange) return false; // too close: back off
     // Lead a moving target by its speed x the flight time x a random 0.5-1.2.
     const lead = S.flightTime * (0.5 + 0.7 * rand());
     const v = e.vel ?? [0, 0, 0];
