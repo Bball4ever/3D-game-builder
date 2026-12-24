@@ -7,6 +7,8 @@ import { moveAxis, moveWithStep, slideOff, snapDown } from '../physics/collision
 const MOVE = CONFIG.move;
 const DASH = CONFIG.move.dash;
 const LV = CONFIG.level;
+const LADDER_POINT = Math.cos(Math.PI / 3); // within 60° (flat) counts as pointing at the ladder
+const LADDER_OVER = 0.15; // the climb ends with your feet this far over the top
 
 /**
  * First-person movement: velocity, gravity, ground check and jumping. The game
@@ -45,6 +47,7 @@ export function createPlayer(scene, input, colliders = []) {
     dashes: 0, // dashes so far (for effects and tests)
   };
   let ladders = [];
+  let stepOff = null; // set when you climb over a ladder's top: the velocity you step off with
   const prevPos = [0, 0, 0];
   let walkSpeed = MOVE.walkSpeed; // the shop's speed upgrade changes this
   let dashCooldown = DASH.cooldown; // the shop's Dash cooldown upgrade changes this
@@ -85,30 +88,44 @@ export function createPlayer(scene, input, colliders = []) {
     const feet = pos[1] - half[1];
     state.regrabTimer = Math.max(0, state.regrabTimer - dt);
 
-    // Ladders: walk into one while facing it and it grabs you. Then you climb
-    // up on your own, stop at the top, and only a jump gets you off.
+    // Ladders: from the floor at its foot, walk into one while facing it and
+    // it grabs you (never in mid-air). On it, forward climbs up, back climbs
+    // down, and with neither you hold still; the side keys do nothing. At the
+    // top you step off the way you face; at the foot, back walks you off. A
+    // jump or a dash lets go: pointing at the ladder you just drop, otherwise
+    // you jump or dash the way you're looking.
     if (state.climbing && !onLadder(state.climbing, feet)) state.climbing = null;
-    if (!state.climbing && state.regrabTimer <= 0 && len > 0) {
+    const onFloor = state.grounded || state.coyoteTimer > 0;
+    if (!state.climbing && state.regrabTimer <= 0 && len > 0 && onFloor) {
       for (const l of ladders) {
-        const facing = Math.sin(state.yaw) * l.dir[0] + Math.cos(state.yaw) * l.dir[2];
         const into = (wishX * l.dir[0] + wishZ * l.dir[2]) / speed; // 1 = walking straight at it
-        if (facing > 0.5 && into > 0.5 && feet < l.top - 0.05 && onLadder(l, feet)) {
-          state.climbing = l;
-          state.sliding = false;
+        if (facingOf(l) > 0.5 && into > 0.5 && feet <= l.base + LV.ladderGrabFromBase && onLadder(l, feet)) {
+          grab(l);
           break;
         }
       }
     }
-    if (state.climbing && input.pressed('jump')) {
-      // Jump off the way you're looking (only the flat part of it), plus a little up.
-      state.climbing = null;
-      state.regrabTimer = 0.4;
-      v[0] = Math.sin(state.yaw) * LV.ladderJumpSpeed;
-      v[2] = Math.cos(state.yaw) * LV.ladderJumpSpeed;
-      v[1] = LV.ladderJumpUp;
-      state.jumpBufferTimer = 0;
-      state.coyoteTimer = 0;
-      state.grounded = false;
+    let ladderDash = false; // dashing off a ladder this step
+    let leftLadder = false; // let go of a ladder with a jump or dash press this step (no second use of the press)
+    if (state.climbing) {
+      const l = state.climbing;
+      const atLadder = facingOf(l) >= LADDER_POINT; // looking at the ladder (flat)
+      if (input.pressed('jump')) {
+        leftLadder = true;
+        if (atLadder) letGo(0, 0, 0);
+        // Jump off the way you're looking (only the flat part of it), plus a little up.
+        else letGo(Math.sin(state.yaw) * LV.ladderJumpSpeed, LV.ladderJumpUp, Math.cos(state.yaw) * LV.ladderJumpSpeed);
+        state.jumpBufferTimer = 0;
+      } else if (input.pressed('dash') && state.dashWait <= 0 && state.airDashes > 0) {
+        leftLadder = true;
+        if (atLadder) letGo(0, 0, 0);
+        else {
+          letGo(0, 0, 0);
+          ladderDash = true;
+        }
+      } else if (input.isDown('back') && !input.isDown('forward') && feet <= l.base + 0.02) {
+        letGo(0, 0, 0); // at the foot: back walks you off
+      }
     }
     if (state.climbing) {
       wishX = 0;
@@ -119,16 +136,17 @@ export function createPlayer(scene, input, colliders = []) {
     // lifts you (at most dash.lift), like a double jump in the air; looking
     // down in the air drives you down, but on the ground it stays flat. On the
     // ground any time it's ready; in the air once per jump or fall, given back
-    // when you land. Not on a ladder.
+    // when you land. On a ladder it lets go first (above), and always uses up
+    // your air dash.
     state.dashWait = Math.max(0, state.dashWait - dt);
-    if (state.grounded) state.airDashes = DASH.airDashes;
+    if (state.grounded && !ladderDash) state.airDashes = DASH.airDashes;
     if (state.climbing) state.dashTime = 0;
-    if (input.pressed('dash') && !state.climbing && state.dashWait <= 0 && (state.grounded || state.airDashes > 0)) {
+    if (ladderDash || (input.pressed('dash') && !state.climbing && !leftLadder && state.dashWait <= 0 && (state.grounded || state.airDashes > 0))) {
       const flat = Math.cos(state.pitch);
       let dx = Math.sin(state.yaw) * flat;
       let dz = Math.cos(state.yaw) * flat;
       let dy = -Math.sin(state.pitch); // (positive pitch looks down)
-      if (state.grounded && dy < 0) {
+      if (state.grounded && !ladderDash && dy < 0) {
         // On the ground, looking down: flat, the full distance (not into the floor).
         dy = 0;
         dx = Math.sin(state.yaw);
@@ -138,7 +156,8 @@ export function createPlayer(scene, input, colliders = []) {
       state.dashRise = 0;
       state.dashTime = DASH.time;
       state.dashWait = dashCooldown;
-      if (!state.grounded) state.airDashes--;
+      if (!state.grounded || ladderDash) state.airDashes--;
+      if (ladderDash) state.grounded = false;
       state.dashes++;
     }
     const dashing = state.dashTime > 0;
@@ -195,7 +214,7 @@ export function createPlayer(scene, input, colliders = []) {
 
     // Jump: only from the ground, once per press. Coyote time and a short
     // buffer make it forgiving without allowing a second jump in the air.
-    if (input.pressed('jump') && !state.climbing) state.jumpBufferTimer = MOVE.jumpBuffer;
+    if (input.pressed('jump') && !state.climbing && !leftLadder) state.jumpBufferTimer = MOVE.jumpBuffer;
     state.coyoteTimer = footing ? MOVE.coyoteTime : Math.max(0, state.coyoteTimer - dt);
     if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       v[1] = Math.sqrt(2 * MOVE.gravity * MOVE.jumpHeight);
@@ -206,12 +225,29 @@ export function createPlayer(scene, input, colliders = []) {
     state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
 
     if (state.climbing) {
-      // No gravity on a ladder: climb up on your own and hold at the top.
+      // No gravity on a ladder. Slows slow climbing too (the strongest wins).
       const l = state.climbing;
+      const up = input.isDown('forward') ? 1 : 0;
+      const down = input.isDown('back') ? 1 : 0;
       v[0] = 0;
       v[2] = 0;
-      v[1] = feet >= l.top + 0.15 ? 0 : LV.climbSpeed;
-      if (v[1] > 0 && feet + v[1] * dt > l.top + 0.15) v[1] = (l.top + 0.15 - feet) / dt;
+      v[1] = (up - down > 0 ? LV.climbSpeed : up - down < 0 ? -LV.climbDownSpeed : 0) * state.speedScale;
+      if (v[1] < 0 && feet + v[1] * dt < l.base) v[1] = (l.base - feet) / dt;
+      if (v[1] > 0 && feet + v[1] * dt >= l.top + LADDER_OVER) {
+        // Over the top: let go. Facing the top (within 90°, flat) you step off
+        // onto it, with at least ladderStepOffMin toward it; facing away you fall.
+        v[1] = (l.top + LADDER_OVER - feet) / dt;
+        if (facingOf(l) >= 0) {
+          let sx = Math.sin(state.yaw) * LV.ladderStepOffSpeed;
+          let sz = Math.cos(state.yaw) * LV.ladderStepOffSpeed;
+          const along = sx * l.dir[0] + sz * l.dir[2];
+          if (along < LV.ladderStepOffMin) {
+            sx += l.dir[0] * (LV.ladderStepOffMin - along);
+            sz += l.dir[2] * (LV.ladderStepOffMin - along);
+          }
+          stepOff = [sx, LV.ladderStepOffUp, sz];
+        } else stepOff = [0, 0, 0];
+      }
     } else {
       // Gravity always pulls (except during an up or down dash, which sets its
       // own speed); landing on something zeroes it again.
@@ -238,6 +274,36 @@ export function createPlayer(scene, input, colliders = []) {
     state.grounded = Boolean(ground);
     // Too steep to stand on: slide down it (no walking, no jumping).
     state.sliding = slideOff(ground, v, MOVE.gravity, dt);
+    if (stepOff) {
+      letGo(...stepOff);
+      stepOff = null;
+    }
+  }
+
+  /** How much you face a ladder's way (flat look direction): 1 = straight at it. */
+  function facingOf(l) {
+    return Math.sin(state.yaw) * l.dir[0] + Math.cos(state.yaw) * l.dir[2];
+  }
+
+  /** Grab a ladder: snap to its middle, ladderSnap from its face (sliding, so never into a wall). */
+  function grab(l) {
+    state.climbing = l;
+    state.sliding = false;
+    const p = state.position;
+    moveAxis(p, half, 0, l.face[0] - l.dir[0] * LV.ladderSnap - p[0], colliders);
+    moveAxis(p, half, 2, l.face[1] - l.dir[2] * LV.ladderSnap - p[2], colliders);
+    state.velocity.fill(0);
+  }
+
+  /** Let go of the ladder with this velocity. */
+  function letGo(vx, vy, vz) {
+    state.climbing = null;
+    state.regrabTimer = 0.4;
+    state.velocity[0] = vx;
+    state.velocity[1] = vy;
+    state.velocity[2] = vz;
+    state.coyoteTimer = 0;
+    state.grounded = false;
   }
 
   /** Is the player inside a ladder's grab area? */
@@ -331,7 +397,7 @@ export function createPlayer(scene, input, colliders = []) {
     /** For the HUD: how charged Dash is (0..1, 1 = ready) and whether it can go now. */
     dashInfo() {
       const charge = dashCooldown > 0 ? 1 - state.dashWait / dashCooldown : 1;
-      const usable = state.dashWait <= 0 && !state.climbing && (state.grounded || state.airDashes > 0);
+      const usable = state.dashWait <= 0 && (state.climbing ? state.airDashes > 0 : state.grounded || state.airDashes > 0);
       return { charge, left: state.dashWait, ready: state.dashWait <= 0, usable, dashing: state.dashTime > 0 };
     },
     half,

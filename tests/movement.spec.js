@@ -1,4 +1,4 @@
-// Walking up and down stairs and ramps, and ladders (grab, auto climb, jump off).
+// Walking up and down stairs and ramps, and ladders (grab, climb up and down, step off, jump off).
 import { test, expect, play, freezeSim, sim, cell } from './helpers.js';
 
 const E = Math.PI / 2;
@@ -58,7 +58,7 @@ test('stairs and ramps on Levels 1-3, never leaving the ground', async ({ game: 
   }
 });
 
-test('ladders: grab by walking in, climb on their own, jump off', async ({ game: p }) => {
+test('ladders: grab at the foot, forward up, back down, hold still, step off the top, jump off', async ({ game: p }) => {
   await play(p);
   await freezeSim(p);
   const look = (yaw, pitch) =>
@@ -85,25 +85,29 @@ test('ladders: grab by walking in, climb on their own, jump off', async ({ game:
       },
       [n, held],
     );
-  // Walk into Level 1's east ladder, then let go of every key: it climbs to the top and holds.
+  // Walk into Level 1's east ladder: it grabs you. Forward climbs at 3 m/s.
   await place(p, 0, [34, 12], 0, E);
   await sim(p, 5);
   expect((await sim(p, 30, ['forward'])).climbing).toBe(true);
-  expect(await sim(p, 30)).toMatchObject({ feet: 1.8, climbing: true });
-  expect(await sim(p, 150)).toMatchObject({ feet: 6.15, climbing: true });
-  expect(await sim(p, 120)).toMatchObject({ feet: 6.15, climbing: true });
-  expect(await sim(p, 30, ['forward', 'left'])).toMatchObject({ pos: [71.15, 7.05, -25], climbing: true });
-  // Jump at the top looking down at the counter: you land on it.
-  await look(E, 0.7);
-  await sim(p, 1, [], ['jump']);
+  const a = await sim(p, 30, ['forward']);
+  const b = await sim(p, 30, ['forward']);
+  expect(b.feet - a.feet).toBeCloseTo(1.5, 1);
+  // No key: you hold still, with no gravity.
+  expect(await sim(p, 120)).toMatchObject({ feet: b.feet, climbing: true });
+  // Back climbs down at 3 m/s; the side keys do nothing.
+  expect((await sim(p, 20, ['back'])).feet).toBeCloseTo(b.feet - 1, 1);
+  const side = await sim(p, 30, ['left']);
+  expect(side).toMatchObject({ feet: +(b.feet - 1).toFixed(2), climbing: true });
+  expect((await sim(p, 30, ['right'])).pos).toEqual(side.pos);
+  // Over the top facing it: you step off onto the counter.
+  await sim(p, 150, ['forward']);
   const top = await sim(p, 60);
   expect(top).toMatchObject({ feet: 6, grounded: true, climbing: false });
   expect(top.pos[0]).toBeGreaterThan(72);
   // Jump off partway looking away: you drop to the floor.
   await place(p, 0, [34, 12], 0, E);
   await sim(p, 5);
-  await sim(p, 30, ['forward']);
-  await sim(p, 30);
+  await sim(p, 60, ['forward']);
   await look(W, 0);
   await sim(p, 1, [], ['jump']);
   const drop = await sim(p, 90);
@@ -119,12 +123,10 @@ test('ladders: grab by walking in, climb on their own, jump off', async ({ game:
   await place(p, 0, [34, 12], 0, W);
   await sim(p, 5);
   expect(await everClimb(40, ['back'])).toBe(false);
-  // Level 3's tall ladder takes you all the way up to the boss platform's level.
-  await place(p, 2, [6, 6], 0, N);
+  // Level 3's tall ladder: hold forward and it takes you all the way up to the boss platform's level.
+  await place(p, 2, [6, 9], 0, N);
   await sim(p, 5);
-  await sim(p, 60, ['forward']);
-  // You may still be in the hop onto the top when the climb ends: let it land.
-  let atTop = await sim(p, 400);
+  let atTop = await sim(p, 460, ['forward']);
   expect(atTop.maxFeet).toBeGreaterThanOrEqual(18);
   for (let i = 0; i < 6 && !atTop.grounded; i++) atTop = await sim(p, 10);
   expect(atTop).toMatchObject({ feet: 18, grounded: true, climbing: false });

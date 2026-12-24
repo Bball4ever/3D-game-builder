@@ -18,7 +18,7 @@
 //   *  Cherry Bomb (+1 bomb; grows back 45 s after it's taken; not on a boss's platform)
 //   =  butter block (1 m, jump onto it)  f  flour bag (0.7 m, jump onto it)
 //   O  tin can (2 m, just jumpable)      H  cereal box (2.8 m, too tall to jump)
-//   L  ladder (put it on the low cell, against one higher cell; touch it and you climb; enemies climb it too, slower)
+//   L  ladder (put it on the low cell, against one higher cell; walk into it from the floor to grab it, forward climbs, back goes down; enemies climb it too, slower)
 //   /  cutting board ramp   B  cookbook stairs: a straight line of cells, with a lower floor cell at
 //      one end and a higher one at the other. Leave their heights blank. Ramps can be at most 30
 //      degrees steep, stairs 40: a 2 m climb takes 2 cells, 4 m takes 4 cells of ramp or 3 of stairs,

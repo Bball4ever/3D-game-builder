@@ -100,6 +100,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 21-1 (done before Step 20 part 2b's retune, as asked): a Main Menu button on the pause menu, Shop, Settings, Stats, World Select and the Level Builder, plus a Main Menu key (M, rebindable). Leaving a level in the middle asks first and starts it over, like picking it again in World Select. The Level Builder and the Publisher Key box moved from Settings to the Main Menu side, keeping saved levels and the key.
 - Step 20 (2b): the gun bench (`npm run gun-bench`: all 12 guns, 9 setups, unupgraded and fully upgraded, with `goals.js` to check the retune goals) and the retune, which meets every goal: the Croissant (22 a hit, slower catch, +5% throw speed a level) is no better than 3rd in crowds and the long fight and below the median gun on bosses; the Sniper, Cookie Cutter and Mortar win their own setups but not close fights; the Chili is stronger and the Whisk and Shotgun a little weaker. Part 3 (pick any 2 guns) is next.
 - Step 20 part 3: pick any 2 guns at each level start (kept through deaths), the rolling pin smack (always ready, with its own upgrade) and the new ammo rules; then the retune: the gun bench and fight bot carry 2 guns and smack like a person, and with no number changes every goal is met (each gun with the pistol still meets part 2's goals, no pair is fastest in more than 2 of 6 setups, smack only is never best, and Levels 1 to 6 stay within 30% of before).
+- Step 20-1: ladder controls: grab a ladder only from the floor at its foot, forward climbs up and back climbs down (slows slow it), no key holds you still, side keys do nothing, step off the top the way you face, back at the foot walks off, and a jump or dash lets go (pointing at the ladder you just drop; a dash always uses your air dash). Guns and the smack work on a ladder; melee enemies and shockwaves still reach you low on one, and enemies and bosses see your eyes peeking over an edge. The level checker counts jumping off a ladder across a gap (up to 1.43 m over its top), and the bots hold forward while climbing.
 
 ## Steps
 
@@ -121,7 +122,7 @@ Every gun should look like what it shoots.
 Get a tall, multi level map working before building the real kitchen.
 - The map format gets a way to mark floor heights, so counter tops and shelves become places you can walk around on.
 - Ways to get between heights, each with its own map symbol:
-  - Ladders: walk into one and hold forward to climb, jump to let go. Enemies can't use ladders, so they're good escape routes (until Step 12).
+  - Ladders: walk into one from the floor at its foot to grab it. Forward climbs up, back climbs down, no key holds you there, and the side keys do nothing. At the top you step off the way you face (facing away, you fall); back at the foot walks you off. Jump or dash to let go: pointing at the ladder you drop, otherwise you jump or dash the way you look. Enemies climb ladders on their own (Step 12) and can still reach you low on one.
   - Cutting board ramps leaning against counters. Enemies can use these.
   - Stairs made of stacked cookbooks. Enemies can use these too.
   - Toaster pads that launch you high into the air to reach the highest spots. You can steer while in the air. Enemies can't use these (until Step 12).
@@ -307,7 +308,7 @@ Ask me to confirm the names first.
 - The Stats page shows my current 2 guns and the melee smack.
 - Retune by rerunning the gun bench from part 2 with 2 gun loadouts and the melee smack, plus the fight bot, and make sure Level 1 is still beatable with just the pistol.
 
-### Step 20-1: Ladder controls
+### Step 20-1: Ladder controls (done)
 Fix how ladders work, as its own small PR. I want them to work more like Shell Shockers:
 - On a ladder, the forward key climbs up, the back key climbs down, and if I let go I stop and stay where I am on the ladder.
 - The side keys don't do anything on a ladder, so I don't slip off by accident.

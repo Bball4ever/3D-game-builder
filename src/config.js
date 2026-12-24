@@ -51,7 +51,13 @@ export const CONFIG = {
     maxStairSlope: 40, // degrees: the steepest cookbook stairs
     stairStep: 0.25, // height of one cookbook step (under stepHeight, so it's a normal step for you)
     stepHeight: 0.3, // you and enemies step up ledges this high without jumping
-    climbSpeed: 3, // m/s: touch a ladder and you climb up it on your own at this speed
+    climbSpeed: 3, // m/s: holding forward on a ladder climbs up at this speed (slows slow it)
+    climbDownSpeed: 3, // m/s: holding back on a ladder climbs down
+    ladderGrabFromBase: 0.5, // m: you grab a ladder only from the floor, with your feet at most this far above its base
+    ladderSnap: 0.45, // m: grabbing puts you in the ladder's middle, this far from its face
+    ladderStepOffSpeed: 4, // m/s: climbing over the top steps you off the way you face (within 90° of the ladder)
+    ladderStepOffMin: 2.5, // m/s: the least of that push toward the top, so a sideways look still lands you on it
+    ladderStepOffUp: 2, // m/s: plus a small hop up
     ladderJumpSpeed: 7, // m/s: jumping off a ladder throws you this fast the way you're looking (flat)
     ladderJumpUp: 3, // m/s: plus this much upward
     toasterHeight: 9, // a toaster pad launches you this high (floor to counter top)
@@ -908,6 +914,7 @@ export const CONFIG = {
     hopHeight: 3, // m it rises above the higher end of a bounce
     shockRadius: 3, // m around where it lands
     shockHeight: 1, // m: your feet have to be this close to the landing height (and you on the ground)
+    shockLadderHeight: 0.5, // m: on a ladder it still hits you if your feet are at most this far above the landing
     damage: 20,
     knockback: 8, // m/s, straight out from where it landed
     knockUp: 4, // m/s
@@ -1068,6 +1075,10 @@ export const NAV_OPTIONS = {
   jumpUp: CONFIG.move.jumpHeight - 0.4, // with a little margin so the checker never asks for a perfect jump
   dashLift: CONFIG.move.dash.lift, // a dash at the top of a jump lifts you this much more
   dashCells: CONFIG.move.dash.gapCells, // a jump + flat dash lands this many cells away
+  // Off a ladder: the climb ends 0.15 m over the top, a jump off rises
+  // ladderJumpUp² / 2g (0.18 m), and an upward dash adds dash.lift; less the
+  // usual 0.4 m margin. So top + 1.43 m.
+  ladderReach: 0.15 + CONFIG.level.ladderJumpUp ** 2 / (2 * CONFIG.move.gravity) + CONFIG.move.dash.lift - 0.4,
   toasterHeight: CONFIG.level.toasterHeight,
   toasterCells: CONFIG.level.toasterSteer,
   shelfThickness: CONFIG.level.shelfThickness,
