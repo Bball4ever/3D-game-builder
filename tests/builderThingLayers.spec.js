@@ -3,7 +3,7 @@
 // hang, Cream Puffs fly). The parser, the checker's rules, the Level Builder
 // (Add layer, labels, palette, Delete, hover, Move up / down, undo, problems,
 // the 3D view) and one in the game.
-import { test, expect, openCustom, setCustomLevels } from './helpers.js';
+import { test, expect, openCustom, setCustomLevels, openBuilder } from './helpers.js';
 import { checkLevel, parseLevel } from '../src/levels/parseLevel.js';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../src/config.js';
 
@@ -124,8 +124,7 @@ async function clickCell(p, row, col, button = 'left') {
 }
 async function edit(p, levels, name) {
   await setCustomLevels(p, levels);
-  await p.click('#settingsBtn');
-  await p.click('#builderBtn');
+  await openBuilder(p);
   await p.click(`#bMyList .b-row:has-text("${name}") button:has-text("Edit")`);
   await expect(p.locator('#builderEditor')).toBeVisible();
   await p.waitForTimeout(300);

@@ -1,10 +1,9 @@
 // Level Builder Help: the Help button opens short how-to pages, every topic
 // has one, and Esc, Close or a click outside closes it.
-import { test, expect } from './helpers.js';
+import { test, expect, openBuilder } from './helpers.js';
 
 test('Help opens, shows every topic, and closes', async ({ game: p }) => {
-  await p.click('#settingsBtn');
-  await p.click('#builderBtn');
+  await openBuilder(p);
   await p.click('#bNewBtn');
   await p.click('#bHelpBtn');
   await expect(p.locator('#bHelpBox')).toBeVisible();

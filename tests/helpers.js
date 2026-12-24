@@ -126,8 +126,7 @@ export async function setCustomLevels(p, levels) {
 
 /** Open the Level Builder and press Play (or Edit) on the custom level named `name`. */
 export async function openCustom(p, name, button = 'Play') {
-  await p.click('#settingsBtn');
-  await p.click('#builderBtn');
+  await openBuilder(p);
   await p.waitForTimeout(300);
   await p.click(`#bMyList .b-row:has-text("${name}") button:has-text("${button}")`);
   await p.waitForTimeout(button === 'Play' ? 700 : 1500);
@@ -216,4 +215,13 @@ export async function startSettled(p, { pickCounts = false } = {}) {
 export async function startClick(p, selector) {
   await menuClick(p, selector);
   await startSettled(p, { pickCounts: !selector.includes('#loadoutList') });
+}
+
+/**
+ * Open the Level Builder from the Main Menu. (In the middle of a level its
+ * button is hidden; then this leaves the level the way the button does.)
+ */
+export async function openBuilder(p) {
+  if (await p.isVisible('#mainBuilderBtn')) await p.click('#mainBuilderBtn');
+  else await p.evaluate(() => { window.game.leaveCustom(); window.game.builder.openMenu(); });
 }

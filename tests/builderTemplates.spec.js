@@ -1,11 +1,10 @@
 // Level Builder templates: every one passes the level checker when stamped
 // into a new level, in all 4 turns; the ghost, R, stamping, Undo, the next
 // free secret number, the shelf part, and where they can't go.
-import { test, expect } from './helpers.js';
+import { test, expect, openBuilder } from './helpers.js';
 
 async function newLevel(p) {
-  await p.click('#settingsBtn');
-  await p.click('#builderBtn');
+  await openBuilder(p);
   await p.click('#bNewBtn');
   await expect(p.locator('#builderEditor')).toBeVisible();
 }

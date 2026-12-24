@@ -2,7 +2,7 @@
 // a switch on a shelf), in Node and through the real editor.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { test, expect, setCustomLevels } from './helpers.js';
+import { test, expect, setCustomLevels, openBuilder } from './helpers.js';
 import * as M from './maps/shelfMaps.js';
 import { parseLevel } from '../src/levels/parseLevel.js';
 import { PARSE_OPTIONS } from '../src/config.js';
@@ -35,8 +35,7 @@ test('editing a shelf map in the builder keeps its layer, looks and switch', asy
   ]) {
     await p.reload();
     await p.waitForFunction(() => window.game?.update);
-    await p.click('#settingsBtn');
-    await p.click('#builderBtn');
+    await openBuilder(p);
     await p.click(`#bMyList .b-row:has-text("${name}") button:has-text("Edit")`);
     await expect(p.locator('#bName')).toHaveValue(name);
     await p.fill('#bName', `${name} 2`);
