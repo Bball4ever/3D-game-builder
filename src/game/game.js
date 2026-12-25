@@ -31,6 +31,7 @@ import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLo
 import { getBinding, getScopeMode, getShowStats } from '../input/settings.js';
 import { createStatsOverlay } from '../ui/stats.js';
 import { enemyInfo } from './enemyInfo.js';
+import { kitchenTest } from '../levels/textures.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
@@ -1663,6 +1664,7 @@ export function createGame({ scene, input, hud, menu }) {
     explode,
     scope,
     resetProgress,
+    kitchenTest, // (tests: make the Models kitchen fail to build)
     run,
     lvl,
     levels: LEVELS,

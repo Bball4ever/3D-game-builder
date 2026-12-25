@@ -251,5 +251,12 @@ export function createPreview(host) {
     get shelvesShown() {
       return built?.level?.layers?.length ?? 0;
     },
+    /** The kitchen look it's showing and how many textures its scene holds, for tests. */
+    get look() {
+      return built?.look ?? null;
+    },
+    get textureCount() {
+      return scene.textures.length;
+    },
   };
 }
