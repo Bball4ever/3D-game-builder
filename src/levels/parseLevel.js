@@ -1,4 +1,5 @@
 import { createNav } from './navigation.js';
+import { MAX_LEVEL_GUNS, parseGunLine } from '../game/gunRecipe.js';
 
 // Turns a text grid map into level data. Plain JavaScript with no Babylon
 // dependency, so `npm run check-levels` can use it too.
@@ -216,6 +217,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   let doorTiming = null; // { openDistance, closeDelay } from an optional 'doors:' line
   let theme = 'kitchen'; // from an optional 'theme:' line
   let bossSpot = null; // { col, row } from a 'boss spot:' line (the Sandbox's map only)
+  const customGuns = []; // recipes from 'gun:' lines (Step 23 part 2)
   const secretLines = new Map(); // secret number -> { ways: Set, switch: { col, row } | null, lineNo } from 'secret N:' lines
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
@@ -263,6 +265,16 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         if (doorTiming.closeDelay < c0 || doorTiming.closeDelay > c1) {
           throw new LevelError(`${file}, line ${i + 1}: doors close after ${doorTiming.closeDelay} s; pick ${c0} to ${c1} s.`);
         }
+      }
+      return;
+    }
+    if (/^gun:/.test(trimmed) && gridLines.length === 0) {
+      // A custom gun (made in the Gun Workshop): its recipe travels with the level.
+      if (customGuns.length >= MAX_LEVEL_GUNS) throw new LevelError(`${file}, line ${i + 1}: a level can have at most ${MAX_LEVEL_GUNS} custom guns.`);
+      try {
+        customGuns.push(parseGunLine(trimmed.slice(4)));
+      } catch (err) {
+        throw new LevelError(`${file}, line ${i + 1}: ${err.message}.`);
       }
       return;
     }
@@ -890,7 +902,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   }
 
   const blocks = layerBlocks.map((b) => ({ kind: b.kind, ...(b.kind === 'shelf' && { shelf: shelfBlocks.indexOf(b) + 1 }) }));
-  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot };
+  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot, customGuns };
 }
 
 /** Cells you can stand on. */

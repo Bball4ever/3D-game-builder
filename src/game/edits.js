@@ -6,7 +6,7 @@
 // values back. The main game and the shop always use normal numbers.
 //
 // Saved under 'doughm.workshop.v1': { sets: [{ id, name, values: { id: n } }], active }.
-// (Later parts add custom guns and enemies to the same key.)
+// Custom guns (Step 23 part 2) are kept here too, as 'guns' (see customGuns.js).
 import { CONFIG } from '../config.js';
 import { CHANCE_SUMS, CYCLES, PAIRS, buildEntries } from './editLimits.js';
 
@@ -92,6 +92,12 @@ export const onEditsChange = (fn) => {
   return () => listeners.delete(fn);
 };
 export const editSets = () => state.sets;
+/** Other workshop lists kept under the same saved key ('guns', 'enemies'): read and replace. */
+export const workshopList = (key) => (Array.isArray(state[key]) ? state[key] : []);
+export function setWorkshopList(key, list) {
+  state[key] = list;
+  save();
+}
 export const getSet = (id) => state.sets.find((s) => s.id === id) ?? null;
 export const activeSet = () => getSet(state.active);
 /** Is a set with at least one edit active? (Then custom levels pay no coins.) */

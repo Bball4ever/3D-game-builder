@@ -254,6 +254,16 @@ The **Edit Numbers** screen (Sandbox menu → Edit numbers, or Level Builder →
 
 What can change, and how far, is one allow-list (`src/game/editLimits.js`): most numbers go from 0.25× to 4× of normal, but warnings and wind-ups can only get longer (1× to 4×), knockback never goes up, enemy speeds and fast attacks go to 2× at most, hazard reach 1.5×, slows stay between 0.1 and 1, shares and chances at most 1, counts that add enemies and effect limits (Chromebook speed) only go down, enemy sizes go 0.5× to 2× but never past 1.8 m wide or 3.4 m tall (they still fit doorways and shelf gaps), boss sizes and reach only shrink, and doors stay within the custom-level door limits. Pairs stay in order (an enemy's closest distance stays under its farthest), and a hazard's cycle always keeps room for its warning. Prices, coins, drops and anything that shapes the map can't be edited. **Zane's Levels pay no coins while a set is active** (the HUD says "Workshop on"), and Reset Progress turns off the active set but keeps your saved sets. Sets are saved under `doughm.workshop.v1`; the logic is in `src/game/edits.js` and the screen in `src/ui/editsScreen.js`.
 
+### Gun Workshop
+
+The **Gun Workshop** (Sandbox menu or Level Builder menu) makes up to 12 custom guns. Each one is a base gun (any of the 12) with its own name (up to 20 letters), one of 10 colors and its own numbers: the same sliders and limits as the number editor's gun numbers (the croissant has no magazine slider, since how many you hold is its own limit). A custom gun plays exactly like its base (`stats.id` stays the base's id, so every gun-specific behavior carries over) and wears its base's model in its color. It has no upgrades, is never in the shop, is never owned, and is never saved as your main-game pick.
+
+- **Sandbox:** your custom guns are in the Sandbox menu's gun lists (`ws:<id>`).
+- **Custom levels:** Level settings has a **Custom guns** field that adds up to 4 of them. Each one's recipe is copied into the level as a line above the map, like `gun: Spicy Popper; base pistol; color red; damage 30` (each number is a config name of the base gun), so the level carries its guns when it's shared or published. They show on that level's gun pick next to your owned guns (`lv:<n>`), for that level only.
+- **Checks:** a `gun:` line with an unknown base, color or number, or a value that isn't a number, is an error; numbers outside the limits are clamped when the level loads; a level can have at most 4.
+- **Coins:** Zane's Levels pay no coins while you carry a custom gun.
+
+Custom guns are saved under `doughm.workshop.v1` with the edit sets (`src/game/customGuns.js`); the recipe format and limits are in `src/game/gunRecipe.js` and the screen in `src/ui/gunWorkshop.js`.
 ## Develop
 ```bash
 npm install
@@ -281,6 +291,7 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/doors.js` | Doors: opening when you come close, closing after a delay (never on someone in the doorway), and telling pathfinding when they change. |
 | `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
+| `src/game/gunRecipe.js`, `src/game/customGuns.js`, `src/ui/gunWorkshop.js` | The Gun Workshop: custom gun recipes (the `gun:` level line and its limits), your saved custom guns, and the screen. |
 | `src/game/editLimits.js`, `src/game/edits.js`, `src/ui/editsScreen.js` | The number editor: which numbers can change and how far, the saved edit sets and when they apply (Sandbox and custom levels only), and the Edit Numbers screen. |
 | `src/levels/sandbox.txt` | The Sandbox's test kitchen (Main Menu → Sandbox); the only map that may have a `boss spot:` line. |
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |

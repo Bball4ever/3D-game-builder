@@ -90,6 +90,8 @@ export function createMenu(
     canPickNow = () => false,
     onStartSandbox = () => {},
     onOpenEdits = () => {}, // the Edit Numbers screen: onOpenEdits(whenClosed)
+    onOpenGuns = () => {}, // the Gun Workshop: onOpenGuns(whenClosed)
+    getCustomGuns = () => [], // your Gun Workshop's guns
     getSandbox = () => null, // the game's Sandbox controls (null outside the game)
   } = {},
 ) {
@@ -275,7 +277,7 @@ export function createMenu(
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // typing
     if (!$('builder').hidden) return; // the builder handles its own (it may ask first)
-    if (!$('editsScreen').hidden) return; // finish editing numbers first
+    if (!$('editsScreen').hidden || !$('gunWorkshop').hidden) return; // finish in the workshop first
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
       if (getScreen() !== null) return;
@@ -312,8 +314,13 @@ export function createMenu(
   const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
   fillSelect($('sbEnemy'), SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]));
   const gunList = Object.keys(CONFIG.guns).filter((id) => CONFIG.guns[id]?.name).map((id) => [id, CONFIG.guns[id].name]); // (the 12 guns, not the shared gun settings)
-  fillSelect($('sbGun1'), gunList);
-  fillSelect($('sbGun2'), gunList);
+  // ...and your Gun Workshop's guns ('ws:<id>'), listed fresh each time the menu opens.
+  const fillGunLists = () => {
+    const list = [...gunList, ...getCustomGuns().map((g) => [`ws:${g.id}`, `${g.name} (custom)`])];
+    fillSelect($('sbGun1'), list);
+    fillSelect($('sbGun2'), list);
+  };
+  fillGunLists();
   const sbSay = (text) => ($('sbMessage').textContent = text);
   function showSandbox() {
     sandboxOpen = false;
@@ -325,6 +332,7 @@ export function createMenu(
     showPanel(sandboxPanel);
     $('sbCantDie').checked = sb.cantDie;
     $('sbEditsName').textContent = sb.editsName ? `Active: ${sb.editsName}` : 'No edits active: normal numbers.';
+    fillGunLists();
     const carried = getCarried();
     $('sbGun1').value = carried[0] ?? 'pistol';
     $('sbGun2').value = carried[1] ?? carried[0] ?? 'pistol';
@@ -350,6 +358,12 @@ export function createMenu(
     if (ok) sbSay(`Carrying ${$('sbGun1').selectedOptions[0].textContent} and ${$('sbGun2').selectedOptions[0].textContent}.`);
   });
   $('sbResumeBtn').addEventListener('click', play);
+  $('sbGunWorkshopBtn').addEventListener('click', () =>
+    onOpenGuns(() => {
+      getSandbox()?.reapply(); // new numbers and colors for a custom gun you carry
+      showSandbox();
+    }),
+  );
   // Edit numbers from the Sandbox: they apply as soon as the screen closes.
   $('sbEditsBtn').addEventListener('click', () =>
     onOpenEdits(() => {
@@ -363,7 +377,7 @@ export function createMenu(
   });
   // The Sandbox menu key: opens the menu while you play in the Sandbox, and closes it again.
   window.addEventListener('keydown', (e) => {
-    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on || !$('editsScreen').hidden) return;
+    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on || !$('editsScreen').hidden || !$('gunWorkshop').hidden) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (!$('builder').hidden) return;
@@ -609,18 +623,26 @@ export function createMenu(
     }
     loadoutStartBtn.disabled = !picks.every(Boolean);
   }
-  function showLoadout(start = null, cancel = onCustomCancel) {
+  // A custom level's own custom guns show next to your owned guns; picking one
+  // is for this level only (never saved as your main-game pick).
+  let levelGuns = []; // [{ id, name }]
+  let onLevelPick = null;
+  function showLoadout(start = null, cancel = onCustomCancel, { extra = [], onPick = null } = {}) {
     pendingStart = start;
     pendingCancel = start ? cancel : null;
+    levelGuns = start ? extra : [];
+    onLevelPick = start ? onPick : null;
     const owned = ownedGuns();
     const saved = getLoadout().filter((id) => owned.includes(id));
     picks = [saved[0] ?? null, saved[1] ?? null];
-    const buttons = owned.map((id) => {
+    const names = Object.fromEntries([...owned.map((id) => [id, G[id].name]), ...levelGuns.map((g) => [g.id, g.name])]);
+    const buttons = [...owned, ...levelGuns.map((g) => g.id)].map((id) => {
       const b = document.createElement('button');
       b.dataset.gun = id;
+      if (levelGuns.some((g) => g.id === id)) b.classList.add('custom-gun');
       const slot = document.createElement('span');
       slot.className = 'slot';
-      b.append(slot, document.createTextNode(G[id].name));
+      b.append(slot, document.createTextNode(names[id]));
       b.addEventListener('click', () => {
         const slot = picks.indexOf(id);
         if (slot >= 0) picks[slot] = null;
@@ -638,7 +660,9 @@ export function createMenu(
     const start = pendingStart ?? loadoutActions[getScreen()];
     pendingStart = null;
     if (start) {
-      setLoadout([...picks]);
+      const custom = picks.some((id) => levelGuns.some((g) => g.id === id));
+      if (!custom) setLoadout([...picks]);
+      onLevelPick?.(custom ? [...picks] : null);
       start();
     }
     // The level has started with these guns: if the mouse doesn't lock (Chrome
@@ -982,10 +1006,11 @@ export function createMenu(
       $('quitCustomBtn').hidden = !custom || sandbox;
     },
     /** Start a custom level: pick your guns first if you own 3 or more, then play. */
-    startCustom(start, { pick = true } = {}) {
+    startCustom(start, { pick = true, levelGuns = [], onPick = null } = {}) {
       menu.classList.remove('hidden');
-      if (pick && needsPick()) {
-        showLoadout(start);
+      onPick?.(null);
+      if (pick && (needsPick() || levelGuns.length)) {
+        showLoadout(start, onCustomCancel, { extra: levelGuns, onPick });
         return;
       }
       start();
