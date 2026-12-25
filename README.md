@@ -264,6 +264,18 @@ The **Gun Workshop** (Sandbox menu or Level Builder menu) makes up to 12 custom 
 - **Coins:** Zane's Levels pay no coins while you carry a custom gun.
 
 Custom guns are saved under `doughm.workshop.v1` with the edit sets (`src/game/customGuns.js`); the recipe format and limits are in `src/game/gunRecipe.js` and the screen in `src/ui/gunWorkshop.js`.
+
+### Enemy Workshop
+
+The **Enemy Workshop** (Sandbox menu or Level Builder menu) makes up to 24 custom enemies. Each one is a base (any of the 14 map enemies; the Sprinkle Swarm counts as one, with its group size as a number) with its own name, one of 10 colors and its own numbers, using the number editor's enemy sliders and limits plus a **notice distance** (how close you get before it wakes; normal is the usual wake distance). It acts exactly like its base (same AI, same attacks), so it's never dumber. Warnings and wind-ups can only get longer, speed goes up to 2×, and its size stays small enough to fit through a doorway (at most 1.8 m wide and 3.4 m tall). Bosses can't be bases.
+
+- **Looks:** its base's model (Models) or shapes (Simple), tinted in its color and scaled to its size. Attack warnings keep their normal colors.
+- **Sandbox:** your custom enemies are in the spawn list (`ce:<id>`).
+- **Custom levels:** the palette's **Custom enemies** section lists your saved ones and the level's own. Placing one gives it the next free symbol of `@ % & + ? ^ ~ !` (up to 8 kinds in a level) and writes its recipe above the map, like `enemy @: Spicy Loaf; base staleLoaf; color red; health 300`, so the level loads from its file alone.
+- **Checks:** a symbol on the map with no `enemy` line, a line whose symbol isn't on the map, a symbol with two lines, and an unknown base, color or number are errors; numbers outside the limits are clamped when the level loads.
+- **Coins:** custom enemies never drop coins or donuts, and a level with any pays no coins.
+
+Custom enemies are saved under `doughm.workshop.v1` as `enemies` (`src/game/customEnemies.js`); the recipe format and limits are in `src/game/enemyRecipe.js` and the screen in `src/ui/enemyWorkshop.js`.
 ## Develop
 ```bash
 npm install
@@ -292,6 +304,7 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
 | `src/game/gunRecipe.js`, `src/game/customGuns.js`, `src/ui/gunWorkshop.js` | The Gun Workshop: custom gun recipes (the `gun:` level line and its limits), your saved custom guns, and the screen. |
+| `src/game/enemyRecipe.js`, `src/game/customEnemies.js`, `src/ui/enemyWorkshop.js` | The Enemy Workshop: custom enemy recipes (the `enemy X:` level line, its symbols and limits), your saved custom enemies, and the screen. |
 | `src/game/editLimits.js`, `src/game/edits.js`, `src/ui/editsScreen.js` | The number editor: which numbers can change and how far, the saved edit sets and when they apply (Sandbox and custom levels only), and the Edit Numbers screen. |
 | `src/levels/sandbox.txt` | The Sandbox's test kitchen (Main Menu → Sandbox); the only map that may have a `boss spot:` line. |
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |

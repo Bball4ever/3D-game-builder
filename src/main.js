@@ -13,6 +13,8 @@ import { createBuilder } from './builder/builder.js';
 import { createEditsScreen } from './ui/editsScreen.js';
 import { createGunWorkshop } from './ui/gunWorkshop.js';
 import { customGuns } from './game/customGuns.js';
+import { createEnemyWorkshop } from './ui/enemyWorkshop.js';
+import { customEnemies } from './game/customEnemies.js';
 import { getLevel } from './builder/customLevels.js';
 import { getShowFps } from './input/settings.js';
 import { CONFIG } from './config.js';
@@ -38,6 +40,7 @@ let game;
 let builder;
 const editsScreen = createEditsScreen();
 const gunWorkshop = createGunWorkshop();
+const enemyWorkshop = createEnemyWorkshop();
 /** Play a custom level (from Test Play, My Levels or Zane's Levels). */
 // A level's own custom guns ('gun:' lines) show on its gun pick as 'lv:<n>'.
 const levelGuns = (level) => (level.customGuns ?? []).map((g, i) => ({ id: `lv:${i}`, name: `${g.name} (custom)` }));
@@ -83,6 +86,8 @@ const menu = createMenu(canvas, {
   onOpenEdits: (done) => editsScreen.open(done),
   onOpenGuns: (done) => gunWorkshop.open(done),
   getCustomGuns: () => customGuns(),
+  onOpenEnemies: (done) => enemyWorkshop.open(done),
+  getCustomEnemies: () => customEnemies(),
 });
 game = createGame({ scene, input, hud, menu });
 builder = createBuilder({
@@ -95,6 +100,7 @@ builder = createBuilder({
   },
   onOpenEdits: () => editsScreen.open(),
   onOpenGuns: () => gunWorkshop.open(() => builder.refreshGuns?.()),
+  onOpenEnemies: () => enemyWorkshop.open(() => builder.refreshEnemies?.()),
 });
 
 scene.onBeforeRenderObservable.add(() => game.update(engine.getDeltaTime() / 1000));
@@ -114,4 +120,4 @@ setInterval(() => {
 }, CONFIG.looks.fpsEvery * 1000);
 
 // Handy for debugging and tests in the console.
-window.game = { engine, scene, input, hud, builder, editsScreen, gunWorkshop, ...game };
+window.game = { engine, scene, input, hud, builder, editsScreen, gunWorkshop, enemyWorkshop, ...game };
