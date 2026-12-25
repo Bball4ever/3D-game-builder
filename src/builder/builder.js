@@ -100,7 +100,7 @@ const onThingLayer = (sym) => Boolean(SYMBOLS[sym]?.thing) && !SYMBOLS[sym].boss
 const MAX_SHELVES = CONFIG.levelLimits.maxLayers;
 const SHELF_GAP = CONFIG.level.shelfGap; // height steps a shelf's top must be above what's under it
 
-export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
+export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdits = () => {} } = {}) {
   const root = $('builder');
   const menuView = $('builderMenu');
   const editorView = $('builderEditor');
@@ -823,6 +823,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
     $('bHelpBox').hidden = true;
   };
   $('bHelpBtn').addEventListener('click', openHelp);
+  $('bEditsBtn').addEventListener('click', () => onOpenEdits());
   $('bHelpClose').addEventListener('click', closeHelp);
   $('bHelpBox').addEventListener('pointerdown', (e) => {
     if (e.target === $('bHelpBox')) closeHelp(); // a click outside the page closes it too
@@ -1068,7 +1069,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {} } = {}) {
   $('bLeaveYes').addEventListener('click', leaveToMain);
   $('bLeaveNo').addEventListener('click', () => ($('bLeaveBox').hidden = true));
   window.addEventListener('keydown', (e) => {
-    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden) return;
+    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden || !$('editsScreen').hidden) return;
     e.preventDefault();
     toMainMenu();
   });

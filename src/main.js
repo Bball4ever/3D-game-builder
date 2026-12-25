@@ -10,6 +10,7 @@ import { createMenu } from './ui/menu.js';
 import { createHud } from './ui/hud.js';
 import { createGame } from './game/game.js';
 import { createBuilder } from './builder/builder.js';
+import { createEditsScreen } from './ui/editsScreen.js';
 import { getLevel } from './builder/customLevels.js';
 import { getShowFps } from './input/settings.js';
 import { CONFIG } from './config.js';
@@ -33,6 +34,7 @@ const hud = createHud();
 
 let game;
 let builder;
+const editsScreen = createEditsScreen();
 /** Play a custom level (from Test Play, My Levels or Zane's Levels). */
 const playCustom = (level, info) => menu.startCustom(() => game.startCustom(level, info));
 const menu = createMenu(canvas, {
@@ -73,6 +75,7 @@ const menu = createMenu(canvas, {
     game.startSandbox();
   },
   getSandbox: () => game?.sandbox ?? null,
+  onOpenEdits: (done) => editsScreen.open(done),
 });
 game = createGame({ scene, input, hud, menu });
 builder = createBuilder({
@@ -83,6 +86,7 @@ builder = createBuilder({
   onClose: () => {
     if (!game.lvl.custom) menu.showMain();
   },
+  onOpenEdits: () => editsScreen.open(),
 });
 
 scene.onBeforeRenderObservable.add(() => game.update(engine.getDeltaTime() / 1000));
@@ -102,4 +106,4 @@ setInterval(() => {
 }, CONFIG.looks.fpsEvery * 1000);
 
 // Handy for debugging and tests in the console.
-window.game = { engine, scene, input, hud, builder, ...game };
+window.game = { engine, scene, input, hud, builder, editsScreen, ...game };

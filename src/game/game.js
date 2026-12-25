@@ -25,6 +25,7 @@ import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
 import { createShadows } from './shadows.js';
+import * as edits from './edits.js';
 import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
@@ -201,7 +202,8 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
   /** Does this level give coins? Main levels do; custom levels only if their kind pays (Zane's Levels). */
-  const paysCoins = () => !lvl.custom || CONFIG.customCoins[lvl.custom.source] === true;
+  // Zane's Levels pay only with no edits on (checked at the level start and again at every payout).
+  const paysCoins = () => !lvl.custom || (CONFIG.customCoins[lvl.custom.source] === true && !lvl.workshop && !edits.editsOn());
   let progress = loadProgress(WORLDS);
   /** The LEVELS index of the level you're on in world w. */
   const placeIn = (w) => WORLDS[w].levels[progress.at[w]];
@@ -862,6 +864,8 @@ export function createGame({ scene, input, hud, menu }) {
   /** Load level `index` fresh: no recipe, no checkpoints, everyone alive. */
   function startLevel(index) {
     lvl.custom = null;
+    lvl.workshop = false;
+    edits.applyFor('main'); // the main game always uses normal numbers
     lvl.sandbox = null; // leaving the Sandbox resets Can't die and its gun pick
     lvl.index = index;
     const { world, place } = worldOf(index);
@@ -899,10 +903,13 @@ export function createGame({ scene, input, hud, menu }) {
    */
   function startCustom(customLevel, info = {}) {
     lvl.custom = { level: customLevel, ...info };
+    // The Sandbox and custom levels use the active edit set (if any).
+    const set = edits.applyFor('custom');
+    lvl.workshop = edits.editsOn();
     lvl.customBombs = BOMB.startCount;
     setupLevel();
-    hud.showBanner(`Custom level: ${customLevel.name}`);
-    menu.setLevelInfo({ custom: true, name: customLevel.name });
+    hud.showBanner(lvl.workshop && CONFIG.customCoins[info.source] ? `Workshop on (${set.name}): no coins` : `Custom level: ${customLevel.name}`);
+    menu.setLevelInfo({ custom: true, name: customLevel.name, edits: lvl.workshop ? set.name : null });
   }
 
   // --- Sandbox: the test kitchen ------------------------------------------------
@@ -911,7 +918,7 @@ export function createGame({ scene, input, hud, menu }) {
   function startSandbox() {
     lvl.sandbox = { cantDie: false, guns: null };
     startCustom(SANDBOX_LEVEL, { source: 'sandbox', id: 'sandbox' });
-    menu.setLevelInfo({ custom: true, sandbox: true, name: 'Sandbox (test kitchen)' });
+    menu.setLevelInfo({ custom: true, sandbox: true, name: 'Sandbox (test kitchen)', edits: lvl.workshop ? edits.activeSet().name : null });
     hud.showBanner(`Sandbox: press ${bindingLabel(getBinding('sandboxMenu'))} for the Sandbox menu`);
   }
 
@@ -1723,6 +1730,7 @@ export function createGame({ scene, input, hud, menu }) {
   function resetProgress() {
     resetCoins();
     resetShop();
+    edits.clearActive(); // no active edit set (your saved sets stay, like your custom levels)
     progress = newProgress(WORLDS);
     startLevel(0);
   }
@@ -1742,6 +1750,13 @@ export function createGame({ scene, input, hud, menu }) {
       clear: sandboxClear,
       refill: sandboxRefill,
       guns: sandboxGuns,
+      /** After the number editor closes in the Sandbox: use the active set's numbers now. */
+      reapply: () => {
+        if (!lvl.sandbox) return;
+        edits.applyFor('custom');
+        lvl.workshop = edits.editsOn();
+        guns.equip(lvl.loadout, { upgrades: false });
+      },
       setCantDie: (on) => {
         if (lvl.sandbox) lvl.sandbox.cantDie = !!on;
       },
@@ -1750,6 +1765,9 @@ export function createGame({ scene, input, hud, menu }) {
       },
       get cantDie() {
         return !!lvl.sandbox?.cantDie;
+      },
+      get editsName() {
+        return edits.editsOn() ? edits.activeSet().name : null;
       },
     },
     leaveCustom,
@@ -1803,6 +1821,8 @@ export function createGame({ scene, input, hud, menu }) {
     scope,
     resetProgress,
     kitchenTest, // (tests: make the Models kitchen fail to build)
+    edits, // (tests: the edit sets)
+    paysCoins,
     shadows, // (tests: on, generator)
     run,
     lvl,

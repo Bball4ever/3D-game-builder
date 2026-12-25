@@ -89,6 +89,7 @@ export function createMenu(
     getCarried = () => getLoadout(),
     canPickNow = () => false,
     onStartSandbox = () => {},
+    onOpenEdits = () => {}, // the Edit Numbers screen: onOpenEdits(whenClosed)
     getSandbox = () => null, // the game's Sandbox controls (null outside the game)
   } = {},
 ) {
@@ -274,6 +275,7 @@ export function createMenu(
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // typing
     if (!$('builder').hidden) return; // the builder handles its own (it may ask first)
+    if (!$('editsScreen').hidden) return; // finish editing numbers first
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
       if (getScreen() !== null) return;
@@ -322,6 +324,7 @@ export function createMenu(
     }
     showPanel(sandboxPanel);
     $('sbCantDie').checked = sb.cantDie;
+    $('sbEditsName').textContent = sb.editsName ? `Active: ${sb.editsName}` : 'No edits active: normal numbers.';
     const carried = getCarried();
     $('sbGun1').value = carried[0] ?? 'pistol';
     $('sbGun2').value = carried[1] ?? carried[0] ?? 'pistol';
@@ -347,13 +350,20 @@ export function createMenu(
     if (ok) sbSay(`Carrying ${$('sbGun1').selectedOptions[0].textContent} and ${$('sbGun2').selectedOptions[0].textContent}.`);
   });
   $('sbResumeBtn').addEventListener('click', play);
+  // Edit numbers from the Sandbox: they apply as soon as the screen closes.
+  $('sbEditsBtn').addEventListener('click', () =>
+    onOpenEdits(() => {
+      getSandbox()?.reapply();
+      showSandbox();
+    }),
+  );
   $('sbMainMenuBtn').addEventListener('click', () => {
     onLeaveLevel();
     showMain();
   });
   // The Sandbox menu key: opens the menu while you play in the Sandbox, and closes it again.
   window.addEventListener('keydown', (e) => {
-    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on) return;
+    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on || !$('editsScreen').hidden) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (!$('builder').hidden) return;
@@ -966,8 +976,8 @@ export function createMenu(
 
   return {
     /** Current level, shown on the start screen. */
-    setLevelInfo({ world = 1, number, name, custom = false, sandbox = false }) {
-      $('levelInfo').textContent = sandbox ? name : custom ? `Custom level: ${name}` : `World ${world} · Level ${number}: ${name}`;
+    setLevelInfo({ world = 1, number, name, custom = false, sandbox = false, edits = null }) {
+      $('levelInfo').textContent = (sandbox ? name : custom ? `Custom level: ${name}` : `World ${world} · Level ${number}: ${name}`) + (edits ? ` · Edits: ${edits}` : '');
       restartBtn.hidden = custom || number === 1;
       $('quitCustomBtn').hidden = !custom || sandbox;
     },
