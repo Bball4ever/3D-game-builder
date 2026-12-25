@@ -172,3 +172,13 @@ test("if the mouse won't lock after Start, the Main Menu shows, and Play locks i
   await expect(p.locator('#loadoutPanel')).toBeHidden();
   expect(await carried(p)).toEqual(['pistol', 'whisk']);
 });
+
+test("if the browser never answers the mouse lock (no lock, no error), the hint still shows", async ({ game: p }) => {
+  await p.evaluate(() => {
+    const c = window.game.engine.getRenderingCanvas();
+    c.requestPointerLock = () => new Promise(() => {}); // (headless Chrome sometimes does this)
+  });
+  await p.click('#playBtn');
+  await expect(p.locator('#lockHint')).toBeVisible({ timeout: 5000 });
+  await expect(p.locator('#startPanel')).toBeVisible();
+});
