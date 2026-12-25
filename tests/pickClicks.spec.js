@@ -130,7 +130,7 @@ test('Play Again, on the win screen (the last level): the same clicks work', asy
   await load(p);
   await realClick(p, '#playBtn');
   await pickNewAndStart(p);
-  await p.evaluate(() => window.game.startLevel(5));
+  await p.evaluate(() => window.game.startLevel(window.game.worlds.at(-1).levels.at(-1))); // (the last level of the last world)
   await finish(p);
   await realClick(p, '#playAgainBtn');
   await pickNewAndStart(p);

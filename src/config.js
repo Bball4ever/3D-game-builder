@@ -194,6 +194,9 @@ export const CONFIG = {
   worlds: [
     { name: 'The Kitchen', levels: ['level1.txt', 'level2.txt', 'level3.txt'] },
     { name: 'The Walk-in Freezer', levels: ['level4.txt', 'level5.txt', 'level6.txt'] },
+    // Step 25: Santa's Toy Shop, a fully Christmas world (theme: christmas wears its skin).
+    // Levels 8 and 9 come in later parts of the step.
+    { name: "Santa's Toy Shop", levels: ['level7.txt'] },
   ],
 
   // Level themes (a map's `theme:` line). Colors are 0–1 RGB.
