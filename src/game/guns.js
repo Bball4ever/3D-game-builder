@@ -11,6 +11,8 @@ import { lookMaterial } from './looks/build.js';
 import { buildBossModel as buildMerged } from './bosses/bossModel.js';
 import { GUN_RECIPES, GUN_COLORS, mittRecipe, PIN_RECIPE } from './looks/gunRecipes.js';
 import { COLORS, customGunStats } from './gunRecipe.js';
+import { XMAS_BASE, XMAS_GUN_COLORS, XMAS_MITT_COLORS, XMAS_PIN_COLORS, XMAS_SIMPLE_COLORS } from './looks/xmasGunRecipes.js';
+import { skinOf, gunNameIn } from './skins.js';
 
 const G = CONFIG.guns;
 const REST = new Vector3(0.2, -0.19, 0.5); // view-model position relative to the camera
@@ -36,7 +38,7 @@ function material(scene, name, color, emissive = false) {
  * [shape, options, position, material, rotation?]. `muzzle` is where the flash
  * goes, relative to the model.
  */
-function gunModels(scene) {
+function gunModels(scene, keep = {}) {
   const m = {
     metal: material(scene, 'gunMetal', [0.22, 0.22, 0.25]),
     grip: material(scene, 'gunGrip', [0.45, 0.28, 0.16]),
@@ -65,6 +67,7 @@ function gunModels(scene) {
       material(scene, 'sprinkleGreen', [0.4, 0.9, 0.4], true),
     ],
   };
+  for (const v of Object.values(m).flat()) keep[v.name] = v; // by material name (the Toy Shop skin recolors them)
   const box = (width, height, depth) => ['box', { width, height, depth }];
   const cyl = (diameter, height) => ['cyl', { diameter, height, tessellation: 12 }];
   // A cone along the barrel: `front` is the diameter at the muzzle end.
@@ -240,7 +243,8 @@ export function createGuns(scene, camera) {
   // its Simple look and (for the guns you carry, in Models) its Models look
   // under it; only one of the two shows.
   const models = {};
-  const defs = gunModels(scene);
+  const simpleMats = {};
+  const defs = gunModels(scene, simpleMats);
   /** A gun's root with its Simple look (custom guns: all in their color). */
   function makeModel(id, def, mat = null) {
     const root = new TransformNode(`gun_${id}`, scene);
@@ -329,12 +333,13 @@ export function createGuns(scene, camera) {
     return made;
   };
   /** Build one model from a recipe under a new node (throws if it fails). */
-  function buildLook(name, recipe, parent, mat = lookMat) {
+  function buildLook(name, recipe, parent, mat = lookMat, skinColors = {}) {
     if (forceFail.has(name)) throw new Error('forced to fail (test)');
     const node = new TransformNode(`${name}_models`, scene);
     node.parent = parent;
     try {
-      const made = frontLayer(buildMerged(scene, name, { ...recipe, colors: { ...GUN_COLORS, ...recipe.colors } }, node, { look: mat }));
+      const colors = { ...GUN_COLORS, ...(skin ? XMAS_BASE : {}), ...recipe.colors, ...skinColors };
+      const made = frontLayer(buildMerged(scene, name, { ...recipe, colors }, node, { look: mat }));
       return { node, ...made };
     } catch (err) {
       node.dispose();
@@ -357,7 +362,7 @@ export function createGuns(scene, camera) {
     if (model.look) return model.look;
     const base = model.base ?? id; // a custom gun wears its base's model, in its color
     const r = GUN_RECIPES[base];
-    const look = r && tryBuild(base, () => buildLook(`gun_${id}`, r, model.root, model.custom ? tintMat('look', model.color) : lookMat));
+    const look = r && tryBuild(base, () => buildLook(`gun_${id}`, r, model.root, model.custom ? tintMat('look', model.color) : lookMat, skin ? XMAS_GUN_COLORS[base] : {}));
     if (!look) return null;
     look.muzzle = r.muzzle;
     look.grip = r.grip;
@@ -378,8 +383,9 @@ export function createGuns(scene, camera) {
   let mitts = null; // { right, left } looks
   function ensureMitts() {
     if (mitts) return mitts;
-    const r = tryBuild('mitt', () => buildLook('mittRight', mittRecipe(1), hand));
-    const l = r && tryBuild('mitt', () => buildLook('mittLeft', mittRecipe(-1), hand));
+    const mittColors = skin ? XMAS_MITT_COLORS : {};
+    const r = tryBuild('mitt', () => buildLook('mittRight', mittRecipe(1), hand, lookMat, mittColors));
+    const l = r && tryBuild('mitt', () => buildLook('mittLeft', mittRecipe(-1), hand, lookMat, mittColors));
     if (!r || !l) {
       r?.node.dispose();
       return null;
@@ -436,6 +442,24 @@ export function createGuns(scene, camera) {
   let pinLook = null;
   const wood = material(scene, 'pinWood', [0.86, 0.66, 0.42]);
   const dark = material(scene, 'pinHandle', [0.55, 0.35, 0.2]);
+  simpleMats.pinWood = wood;
+  simpleMats.pinHandle = dark;
+  // Step 25: Santa's Toy Shop skin. Same shapes, sizes and muzzles; only colors
+  // (and names) change. Leaving rebuilds the kitchen looks.
+  let skin = null;
+  const simpleBase = Object.fromEntries(Object.keys(XMAS_SIMPLE_COLORS).map((k) => [k, simpleMats[k].diffuseColor.asArray()]));
+  const shownName = (gun) => gunNameIn(gun.id, skin) ?? gun.stats.name;
+  function setTheme(theme) {
+    const next = skinOf(theme) ? theme : null;
+    if (next === skin) return;
+    skin = next;
+    for (const k of Object.keys(XMAS_SIMPLE_COLORS)) simpleMats[k].diffuseColor = new Color3(...(skin ? XMAS_SIMPLE_COLORS[k] : simpleBase[k]));
+    for (const id of Object.keys(models)) dropGun(id);
+    dropMitts();
+    pinLook?.node.dispose();
+    pinLook = null;
+    applyLooks();
+  }
   for (const [d, h, y, mat] of [
     [0.09, 0.32, 0, wood],
     [0.035, 0.1, 0.21, dark],
@@ -472,7 +496,7 @@ export function createGuns(scene, camera) {
     }
     if (on) {
       ensureMitts();
-      pinLook ??= tryBuild('pin', () => buildLook('rollingPin', PIN_RECIPE, pin));
+      pinLook ??= tryBuild('pin', () => buildLook('rollingPin', PIN_RECIPE, pin, lookMat, skin ? XMAS_PIN_COLORS : {}));
     } else {
       dropMitts();
       pinLook?.node.dispose();
@@ -614,6 +638,11 @@ export function createGuns(scene, camera) {
 
   let withUpgrades = true;
   return {
+    setTheme,
+    /** The skin the guns wear (null: the kitchen). */
+    get skin() {
+      return skin;
+    },
     /**
      * Start a life with these guns (slot 1 first), all with full ammo. A single
      * gun id is short for [pistol, that gun] (tests and tools use it).
@@ -737,7 +766,7 @@ export function createGuns(scene, camera) {
       const catchLeft = gun.catching.length ? Math.min(...gun.catching) : 0;
       return {
         id: gun.id,
-        name: gun.stats.name,
+        name: shownName(gun),
         mag: gun.mag,
         magSize: gun.stats.mag,
         reserve: gun.reserve,
@@ -774,7 +803,7 @@ export function createGuns(scene, camera) {
       const before = gun.reserve;
       gun.reserve = Math.min(gun.stats.reserve, gun.reserve + Math.ceil(gun.stats.reserve * share));
       if (i === activeIndex) emptyTimer = 0;
-      return { name: gun.stats.name, added: gun.reserve - before };
+      return { name: shownName(gun), added: gun.reserve - before };
     },
     /** Can Secret Stash ammo be used: a gun with limited ammo that isn't completely full? */
     canFillAll() {

@@ -405,6 +405,7 @@ label.check.off { opacity: 0.45; cursor: default; }
 .gw-swatch { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff3; }
 .workshop-screen .e-things button .gw-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 #loadoutList button.custom-gun { border-style: dashed; }
+#loadoutList button .alt { display: block; font-size: 11px; opacity: 0.7; }
 
 /* Santa's Toy Shop skin (Step 25 redo): a level with theme: christmas puts
    skin-christmas on the body. The HUD's bomb is a bauble, its coin a

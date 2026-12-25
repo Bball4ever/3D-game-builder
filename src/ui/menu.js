@@ -28,6 +28,7 @@ import { CONFIG } from '../config.js';
 import { getCoins } from '../game/wallet.js';
 import { formatTime } from './hud.js';
 import { BOSS_TYPES, ENEMY_TYPES, bothNames, enemyInfo } from '../game/enemyInfo.js';
+import { gunNameIn } from '../game/skins.js';
 import {
   GUN_IDS,
   buy,
@@ -542,7 +543,8 @@ export function createMenu(
       for (const id of GUN_IDS.filter((g) => g !== 'pistol')) {
         const g = G[id];
         const ammo = g.returns ? `${g.mag} croissant, unlimited.` : `${g.mag}-shot magazine, ${g.mag + g.reserve} ammo.`;
-        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${ammo}`, item: `gun:${id}` }));
+        const xmas = gunNameIn(id, 'christmas');
+        rows.push(shopRow({ name: G[id].name, desc: `${gunDescriptions[id]} ${ammo}${xmas ? ` In Santa's Toy Shop: ${xmas}.` : ''}`, item: `gun:${id}` }));
       }
       rows.push(heading('Bombs'));
       const B = CONFIG.bomb;
@@ -666,6 +668,13 @@ export function createMenu(
       const slot = document.createElement('span');
       slot.className = 'slot';
       b.append(slot, document.createTextNode(names[id]));
+      const xmas = gunNameIn(id, 'christmas'); // (its Toy Shop name, under it)
+      if (xmas) {
+        const alt = document.createElement('small');
+        alt.className = 'alt';
+        alt.textContent = xmas;
+        b.append(alt);
+      }
       b.addEventListener('click', () => {
         const slot = picks.indexOf(id);
         if (slot >= 0) picks[slot] = null;

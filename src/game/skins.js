@@ -109,3 +109,29 @@ const ATTACK_WORDS = {
 export function attackWordsOf(theme) {
   return (SKINS[theme] && ATTACK_WORDS[theme]) || ATTACK_WORDS.kitchen;
 }
+
+// The 12 guns in Santa's Toy Shop (same numbers; custom guns keep their own names).
+const GUN_NAMES = {
+  christmas: {
+    pistol: 'Candy Cane Popper',
+    shotgun: 'Tinsel Shotgun',
+    whisk: 'Bell Blaster',
+    baguette: 'Yule Log Launcher',
+    frosting: 'Snow Spray',
+    sniper: 'Icicle Sniper',
+    cutter: 'Star Cutter',
+    mortar: 'Chimney Mortar',
+    zapper: 'String-Light Zapper',
+    chili: 'Hot Cocoa Popper',
+    croissant: 'Snowflake Boomerang',
+    gumdrop: 'Gumdrop-Tree Mine Layer',
+  },
+};
+/** A gun's name in a skin, or null (no skin, or a custom gun). */
+export function gunNameIn(id, theme) {
+  return (SKINS[theme] && GUN_NAMES[theme]?.[id]) || null;
+}
+/** Every skin's name for a gun, for the shop and loadout: [[theme, name]]. */
+export function gunSkinNames(id) {
+  return Object.keys(GUN_NAMES).map((t) => [t, GUN_NAMES[t][id]]).filter(([, n]) => n);
+}

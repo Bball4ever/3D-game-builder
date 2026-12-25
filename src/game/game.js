@@ -1063,6 +1063,7 @@ export function createGame({ scene, input, hud, menu }) {
     const theme = level().theme;
     pickups.setTheme(theme);
     enemies.setTheme(theme);
+    guns.setTheme(theme);
     looks.setSkin(theme);
     puddles.setTheme(theme);
     document.body.classList.toggle('skin-christmas', theme === 'christmas' && !!CONFIG.themes.christmas?.skinned);
