@@ -156,6 +156,9 @@ test('Sandbox guns: any 2, owned or not, with no upgrades; your owned guns and m
     g.respawn();
   });
   expect(await p.evaluate(() => window.game.guns.carried.map((c) => c.id))).toEqual(['sniper', 'mortar']);
+  // The lists hold the 12 guns and nothing else.
+  expect(await p.locator('#sbGun1 option').count()).toBe(12);
+  expect(await p.evaluate(() => window.game.sandbox.guns(['shotBuffer']))).toBe(false);
   // Pistol damage with no upgrades vs. back in the main game with your Damage upgrade.
   const sandboxPistol = await p.evaluate(() => {
     window.game.sandbox.guns(['pistol', 'shotgun']);

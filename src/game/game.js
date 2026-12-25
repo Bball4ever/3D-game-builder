@@ -1000,7 +1000,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Sandbox: carry any 2 guns, owned or not, with no upgrades (your owned guns and main-game pick don't change). */
   function sandboxGuns(list) {
     if (!lvl.sandbox) return false;
-    const ids = list.filter((id) => CONFIG.guns[id]).slice(0, 2);
+    const ids = list.filter((id) => CONFIG.guns[id]?.name).slice(0, 2);
     if (!ids.length) return false;
     lvl.sandbox.guns = lvl.loadout = ids;
     guns.equip(ids, { upgrades: false });

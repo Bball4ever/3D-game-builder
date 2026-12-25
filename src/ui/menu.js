@@ -311,7 +311,7 @@ export function createMenu(
   // The 14 map enemies (a Sprinkle Swarm is its whole group), by their Stats page names.
   const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
   fillSelect($('sbEnemy'), SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]));
-  const gunList = Object.keys(CONFIG.guns).map((id) => [id, CONFIG.guns[id].name]);
+  const gunList = Object.keys(CONFIG.guns).filter((id) => CONFIG.guns[id]?.name).map((id) => [id, CONFIG.guns[id].name]); // (the 12 guns, not the shared gun settings)
   fillSelect($('sbGun1'), gunList);
   fillSelect($('sbGun2'), gunList);
   const sbSay = (text) => ($('sbMessage').textContent = text);
