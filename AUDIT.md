@@ -286,7 +286,7 @@ The most fun for the least work comes first. None of these are in PLAN.md.
 
 | # | What it is | Why it's better | Size |
 | --- | --- | --- | --- |
-| ADD 1 | **Sound effects**: squishes, crunches, dings, footsteps and a volume slider. Made in code, so there's nothing to download | Every shot, hit and pickup suddenly feels real. Warnings behind you become fair | Medium |
+| ADD 1 (done, Step 30) | **Sound effects**: squishes, crunches, dings, footsteps and a volume slider. Made in code, so there's nothing to download | Every shot, hit and pickup suddenly feels real. Warnings behind you become fair | Medium |
 | ADD 2 | **Best times and medals**: bronze, silver and gold cookies per level, and pick any level you've beaten | A reason to replay the 6 levels you already have | Small |
 | ADD 3 | **Combo Meter**: quick kills in a row fill an icing bar and show words like "Fresh!" and "Golden Brown!" No extra coins, so no farming | Rewards playing bold | Small |
 | ADD 4 | **Taste test**: try a gun for 20 seconds in the test kitchen before you buy it | No more regret buys | Small |

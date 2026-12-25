@@ -13,7 +13,8 @@ const HALF = [B.size / 2, B.size / 2, B.size / 2];
  * Meshes are pooled. `touches(pos)` says if a spot is inside an enemy or the
  * boss (a bomb that hits one drops there); `onPop(point)` does the blast.
  */
-export function createBombs(scene, { onPop, touches = () => false }) {
+export function createBombs(scene, { onPop, touches = () => false, onFuseTick = () => {} }) {
+  // (Step 30: onFuseTick(pos) is the fuse's ticking sound, faster as it runs down.)
   let colliders = [];
   const glaze = new StandardMaterial('cherryMat', scene);
   glaze.diffuseColor = new Color3(0.78, 0.05, 0.1);
@@ -55,7 +56,7 @@ export function createBombs(scene, { onPop, touches = () => false }) {
     mesh.body.setEnabled(true);
     mesh.spark.setEnabled(true); // lit as it leaves your hand
     mesh.body.position.set(...origin);
-    live.push({ mesh, pos: [...origin], vel: [...vel], fuse: B.fuse, landed: false, time: 0, bounces: 0 });
+    live.push({ mesh, pos: [...origin], vel: [...vel], fuse: B.fuse, landed: false, time: 0, bounces: 0, tickIn: 0 });
   }
 
   function free(i) {
@@ -112,6 +113,11 @@ export function createBombs(scene, { onPop, touches = () => false }) {
       // The spark flickers faster as the fuse runs down.
       const k = 1 - Math.max(0, b.fuse) / B.fuse;
       b.mesh.spark.scaling.setAll(0.7 + 0.5 * Math.abs(Math.sin(b.time * (12 + 30 * k))));
+      b.tickIn -= dt;
+      if (b.tickIn <= 0 && b.fuse > 0) {
+        b.tickIn = 0.45 - 0.33 * k; // ticks every 0.45 s at first, every 0.12 s at the end
+        onFuseTick(b.pos);
+      }
       if (b.fuse <= 0) {
         const point = [b.pos[0], b.pos[1] + HALF[1], b.pos[2]];
         free(i);

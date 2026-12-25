@@ -45,6 +45,7 @@ export function createPlayer(scene, input, colliders = []) {
     dashWait: 0, // seconds until Dash is ready again
     airDashes: DASH.airDashes, // dashes left before you land again
     dashes: 0, // dashes so far (for effects and tests)
+    jumps: 0, // jumps so far, off the ground or a ladder (for sounds and tests)
   };
   let ladders = [];
   let stepOff = null; // set when you climb over a ladder's top: the velocity you step off with
@@ -116,6 +117,7 @@ export function createPlayer(scene, input, colliders = []) {
         // Jump off the way you're looking (only the flat part of it), plus a little up.
         else letGo(Math.sin(state.yaw) * LV.ladderJumpSpeed, LV.ladderJumpUp, Math.cos(state.yaw) * LV.ladderJumpSpeed);
         state.jumpBufferTimer = 0;
+        state.jumps++;
       } else if (input.pressed('dash') && state.dashWait <= 0 && state.airDashes > 0) {
         leftLadder = true;
         if (atLadder) letGo(0, 0, 0);
@@ -219,6 +221,7 @@ export function createPlayer(scene, input, colliders = []) {
     if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
       v[1] = Math.sqrt(2 * MOVE.gravity * MOVE.jumpHeight);
       state.grounded = false;
+      state.jumps++;
       state.coyoteTimer = 0;
       state.jumpBufferTimer = 0;
     }

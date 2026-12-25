@@ -91,6 +91,7 @@ export function createGame({ scene, input, hud, menu }) {
   });
   const BOMB = CONFIG.bomb;
   const bombs = createBombs(scene, {
+    onFuseTick: (pos) => sound.playAt('bombFuse', pos, { volume: 0.6 }),
     onPop: (point) => bombPop(point),
     // A thrown bomb drops when it reaches an enemy or the boss.
     touches: (pos) =>
@@ -142,7 +143,10 @@ export function createGame({ scene, input, hud, menu }) {
       damagePlayer(damage, from);
       if (!run.screen) player.knock(vx, vy, vz); // a Stale Loaf slam throws you back
     },
-    onSpit: (origin, dir) => crumbs.spawn(origin, dir),
+    onSpit: (origin, dir) => {
+      crumbs.spawn(origin, dir);
+      sound.playAt('spit', origin);
+    },
     onPop: (point) => {
       const Y = CONFIG.yeastBomb;
       explode(point, { damage: Y.popDamage, splashRadius: Y.popRadius, splashMin: Y.popMin, selfDamageScale: 1, quiet: true, hazard: true }); // not your hit: shown like a hazard's
@@ -154,7 +158,9 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_flour', [pos[0], pos[1] + 0.6, pos[2]], 6, { speed: 2, up: 2, gravity: 2, size: 0.5 });
       return e;
     },
+    onWarn: (kind, pos) => sound.playAt(`warn_${kind}`, pos), // Step 30: every attack warning, panned toward the enemy
     onKernels: (center, cfg) => {
+      sound.playAt('kernels', center);
       // A ring of hot kernels flying out flat, just off the floor: jump them or get behind cover.
       const y = center[1] - cfg.size[1] / 2 + 0.35;
       for (let i = 0; i < cfg.kernels; i++) {
@@ -238,6 +244,7 @@ export function createGame({ scene, input, hud, menu }) {
   const doors = createDoors();
   const hazards = createHazards({
     hurtPlayer: (amount, from) => damagePlayer(amount, from),
+    onSound: (name, pos) => hazardSound(name, pos),
     hurtEnemy: (e, amount) => damageEnemy(e, amount, 'hazard'),
     blast: (point, stats) => explode(point, { ...stats, hazard: true }), // a pressure cooker going off
     burst: (point) => {
@@ -257,11 +264,14 @@ export function createGame({ scene, input, hud, menu }) {
       return e;
     },
     shatter: (point) => particles.burst('bit_ice', point, 12, { speed: 5, up: 4 }),
+    onWarn: (kind, pos) => sound.playAt(`warn_${kind}`, pos), // Step 30: the boss's attack warnings
     onStart: (name) => {
+      sound.play('bossStart');
       hud.showBanner(`${name}!`);
       gumdrops.clear(); // no traps laid before the fight
     },
     onDefeated: (pos, cfg) => {
+      sound.playAt('bossDown', pos);
       if (paysCoins()) for (let i = 0; i < cfg.coins; i++) pickups.spawn('coin', pos);
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
       particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
@@ -716,6 +726,13 @@ export function createGame({ scene, input, hud, menu }) {
         splats.onFloor('splat_crumb', [feet[0] + Math.sin(a) * r, feet[1], feet[2] + Math.cos(a) * r]);
       }
     }
+  }
+
+  /** Step 30: hazard sounds; warnings only from hazards near you (burners and vents go off in waves). */
+  function hazardSound(name, pos) {
+    const p = player.state.position;
+    if (name.startsWith('warn_') && Math.hypot(pos[0] - p[0], pos[2] - p[2]) > SND.hazardRange) return;
+    sound.playAt(name, pos, name === 'sizzle' ? { volume: 0.35 } : {});
   }
 
   /** The getting-hurt thump, at most once per hurtGap (oven heat and the like hurt every few steps). */
@@ -1280,6 +1297,7 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** A baguette blast: splash damage falling off with distance, blocked by walls. */
   function explode(point, stats) {
+    sound.playAt('blast', point, { rate: 0.9 + Math.random() * 0.2 }); // every blast: bombs, mortars, baguettes, yeast, pressure cookers
     // Flour and crumbs burst out.
     particles.burst('bit_flour', point, FX.blastFlour, { speed: 5, up: 3, gravity: 2, size: 1.2 });
     particles.burst('bit_crumb', point, FX.blastCrumbs, { speed: 7, up: 5 });
@@ -1336,6 +1354,7 @@ export function createGame({ scene, input, hud, menu }) {
     for (const t of lvl.built.toasters) {
       if (Math.hypot(p[0] - t.pos[0], p[2] - t.pos[2]) < 0.8 && Math.abs(player.feetY - t.pos[1]) < 0.2) {
         player.launch(Math.sqrt(2 * CONFIG.move.gravity * CONFIG.level.toasterHeight));
+        sound.play('toaster');
         t.pop();
         lvl.toasterCooldown = CONFIG.level.toasterCooldown;
         return;
@@ -1352,6 +1371,7 @@ export function createGame({ scene, input, hud, menu }) {
       lvl.hasRecipe = true;
       built.recipe.setTaken(true);
       built.exit.setOpen(true);
+      sound.play('exitOpen');
       enemies.wakeAll();
       saveCheckpoint(built.recipe.pos, player.state.yaw);
       hud.showBanner('Recipe grabbed! Escape!');
@@ -1361,6 +1381,7 @@ export function createGame({ scene, input, hud, menu }) {
       if (!lvl.usedCheckpoints.has(c.id) && playerAt(c.pos)) {
         lvl.usedCheckpoints.add(c.id);
         c.setActive(true);
+        sound.play('checkpoint');
         saveCheckpoint(c.pos, player.state.yaw);
         hud.showBanner('Checkpoint');
       }
@@ -1453,6 +1474,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Throw one bomb at power k (0 = a quick tap, 1 = a full wind-up). */
   function throwBomb(k) {
     if (bombCount() <= 0) return;
+    sound.play('bombThrow');
     const { origin, dir } = player.aim();
     // Start it just in front of you, but never inside a wall.
     const ahead = Math.max(0, Math.min(0.4, raycast(origin, dir, lvl.built.colliders) - 0.3));
@@ -1581,7 +1603,10 @@ export function createGame({ scene, input, hud, menu }) {
    */
   function takeAmmo() {
     const { name, added } = guns.addAmmo(CONFIG.ammoPickup.share);
-    if (added > 0) hud.showBanner(`${name} ammo +${added}`);
+    if (added > 0) {
+      hud.showBanner(`${name} ammo +${added}`);
+      sound.play('pickup');
+    }
     return added > 0;
   }
 
@@ -1589,6 +1614,7 @@ export function createGame({ scene, input, hud, menu }) {
   function takeStashAmmo() {
     if (!guns.canFillAll()) return false;
     guns.fillAll();
+    sound.play('pickup');
     hud.showBanner('Secret Stash: both guns full');
     return true;
   }
@@ -1596,6 +1622,12 @@ export function createGame({ scene, input, hud, menu }) {
   let dashesSeen = 0;
   let reloadsHeard = 0;
   let heartbeat = 0;
+  let jumpsHeard = 0;
+  let wasOnGround = true;
+  let fallSpeed = 0;
+  let stepTimer = 0;
+  const lastSpot = [0, 0, 0];
+  const MOVE_KEYS = ['forward', 'back', 'left', 'right'];
   /** Sounds that follow the game's state each step: reload done, low health. */
   function stepSounds() {
     sound.setListener(player.state.position, player.state.yaw);
@@ -1610,6 +1642,35 @@ export function createGame({ scene, input, hud, menu }) {
       heartbeat = SND.lowHealthBeat;
       sound.play('lowHealth');
     }
+    // Moving: jump, landing, dash, footsteps.
+    const st = player.state;
+    const pos = st.position;
+    if (Math.hypot(pos[0] - lastSpot[0], pos[1] - lastSpot[1], pos[2] - lastSpot[2]) > 3) {
+      // A jump in place (respawn, level start, a test): no landing thump from before.
+      wasOnGround = true;
+      fallSpeed = 0;
+    }
+    lastSpot[0] = pos[0];
+    lastSpot[1] = pos[1];
+    lastSpot[2] = pos[2];
+    if (st.jumps !== jumpsHeard) {
+      jumpsHeard = st.jumps;
+      sound.play('jump');
+    }
+    if (st.dashes !== dashesSeen) sound.play('dash');
+    if (st.grounded && !wasOnGround && fallSpeed > SND.landSpeed) sound.play('land', { volume: Math.min(1, fallSpeed / 15) });
+    fallSpeed = st.grounded || st.climbing ? 0 : Math.max(fallSpeed, -st.velocity[1]);
+    wasOnGround = st.grounded;
+    // Footsteps: on a timer (game time), only on the ground and moving.
+    const speed = Math.hypot(st.velocity[0], st.velocity[2]);
+    const walking = MOVE_KEYS.some((a) => input.isDown(a)); // (not sliding on ice, or being knocked)
+    if (st.grounded && !st.climbing && walking && speed > SND.stepMinSpeed) {
+      stepTimer -= dt;
+      if (stepTimer <= 0) {
+        stepTimer = speed > SND.stepFastSpeed ? SND.stepFast : SND.step;
+        sound.play('step', { volume: 0.5, rate: 0.9 + Math.random() * 0.2 });
+      }
+    } else stepTimer = Math.min(stepTimer, 0.1); // (the first step comes soon after you start moving)
   }
   function step() {
     player.step(dt);
@@ -1623,7 +1684,11 @@ export function createGame({ scene, input, hud, menu }) {
     checkToasters(dt);
     if (doors.tick(dt, player, enemies.list, (color) => lvl.keys.has(color))) lvl.flow.reset(); // enemies only path through open doors
     secrets.tick(dt, player);
-    if (doors.lockedNear) hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} cutter`);
+    for (const at of doors.opened) sound.playAt('doorOpen', at);
+    if (doors.lockedNear) {
+      hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} cutter`);
+      sound.play('doorLocked');
+    }
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
@@ -1679,6 +1744,11 @@ export function createGame({ scene, input, hud, menu }) {
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? takeAmmo() : kind === 'stashAmmo' ? takeStashAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
+    // Pickup sounds (Step 30).
+    if (got.coin) sound.play('coin', { rate: 0.97 + Math.random() * 0.06 });
+    if (got.donut) sound.play('donut');
+    if (got.coinPile || got.gift) sound.play('coin', { rate: 0.8 });
+    if (got.bomb) sound.play('pickup');
     if (got.coin && paysCoins()) {
       lvl.coins += got.coin;
       addCoins(got.coin);
@@ -1691,6 +1761,7 @@ export function createGame({ scene, input, hud, menu }) {
       else if (id.startsWith('key@')) {
         const t = level().things.find((x) => x.id === id);
         lvl.keys.add(t.color);
+        sound.play('key');
         const name = KEY_COLORS[t.color].name;
         hud.showBanner(`${name[0].toUpperCase()}${name.slice(1)} cutter: opens the ${t.color} doors`);
       } else lvl.takenIds.add(id);
@@ -1820,6 +1891,7 @@ export function createGame({ scene, input, hud, menu }) {
     update,
     respawn,
     sound,
+    hazardSound, // (for tests)
     equipLoadout,
     startLevel,
     startCustom,
