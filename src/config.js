@@ -336,6 +336,50 @@ export const CONFIG = {
         sprinkleGreen: [0.15, 0.65, 0.3],
         sprinklePink: [0.9, 0.12, 0.18],
       },
+      // Enemies' simple look, by material name (src/game/enemies.js): Coal Lumps
+      // with glowing embers, red Nutcracker Shooters, puffy Snow Puff Bombers
+      // that swell red, red Toy Brick Golems with yellow studs, gold and silver
+      // Sleigh Bells, Snow Angels with gold halos, Peppermint Rollers, green
+      // Gift Box Knights in gold ribbon, brick Elf Workshop Chimneys, Pinecone
+      // Poppers that swell green, red Ribbon Twirlers, green elves with red hats,
+      // Jelly Bean Bouncers and red Christmas Crackers. Warnings keep their colors.
+      enemyColors: {
+        doughMat: [0.18, 0.18, 0.2],
+        moldMat: [1, 0.42, 0.1],
+        spitterMat: [0.78, 0.1, 0.12],
+        yeastMat: [0.9, 0.94, 1],
+        yeastSwell: [1, 0.3, 0.3],
+        loafMat: [0.78, 0.14, 0.14],
+        loafScoreMat: [0.98, 0.8, 0.15],
+        sprinkleMat0: [0.98, 0.8, 0.2],
+        sprinkleMat1: [0.82, 0.84, 0.9],
+        sprinkleMat2: [0.85, 0.12, 0.15],
+        sprinkleMat3: [0.98, 0.8, 0.2],
+        sprinkleMat4: [0.82, 0.84, 0.9],
+        puffMat: [0.86, 0.91, 1],
+        creamMat: [1, 0.82, 0.3],
+        pretzelMat: [0.88, 0.14, 0.2],
+        waffleMat: [0.15, 0.55, 0.28],
+        waffleDarkMat: [0.95, 0.76, 0.25],
+        guardMat: [0.8, 0.12, 0.15],
+        jarMat: [0.6, 0.2, 0.15],
+        starterMat: [0.22, 0.2, 0.2],
+        lidMat: [0.95, 0.97, 1],
+        popcornMat: [0.5, 0.32, 0.16],
+        popcornPuff: [0.3, 0.8, 0.35],
+        cinnamonMat: [0.85, 0.1, 0.18],
+        icingMat: [0.98, 0.8, 0.25],
+        coneMat: [0.15, 0.55, 0.25],
+        scoopMat: [0.85, 0.12, 0.15],
+        scoopRingSrcMat: [0.25, 0.55, 1], // a snowball's landing ring: blue, so it shows on snow
+        jellyMat: [0.2, 0.8, 0.35],
+        jamMat: [0.9, 0.15, 0.2],
+        fortuneMat: [0.85, 0.12, 0.18],
+        cookieMat: [0.95, 0.76, 0.25],
+      },
+      enemyAlpha: { jarMat: 1 }, // (a brick chimney, not a glass jar)
+      // Dark outlines on the pale ones, so they show on snow.
+      enemyOutline: { yeastBomb: [0.1, 0.18, 0.45], creamPuff: [0.1, 0.25, 0.6] },
       // Puddles (Icing Blob trails) become hot cocoa.
       puddle: [[0.45, 0.27, 0.14], [0.2, 0.1, 0.04]],
       // The toy-block stairs (the cookbook steps elsewhere).

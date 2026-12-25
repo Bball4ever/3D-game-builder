@@ -27,7 +27,7 @@ import {
 import { CONFIG } from '../config.js';
 import { getCoins } from '../game/wallet.js';
 import { formatTime } from './hud.js';
-import { BOSS_TYPES, ENEMY_TYPES, enemyInfo } from '../game/enemyInfo.js';
+import { BOSS_TYPES, ENEMY_TYPES, bothNames, enemyInfo } from '../game/enemyInfo.js';
 import {
   GUN_IDS,
   buy,
@@ -327,7 +327,8 @@ export function createMenu(
   // ...and your Enemy Workshop's ('ce:<id>'), listed fresh each time the menu opens.
   const fillEnemyList = () =>
     fillSelect($('sbEnemy'), [
-      ...SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]),
+      // (both names: the kitchen's and Santa's Toy Shop's)
+      ...SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm / Sleigh Bell Swarm (${CONFIG.sprinkle.groupSize})` : bothNames(t)]),
       ...getCustomEnemies().map((r) => [`ce:${r.id}`, `${r.name} (custom)`]),
     ]);
   fillEnemyList();
@@ -866,7 +867,7 @@ export function createMenu(
       const rows = [['Health', String(e.health)], ['Speed', `${num(e.speed)} m/s`]];
       if (e.attacks) for (const [i, a] of e.attacks.entries()) rows.push([i ? '' : 'Attacks', a]);
       else rows.push(['Attack', e.attack]);
-      out.push(card(e.name, rows, e.attacks ? 'Boss' : ''));
+      out.push(card(e.attacks ? e.name : bothNames(type), rows, e.attacks ? 'Boss' : '')); // (enemies: kitchen / Toy Shop names)
     }
     $('statsList').replaceChildren(...out);
     showPanel(statsPanel);
