@@ -35,6 +35,8 @@ Every step that adds or changes content ends by retuning the numbers in src/conf
 - Keep it smooth on a Chromebook: reuse objects from pools and cap how many effects are on screen.
 - Nothing from the real Doom: no art, sounds, names, maps or logos.
 - Once the Level Builder Help exists (Step 18), every step that adds a map piece also adds it to the Help pages, and to Templates where it fits.
+- PLAN.md is the source of truth. When a step from the audit is done, mark its FIX and ADD numbers done in AUDIT.md in the same PR.
+- If a step's plan gets too big for one PR, split it in two.
 
 ## Controls
 WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pistol, 2 for your second gun, mouse wheel to switch guns, Left Shift to scope (hold or toggle, set in Settings), R to reload, Tab to dash, G to throw a bomb (hold to throw farther). Everything can be rebound in the Settings menu, which also has mouse sensitivity and Reset to defaults. Settings are saved in the browser.
@@ -376,6 +378,37 @@ Rules for all parts:
 - Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
 - I can edit every number for guns, enemies, hazards and doors, including damage, speed, health, awareness (how close I have to be before an enemy notices me), how close I have to be before a door opens, and hazard damage and timing. Edits only apply in Sandbox and custom levels, never in the main game or the shop. I can save sets of edits, and there's a Reset to defaults button.
 - Ask me for any details first, with options.
+
+### Step 27: Clear out and unbreak (audit A: FIX 1, 3, 4, 5, 20)
+- Remove the leftover holiday skin code: the hat spots in recipes.js, build.js and enemies.js, the holiday skin comments in gunRecipes.js and pickupRecipes.js, and the holiday skins test and hat checks in looks.spec.js. Keep the test parts that check the normal looks.
+- Fix the freeze: dying, opening the Shop, pressing Main Menu, then Cancel and Resume leaves nothing moving. Cancel goes back to where I came from, and Resume always works. Add a test that clicks through exactly that path.
+- Restart this world asks me to confirm first, with the same Cancel and Leave box the Main Menu button uses.
+- Put the Level Builder's Help box above the layer buttons, so the Add shelf button can't cover it. Add a test that clicking every Help topic opens it and doesn't change my map.
+- Fix the text that says custom levels don't give coins, since Zane's Levels do: the Level Builder page, the custom levels README and the two code comments.
+- Show the Frozen Fruitcake's two candied fruits that a comment is hiding.
+- Add a Shop button to the You Win screen if it doesn't have one.
+- Delete the bench-results-part2-before folder.
+- Leave the site's deploy alone. I only merge PRs that are green.
+
+### Step 28: Fair hits (audit B: FIX 2)
+- Enemies that bite can only hit me if I'm close to their height, not just not too far above them, and nothing like a counter or floating shelf is between us.
+- If I'm out of bite reach, they keep coming at me by the way down or around, instead of waiting at the edge.
+- Add tests: a dough on a counter edge can't bite me on the floor below, a dough can't bite me through a floating shelf, and a dough still bites me when we're on the same level.
+- Run the fight bot on Levels 1 to 3 before and after, and put the numbers in the PR. Don't retune the difficulty here, that's a later step.
+
+### Step 29: Gun switching (audit C: FIX 6, 7)
+- Scrolling switches guns once per swipe, with a short wait in the config, so a Chromebook touchpad's tiny scrolls don't flip guns over and over. Test that 30 tiny scrolls in half a second only switch once.
+- Each gun has its own wait between shots, so after a Mortar shot I can switch and fire my other gun after a short switch time, also in the config.
+- Switching back and forth can never fire faster than either gun on its own. Test both of these.
+
+### Step 30: Sound effects (audit D: ADD 1)
+- All sound is made in code with the browser's Web Audio, no sound files, the same as the no outside stuff rule for models.
+- Sounds for every gun's shot (each gun sounds different), hits and center hits, the smack, reload done, enemy hits and deaths, every enemy and boss attack warning, Cherry Bombs and blasts, pickups, coins, keys, doors, checkpoints, jumping, the dash, footsteps, hazards like stoves and pressure cookers, getting hurt, low health and menu clicks.
+- Warnings come from where the enemy is, left or right, so attacks from behind me are fair.
+- Settings get a master volume, an effects volume and a mute, all saved. Leave room for a music volume, since music comes in a later step.
+- Browsers block sound until the first click, so start the sound on my first click.
+- Keep it Chromebook friendly: make each sound once and reuse it, and cap how many play at once.
+- Tests: the right events play their sounds, volume and mute save, and the cap works. The try this checklist has me listen to everything.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.
