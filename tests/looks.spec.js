@@ -23,6 +23,8 @@ const TYPES = [
   'jellyBouncer',
   'fortuneCookie',
   'cookieShard',
+  'windupMouse',
+  'toySnowman',
 ];
 
 async function arena(p) {

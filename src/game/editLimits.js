@@ -6,7 +6,7 @@
 // Edits only ever apply in the Sandbox and custom levels (see edits.js).
 import { CONFIG } from '../config.js';
 
-export const EDIT_ENEMIES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard'];
+export const EDIT_ENEMIES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard', 'windupMouse', 'toySnowman'];
 export const EDIT_BOSSES = ['boss', 'fruitcake'];
 export const EDIT_HAZARDS = ['burner', 'oven', 'fridge', 'mixer', 'grease', 'ice', 'vent', 'icicle', 'cooker', 'snow', 'belt', 'spout'];
 

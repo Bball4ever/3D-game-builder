@@ -40,6 +40,8 @@ const MARKERS = {
   iceCreamScoop: '#ffb8d1',
   jellyBouncer: '#d9282f',
   fortuneCookie: '#e8b45f',
+  windupMouse: '#9e9ea8',
+  toySnowman: '#f4f8ff',
   boss: '#2b1a10',
   donut: '#ff8fb8',
   ammo: '#9aa3b2',

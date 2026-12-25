@@ -322,8 +322,8 @@ export function createMenu(
   const fillSelect = (sel, items) => {
     sel.replaceChildren(...items.map(([value, text]) => Object.assign(document.createElement('option'), { value, textContent: text })));
   };
-  // The 14 map enemies (a Sprinkle Swarm is its whole group), by their Stats page names.
-  const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
+  // The 16 map enemies (a Sprinkle Swarm is its whole group), by their Stats page names.
+  const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'windupMouse', 'toySnowman'];
   // ...and your Enemy Workshop's ('ce:<id>'), listed fresh each time the menu opens.
   const fillEnemyList = () =>
     fillSelect($('sbEnemy'), [

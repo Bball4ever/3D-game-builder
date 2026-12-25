@@ -28,6 +28,8 @@ export const SYMBOLS = {
   v: { cell: 'floor', thing: 'jellyBouncer' },
   x: { cell: 'floor', thing: 'fortuneCookie' },
   o: { cell: 'floor', thing: 'popcornKernel' },
+  A: { cell: 'floor', thing: 'windupMouse' },
+  Z: { cell: 'floor', thing: 'toySnowman' },
   G: { cell: 'floor', thing: 'boss', boss: 'burntLoaf' },
   K: { cell: 'floor', thing: 'boss', boss: 'fruitcake' },
   d: { cell: 'floor', thing: 'donut' },
@@ -92,6 +94,8 @@ export const PIECES = [
   { sym: 'p', group: 'Enemies', name: 'Ice Cream Scoop', tip: 'Pulls its arm back while a pink ring shows where you stand, then lobs a scoop over cover that leaves a slippery puddle. Keep moving. The main game uses it in World 2.' },
   { sym: 'v', group: 'Enemies', name: 'Jelly Donut Bouncer', tip: 'Bounces at you. A red ring shows where it will land, then it hits the floor in a shockwave that knocks you back. Get out of the ring or jump.' },
   { sym: 'x', group: 'Enemies', name: 'Fortune Cookie', tip: 'Rolls at you and bites. At half health a gold crack glows, then it splits into 3 quick shards (one shot each). Counts as 3 enemies.' },
+  { sym: 'A', group: 'Christmas', name: 'Wind-up Mouse', tip: 'A wind-up toy that sprints faster than you walk until its spring runs down. It skids to a stop with its key spinning fast before it bites (0.5 s), then stands still 1.2 s while it winds back up: your chance.' },
+  { sym: 'Z', group: 'Christmas', name: 'Toy Snowman', tip: 'Keeps 10-14 m away and lobs snowballs. Its arm goes back and a pale blue ring shows where the snowball lands, 1 s before the throw. A hit hurts and slows you to 70% for 1 s. Keep moving.' },
   ...ENEMY_SYMBOLS.map((sym) => ({ sym, group: 'Custom enemies', name: `Custom enemy ${sym}`, tip: `A custom enemy from your Enemy Workshop. Its 'enemy ${sym}:' line above the map says what it is.` })),
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
   { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
@@ -173,7 +177,7 @@ export const SURFACES = ['floor', 'ladder', 'ramp', 'stairs', 'toaster', 'door']
 /** Cells that climb: ladders lean on one higher cell; ramps and stairs run between a lower and a higher cell. */
 export const CLIMBERS = ['ladder', 'ramp', 'stairs'];
 const RAMPS_AND_STAIRS = ['ramp', 'stairs'];
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'windupMouse', 'toySnowman'];
 /** Enemies that fly: they don't need a walking path to you. */
 export const FLYING_TYPES = ['creamPuff'];
 /**

@@ -988,6 +988,46 @@ export const CONFIG = {
     coins: [4, 5],
   },
 
+  // Step 25 (Santa's Toy Shop): a wind-up toy mouse. It sprints faster than
+  // you walk until its spring runs down, then stands still while its key turns.
+  // Before a bite it skids to a stop with its key spinning fast (the warning).
+  windupMouse: {
+    climbs: { ladders: true, toasters: true },
+    health: 30,
+    speed: 7, // a bit faster than you walk (6)
+    size: [0.9, 0.7, 0.9],
+    attackRange: 1.5,
+    runTime: 2.5, // seconds it can sprint before its spring runs down
+    skid: 0.5, // the warning: it skids to a stop, key spinning, this long before it bites
+    windDown: 1.2, // then it stands still this long while its key slowly turns
+    damage: 12,
+    coins: [3, 5],
+    donutChance: 1 / 12,
+  },
+
+  // Step 25: a toy snowman that keeps its distance and lobs snowballs. Its arm
+  // goes back and a pale blue ring shows where the snowball will land. A hit
+  // hurts and slows you for a moment (slows never stack: the strongest wins).
+  toySnowman: {
+    climbs: { ladders: true, toasters: true },
+    health: 90,
+    speed: 2.5,
+    size: [1.1, 1.8, 1.1],
+    minDistance: 10,
+    maxDistance: 14, // also how far it throws
+    strafeSwitchTime: 2.5,
+    windup: 1, // the warning: its arm is back and the ring shows this long before the throw
+    flightTime: 0.9, // seconds in the air (the ring stays)
+    arcHeight: 4,
+    splashRadius: 1.5,
+    splashHeight: 1,
+    damage: 14,
+    slow: 0.7, // share of your speed left after a hit
+    slowTime: 1, // seconds; a new hit sets it back to this, it never adds up
+    cooldown: 3,
+    coins: [5, 7],
+  },
+
   // Bounces at you. When it takes off, a red ring shows exactly where it'll
   // land; it squishes down there in a shockwave. Jump to dodge it.
   jellyBouncer: {

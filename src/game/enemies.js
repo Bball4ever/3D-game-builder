@@ -116,6 +116,7 @@ function makeTypes(scene) {
     return floorMark(name, r, color, 0.85);
   };
   const scoopRingSrc = ringOf('scoopRingSrc', [1, 0.45, 0.7]);
+  const snowRingSrc = ringOf('snowRingSrc', [0.45, 0.8, 1]); // the Toy Snowman's: pale blue
   const bounceRingSrc = ringOf('bounceRingSrc', [1, 0.15, 0.15]);
   // Fortune Cookie shards: one shared wedge, so a split costs almost nothing.
   const cookieMat = mat(scene, 'cookieMat', [0.93, 0.72, 0.38]);
@@ -129,6 +130,12 @@ function makeTypes(scene) {
   const icingMat = mat(scene, 'icingMat', [1, 0.97, 0.92]);
   const coneMat = mat(scene, 'coneMat', [0.85, 0.62, 0.32]);
   const scoopMat = mat(scene, 'scoopMat', [1, 0.72, 0.82]);
+  // Step 25 toys.
+  const mouseMat = mat(scene, 'mouseMat', [0.62, 0.62, 0.66]);
+  const keyMat = mat(scene, 'windKeyMat', [0.95, 0.76, 0.25]);
+  const snowMat = mat(scene, 'snowmanMat', [0.97, 0.98, 1]);
+  const hatMat = mat(scene, 'hatMat', [0.1, 0.1, 0.12]);
+  const carrotMat = mat(scene, 'carrotMat', [1, 0.5, 0.1]);
   const jellyMat = mat(scene, 'jellyMat', [0.95, 0.68, 0.38]);
   const jamMat = mat(scene, 'jamMat', [0.8, 0.1, 0.2]);
   const sugarMat = mat(scene, 'sugarMat', [1, 1, 1]);
@@ -462,6 +469,91 @@ function makeTypes(scene) {
         e.ring = ring;
       },
     },
+    windupMouse: {
+      cfg: CONFIG.windupMouse,
+      build(root, e) {
+        const [w, h, d] = CONFIG.windupMouse.size;
+        // A grey toy mouse with round ears, a tail and a gold wind-up key on its back.
+        const body = MeshBuilder.CreateSphere('mouseBody', { diameterX: w * 0.9, diameterY: h * 0.85, diameterZ: d * 1.1, segments: 8 }, scene);
+        body.position.y = h * 0.45;
+        body.material = mouseMat;
+        body.parent = root;
+        for (const side of [-1, 1]) {
+          const ear = MeshBuilder.CreateCylinder('mouseEar', { diameter: 0.32, height: 0.05, tessellation: 10 }, scene);
+          ear.rotation.x = Math.PI / 2;
+          ear.position.set(side * w * 0.25, h * 0.85, d * 0.25);
+          ear.material = mouseMat;
+          ear.parent = root;
+        }
+        const tail = MeshBuilder.CreateCylinder('mouseTail', { diameter: 0.06, height: 0.6, tessellation: 5 }, scene);
+        tail.rotation.x = Math.PI / 2.6;
+        tail.position.set(0, h * 0.3, -d * 0.7);
+        tail.material = mouseMat;
+        tail.parent = root;
+        const key = new TransformNode('windKey', scene);
+        key.parent = root;
+        key.position.set(0, h * 0.95, -d * 0.1);
+        e.key = key;
+        const stem = MeshBuilder.CreateCylinder('keyStem', { diameter: 0.07, height: 0.22, tessellation: 6 }, scene);
+        stem.position.y = 0.05;
+        stem.material = keyMat;
+        stem.parent = key;
+        const grip = MeshBuilder.CreateTorus('keyGrip', { diameter: 0.24, thickness: 0.06, tessellation: 10 }, scene);
+        grip.rotation.z = Math.PI / 2; // standing up, so it shows as it turns
+        grip.position.y = 0.22;
+        grip.material = keyMat;
+        grip.parent = key;
+        return body;
+      },
+    },
+    toySnowman: {
+      cfg: CONFIG.toySnowman,
+      build(root, e) {
+        const [w, h] = CONFIG.toySnowman.size;
+        // Two snowballs, a black top hat, a carrot nose and a stick arm holding a snowball.
+        const low = MeshBuilder.CreateSphere('snowLow', { diameter: w, segments: 10 }, scene);
+        low.position.y = w * 0.5;
+        low.material = snowMat;
+        low.parent = root;
+        const head = MeshBuilder.CreateSphere('snowHead', { diameter: w * 0.68, segments: 10 }, scene);
+        head.position.y = w * 0.95 + w * 0.3;
+        head.material = snowMat;
+        head.parent = root;
+        const hat = MeshBuilder.CreateCylinder('snowHat', { diameter: w * 0.45, height: h - (w * 1.25 + w * 0.3), tessellation: 10 }, scene);
+        hat.position.y = (h + w * 1.25 + w * 0.3) / 2;
+        hat.material = hatMat;
+        hat.parent = root;
+        const nose = MeshBuilder.CreateCylinder('snowNose', { diameterTop: 0, diameterBottom: 0.12, height: 0.3, tessellation: 6 }, scene);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, head.position.y, w * 0.4);
+        nose.material = carrotMat;
+        nose.parent = root;
+        const arm = new TransformNode('snowArm', scene);
+        arm.parent = root;
+        arm.position.set(w * 0.45, w * 0.95, 0);
+        e.arm = arm;
+        const stick = MeshBuilder.CreateCylinder('snowStick', { diameter: 0.07, height: 0.7, tessellation: 5 }, scene);
+        stick.position.y = 0.35;
+        stick.material = hatMat;
+        stick.parent = arm;
+        const held = MeshBuilder.CreateSphere('snowHeld', { diameter: 0.4, segments: 6 }, scene);
+        held.position.y = 0.75;
+        held.material = snowMat;
+        held.parent = arm;
+        return head;
+      },
+      extras(e) {
+        const ball = MeshBuilder.CreateSphere('snowBall', { diameter: 0.5, segments: 8 }, scene);
+        ball.material = snowMat;
+        ball.isPickable = false;
+        ball.setEnabled(false);
+        e.ball = ball;
+        const ring = snowRingSrc.createInstance('snowRing');
+        ring.isPickable = false;
+        ring.setEnabled(false);
+        e.ring = ring;
+      },
+    },
     jellyBouncer: {
       cfg: CONFIG.jellyBouncer,
       build(root, e) {
@@ -557,9 +649,10 @@ function makeTypes(scene) {
  *   onKernels(center, cfg)               a Popcorn Kernel pops into a ring of hot kernels
  *   onIcing(damage, fromPos)             a Cinnamon Swirl's ribbon hits the player (the game adds the sticky slow)
  *   onPuddle(point, cfg)                 an Ice Cream Scoop's scoop lands: a slippery puddle there
+ *   onChill(damage, fromPos)             a Toy Snowman's snowball hits the player (the game adds the short slow)
  *   onSplit(e)                           a Fortune Cookie splits: the game makes its shards
  */
-export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {} }) {
+export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {}, onChill = () => {} }) {
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
@@ -877,6 +970,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       enemy.statsInfo = { ...enemyInfo(typeId), name: custom.name }; // (Show stats labels use its name)
     }
     if (typeId === 'pretzelRoller') enemy.mode = 'walk';
+    if (typeId === 'windupMouse') {
+      enemy.mode = 'run'; // 'run', 'skid' (the warning) or 'wind' (standing still)
+      enemy.runLeft = cfg.runTime;
+    }
     if (typeId === 'jellyBouncer') enemy.cooldown = cfg.bounceEvery * (0.5 + Math.random() * 0.5);
     if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
     enemy.homeY = enemy.pos[1];
@@ -1720,6 +1817,50 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
   }
 
+  /**
+   * Wind-up Mouse: sprint at you until its spring runs down. In reach, it
+   * skids to a stop with its key spinning fast (the warning), then bites if
+   * you're still there. After a bite or a full run it stands still while it
+   * winds back up.
+   */
+  function windupMouse(e, c) {
+    const { cfg } = e;
+    const spin = e.mode === 'skid' ? 30 : e.mode === 'wind' ? 2 : 12;
+    if (e.key) e.key.rotation.y += spin * c.dt; // the wind-up key turns on its back
+    if (e.mode === 'wind') {
+      e.modeTime -= c.dt;
+      if (e.modeTime <= 0) {
+        e.mode = 'run';
+        e.runLeft = cfg.runTime;
+      }
+      return;
+    }
+    if (e.mode === 'skid') {
+      e.modeTime -= c.dt;
+      if (e.modeTime <= 0) {
+        e.warning = false;
+        if (c.dist <= cfg.attackRange * 1.1 && reachable(e, c)) onMeleeHit(cfg.damage, center(e));
+        e.mode = 'wind';
+        e.modeTime = cfg.windDown;
+      }
+      return;
+    }
+    const canReach = reachable(e, c);
+    if (c.dist <= cfg.attackRange && canReach) {
+      e.mode = 'skid';
+      e.modeTime = cfg.skid;
+      e.warning = true;
+      return;
+    }
+    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    else if (!followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
+    e.runLeft -= c.dt;
+    if (e.runLeft <= 0) {
+      e.mode = 'wind';
+      e.modeTime = cfg.windDown;
+    }
+  }
+
   /** Ice Cream Scoop: keep its distance, pull its arm back (the ring shows where), lob a scoop. */
   function iceCreamScoop(e, c) {
     const { cfg } = e;
@@ -1739,8 +1880,13 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         e.warning = false;
         e.lob = null;
         const d = Math.hypot(c.p[0] - L.to[0], c.p[2] - L.to[2]);
-        if (d <= cfg.splashRadius && Math.abs(c.feet - L.to[1]) <= cfg.splashHeight) onMeleeHit(cfg.damage, L.to);
-        onPuddle(L.to, cfg);
+        const hit = d <= cfg.splashRadius && Math.abs(c.feet - L.to[1]) <= cfg.splashHeight;
+        if (e.type === 'toySnowman') {
+          if (hit) onChill(cfg.damage, L.to); // a snowball: a short slow, no puddle
+        } else {
+          if (hit) onMeleeHit(cfg.damage, L.to);
+          onPuddle(L.to, cfg);
+        }
       }
     }
     if (e.windup > 0) {
@@ -1874,7 +2020,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.wheel.rotation.x += Math.hypot(e.pos[0] - x0, e.pos[2] - z0) / (e.half[1] * 0.9);
   }
 
-  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, cookieShard: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel, cinnamonSwirl, iceCreamScoop, jellyBouncer, fortuneCookie };
+  const BEHAVIOR = { moldyDough: melee, sprinkle: melee, cookieShard: melee, crumbSpitter: spitter, yeastBomb, staleLoaf, creamPuff, pretzelRoller, waffleGuard, sourdoughStarter, popcornKernel, cinnamonSwirl, iceCreamScoop, jellyBouncer, fortuneCookie, windupMouse, toySnowman: iceCreamScoop };
 
   function tick(dt, player) {
     for (let i = splatting.length - 1; i >= 0; i--) if (stepSplat(splatting[i], dt)) endSplat(splatting[i]);

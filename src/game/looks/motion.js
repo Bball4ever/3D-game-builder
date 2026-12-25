@@ -6,7 +6,7 @@ import { CONFIG } from '../../config.js';
 const L = CONFIG.looks;
 
 /** Walking enemies bounce; these already move on their own, so they don't. */
-export const HOPS = new Set(['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'waffleGuard', 'cinnamonSwirl', 'iceCreamScoop', 'cookieShard']);
+export const HOPS = new Set(['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'waffleGuard', 'cinnamonSwirl', 'iceCreamScoop', 'cookieShard', 'toySnowman']);
 /** These pop or split when they die, so they don't splat. */
 export const NO_SPLAT = new Set(['yeastBomb', 'popcornKernel', 'fortuneCookie']);
 
@@ -27,7 +27,10 @@ export function tellOf(e) {
     case 'waffleGuard':
     case 'cinnamonSwirl': // its coil
     case 'iceCreamScoop': // its arm pull
+    case 'toySnowman': // its arm pull
       return e.windup > 0 ? { lean: (L.stretchLean * Math.PI) / 180 } : null;
+    case 'windupMouse':
+      return e.mode === 'skid' ? { lean: (L.stretchLean * Math.PI) / 180 } : null; // its skid
     case 'sourdoughStarter':
       return e.rattling ? { lean: 0 } : null; // its lid rattle (a jar doesn't lean)
     default:

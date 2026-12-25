@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js';
 
 /** Enemy types in the order the Stats page lists them. */
-export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard'];
+export const ENEMY_TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard', 'windupMouse', 'toySnowman'];
 /** Boss config keys. */
 export const BOSS_TYPES = ['boss', 'fruitcake'];
 
@@ -23,6 +23,8 @@ const NAMES = {
   jellyBouncer: 'Jelly Donut Bouncer',
   fortuneCookie: 'Fortune Cookie',
   cookieShard: 'Cookie Shard', // one of a Fortune Cookie's pieces
+  windupMouse: 'Wind-up Mouse',
+  toySnowman: 'Toy Snowman',
 };
 
 /** What an enemy type's attack does, e.g. "Bite 15". */
@@ -41,6 +43,8 @@ function attackText(type) {
   if (type === 'iceCreamScoop') return `Scoop ${c.damage} + slippery puddle`;
   if (type === 'jellyBouncer') return `Shockwave ${c.damage}`;
   if (type === 'fortuneCookie') return `Bite ${c.damage} · Splits into ${c.shards} at half health`;
+  if (type === 'windupMouse') return `Bite ${c.damage} · Winds down ${c.windDown} s`;
+  if (type === 'toySnowman') return `Snowball ${c.damage} + ${Math.round((1 - c.slow) * 100)}% slower for ${c.slowTime} s`;
   return '';
 }
 

@@ -353,6 +353,57 @@ const cookieShard = {
 };
 
 /** Every enemy's recipe. */
+// Step 25 (Santa's Toy Shop): a wind-up toy mouse with a gold key on its back.
+const windupMouse = {
+  colors: { fur: [0.62, 0.62, 0.66], furDark: [0.48, 0.48, 0.52], pink: [0.95, 0.62, 0.68], key: [0.95, 0.76, 0.25] },
+  // The key turns on its back (the behavior spins this node).
+  nodes: { key: { pos: [0, 0.48, -0.12] } },
+  parts: [
+    { shape: 'sphere', size: [0.82, 0.52, 0.86], pos: [0, 0.28, -0.02], slot: 'fur', tess: 14 },
+    { shape: 'sphere', size: [0.5, 0.42, 0.46], pos: [0, 0.36, 0.22], slot: 'fur', tess: 12 },
+    { shape: 'sphere', size: [0.14], pos: [0, 0.33, 0.43], slot: 'pink', tess: 8 },
+    // Round ears, pink inside.
+    ...[-1, 1].flatMap((side) => [
+      { shape: 'cylinder', size: [0.26, 0.04], pos: [side * 0.17, 0.56, 0.2], rot: [PI / 2, 0, 0], slot: 'fur', tess: 12 },
+      { shape: 'cylinder', size: [0.17, 0.045], pos: [side * 0.17, 0.56, 0.215], rot: [PI / 2, 0, 0], slot: 'pink', tess: 10 },
+    ]),
+    // A curled tail and four little feet.
+    { shape: 'torus', size: [0.28, 0.04], pos: [0, 0.2, -0.35], rot: [0, 0, PI / 2], slot: 'furDark', tess: 10 },
+    ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => ({ shape: 'sphere', size: [0.14, 0.08, 0.18], pos: [sx * 0.22, 0.04, sz * 0.24], slot: 'pink', tess: 6 })),
+    // The wind-up key: a stem and a standing ring.
+    { shape: 'cylinder', size: [0.06, 0.08], pos: [0, 0.04, 0], slot: 'key', node: 'key', tess: 6 },
+    { shape: 'torus', size: [0.18, 0.04], pos: [0, 0.15, 0], rot: [0, 0, PI / 2], slot: 'key', node: 'key', tess: 10 },
+    ...faceParts({ at: [0, 0.44, 0.42], s: 0.28 }),
+  ],
+  hat: [0, 0.6, 0.22],
+};
+
+// Step 25: a toy snowman with a top hat, a scarf and a throwing arm.
+const toySnowman = {
+  colors: { snow: [0.97, 0.98, 1], snowShade: [0.86, 0.9, 0.96], hat: [0.1, 0.1, 0.12], band: [0.78, 0.1, 0.12], carrot: [1, 0.5, 0.1], coal: [0.12, 0.12, 0.14], scarf: [0.2, 0.5, 0.25], stick: [0.42, 0.27, 0.14] },
+  // The throwing arm pulls back before a throw (the behavior turns this node).
+  nodes: { arm: { pos: [0.48, 1.0, 0] } },
+  parts: [
+    { shape: 'sphere', size: [1.08, 1.0, 1.08], pos: [0, 0.5, 0], slot: 'snow', tess: 16 },
+    { shape: 'sphere', size: [0.84, 0.76, 0.84], pos: [0, 1.08, 0], slot: 'snowShade', tess: 14 },
+    { shape: 'sphere', size: [0.56], pos: [0, 1.42, 0], slot: 'snow', tess: 14 },
+    // A top hat with a red band.
+    { shape: 'cylinder', size: [0.5, 0.04], pos: [0, 1.66, 0], slot: 'hat', tess: 14 },
+    { shape: 'cylinder', size: [0.34, 0.22], pos: [0, 1.78, 0], slot: 'hat', tess: 12 },
+    { shape: 'cylinder', size: [0.35, 0.05], pos: [0, 1.7, 0], slot: 'band', tess: 12 },
+    // A carrot nose, coal buttons and a green scarf.
+    { shape: 'cylinder', size: [0.1, 0.26, 0], pos: [0, 1.4, 0.38], rot: [PI / 2, 0, 0], slot: 'carrot', tess: 8 },
+    ...[0.95, 1.1, 1.25].map((y) => ({ shape: 'sphere', size: [0.08], pos: [0, y, 0.41], slot: 'coal', tess: 6 })),
+    { shape: 'torus', size: [0.6, 0.1], pos: [0, 1.22, 0], slot: 'scarf', tess: 14 },
+    // A stick arm on the other side, and the throwing arm with its snowball.
+    { shape: 'cylinder', size: [0.06, 0.42], pos: [-0.42, 1.12, 0], rot: [0, 0, 0.9], slot: 'stick', tess: 5 },
+    { shape: 'cylinder', size: [0.06, 0.42], pos: [0, 0.21, 0], slot: 'stick', node: 'arm', tess: 5 },
+    { shape: 'sphere', size: [0.26], pos: [0, 0.46, 0], slot: 'snow', node: 'arm', tess: 8 },
+    ...faceParts({ at: [0, 1.5, 0.25], s: 0.3 }),
+  ],
+  hat: [0, 1.9, 0],
+};
+
 export const RECIPES = {
   moldyDough,
   crumbSpitter,
@@ -369,4 +420,6 @@ export const RECIPES = {
   jellyBouncer,
   fortuneCookie,
   cookieShard,
+  windupMouse,
+  toySnowman,
 };

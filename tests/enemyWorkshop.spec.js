@@ -38,7 +38,7 @@ test('recipes, symbols and the level checker', () => {
     expect(/[0-9.]/.test(s)).toBe(false);
   }
   // Every base: warnings start at normal and can't go lower; speed at most 2x; sizes fit a doorway.
-  expect(BASE_ENEMIES.length).toBe(14);
+  expect(BASE_ENEMIES.length).toBe(16);
   for (const base of BASE_ENEMIES) {
     const nums = enemyNumbers(base);
     const n = (k) => nums.find((x) => x.key === k);

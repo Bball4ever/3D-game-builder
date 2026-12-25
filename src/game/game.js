@@ -70,6 +70,7 @@ export function createGame({ scene, input, hud, menu }) {
   const crumbs = createCrumbs(scene);
   const puddles = createPuddles(scene);
   let icingTime = 0; // seconds left of a Cinnamon Swirl's sticky slow
+  let chillTime = 0; // seconds left of a Toy Snowman snowball's slow (Step 25)
   const pickups = createPickups(scene);
   const rockets = createRockets(scene, {
     onExplode: (point, stats) => {
@@ -173,6 +174,11 @@ export function createGame({ scene, input, hud, menu }) {
     onIcing: (damage, from) => {
       damagePlayer(damage, from);
       icingTime = CONFIG.cinnamonSwirl.slowTime; // a new hit starts it again; it never adds up
+    },
+    onChill: (damage, from) => {
+      damagePlayer(damage, from);
+      chillTime = CONFIG.toySnowman.slowTime; // a new hit starts it again; it never adds up
+      particles.burst('bit_flour', [from[0], from[1] + 0.3, from[2]], 10, { speed: 4, up: 3, gravity: 3, size: 0.7 });
     },
     onPuddle: (point) => {
       puddles.spawn(point);
@@ -855,6 +861,7 @@ export function createGame({ scene, input, hud, menu }) {
     crumbs.clear();
     puddles.clear();
     icingTime = 0;
+    chillTime = 0;
     rockets.clear();
     bombs.clear();
     throwState.hold = null;
@@ -1633,6 +1640,8 @@ export function createGame({ scene, input, hud, menu }) {
     // A Cinnamon Swirl's sticky slow (slows never stack: the strongest wins).
     icingTime = Math.max(0, icingTime - dt);
     player.state.slows.icing = icingTime > 0 ? CONFIG.cinnamonSwirl.slow : 1;
+    chillTime = Math.max(0, chillTime - dt);
+    player.state.slows.chill = chillTime > 0 ? CONFIG.toySnowman.slow : 1;
     const got = pickups.tick(dt, player.state.position, player.half, (kind) =>
       kind === 'donut' ? run.health < run.maxHealth : kind === 'ammo' ? takeAmmo() : kind === 'stashAmmo' ? takeStashAmmo() : kind === 'bomb' ? bombCount() < BOMB.carry : true,
     );
@@ -1833,6 +1842,8 @@ export function createGame({ scene, input, hud, menu }) {
     zapLines,
     /** For tests: seconds left of the Cinnamon Swirl slow. */
     icing: () => icingTime,
+    /** For tests: seconds left of a Toy Snowman snowball's slow. */
+    chill: () => chillTime,
     guns,
     /** For tests and bots: is the smack ready, and seconds until it is. */
     smackInfo,

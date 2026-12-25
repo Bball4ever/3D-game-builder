@@ -46,6 +46,8 @@ const LOOK = {
   p: { dot: '#ffb8d1', text: 'p', textColor: '#5a3d00' },
   v: { dot: '#d9282f', text: 'v' },
   x: { dot: '#e8b45f', text: 'x', textColor: '#5a3d00' },
+  A: { dot: '#9e9ea8', text: 'A', textColor: '#1d1d22' }, // Step 25: Wind-up Mouse
+  Z: { dot: '#f4f8ff', text: 'Z', textColor: '#1d3b5a' }, // Toy Snowman
   G: { dot: '#2b1a10', text: 'G', textColor: '#ff9a3c', big: true },
   d: { dot: '#ff8fc7', text: 'd' },
   a: { dot: '#9aa3b5', text: 'a' },

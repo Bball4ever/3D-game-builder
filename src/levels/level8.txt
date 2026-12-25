@@ -11,6 +11,7 @@
 //   S  Sourdough Starter (a jar that makes Moldy Dough)             o  Popcorn Kernel (puffs up, then pops into hot kernels; shoot it first)
 //   r  Cinnamon Swirl (an icing arc shows, then it whips a sticky ribbon)   p  Ice Cream Scoop (a pink ring shows where it lobs; slippery puddle)
 //   v  Jelly Donut Bouncer (a red ring shows where it lands in a shockwave) x  Fortune Cookie (cracks at half health, splits into 3 shards)
+//   A  Wind-up Mouse (sprints, skids to a stop before it bites, then winds down)   Z  Toy Snowman (a blue ring shows where its snowball lands; it slows you)
 //   G  The Burnt Loaf, boss (at most 1). It stays on its platform: the floor cells joined to it at the same height,
 //      at least 6x6. The fight starts when you step onto it. Put the recipe on its platform.
 //   K  The Frozen Fruitcake, World 2's boss: the same platform rules as G (at most 1 boss of either kind).
@@ -69,26 +70,26 @@ theme: christmas
 
 ########################################
 #*......x.....s.........O.....#........#
-#..m..................r....l..#.v..R...#
+#..A..................r....l..#.v..R...#
 #.....|.....|.....|.....|.....#......a.#
 #..=.....y.....u....m.......o.#........#
 #.............................####D#####
 #........|.....|.....|.....|.....W.....#
-#.a.m.......p....z........s.........m..#
+#.a.m.......Z....z........s.........m..#
 #......................................#
 ##########D#################D###########
-#.....m........u....*...............s..#
+#.....m........u....*...............Z..#
 #.y...................m.......|........#
 #...>>>>>>>>>>>........................#
 #................z.......=.............#
 #.C.....|...........|.....l....|.......#
 #...........W........................O.#
 #.......................<<<<<<<<<<<....#
-#...O.....m.......t....................#
+#...O.....A.......t....................#
 #a.........................x........m..#
 ########D#####################D#########
 #.....#................................#
-#.$...#.....m...........s...........O..#
+#.$...#.....m...........Z...........O..#
 #.....1..O....|..................|.....#
 #.....#.............a.......m..........#
 #######...........................B....#
