@@ -230,7 +230,79 @@ export const CONFIG = {
         ceilingLight: [0.85, 0.95, 1],
       },
     },
+    // Step 25: Santa's Toy Shop. A night sky through the windows, warm string
+    // lights, green-and-cream play-mat tiles, and red-painted wooden toy
+    // shelves with gold trim and snowy tops.
+    christmas: {
+      sky: [0.08, 0.12, 0.28], // deep night blue
+      hemiGround: [0.45, 0.32, 0.28],
+      sun: [1, 0.86, 0.7], // warm lamplight
+      tiles: ['#f4eee6', '#2f7d46'], // play-mat checks
+      // Every piece gets a Christmas color (same names as in buildLevel).
+      // The pieces whose shape says "kitchen" also get Christmas shapes there
+      // (skinned: true): same sizes and colliders, so nothing plays differently.
+      skinned: true,
+      colors: {
+        // Log-cabin walls and toy shelves.
+        cabinet: [0.46, 0.27, 0.14],
+        cabinetDoor: [0.55, 0.33, 0.17],
+        handle: [0.95, 0.76, 0.25], // gold knobs
+        stone: [0.95, 0.96, 0.98], // snowy tops
+        backsplash: [0.16, 0.42, 0.26], // green wallpaper
+        island: [0.2, 0.45, 0.28], // elf workbench
+        butcherBlock: [0.7, 0.44, 0.22],
+        shelfWood: [0.6, 0.36, 0.18],
+        box: [0.2, 0.42, 0.78], // big presents
+        tape: [0.95, 0.76, 0.25], // their gold ribbon
+        wall: [0.5, 0.3, 0.16],
+        wallTrim: [0.95, 0.76, 0.25],
+        counter: [0.62, 0.14, 0.14],
+        counterTop: [0.95, 0.96, 0.98],
+        shelf: [0.62, 0.14, 0.14],
+        jar: [0.85, 0.15, 0.18], // baubles on the shelves
+        // Fireplace hearth (stove look), sled (sink look), ice blocks (fridge look).
+        stoveFront: [0.6, 0.2, 0.14],
+        stoveTop: [0.1, 0.08, 0.08],
+        ovenFront: [0.45, 0.14, 0.1], // brick hearths under the fireplaces
+        sinkMetal: [0.72, 0.18, 0.16],
+        sinkBasin: [0.3, 0.18, 0.1],
+        fridge: [0.78, 0.9, 1],
+        // Spilled syrup (grease look).
+        grease: [0.75, 0.32, 0.12],
+        // Map pieces: wrapping table (=), snow pile (f), toy drum (O),
+        // carousel (X), firework crate (U), toy box (H), jack-in-the-box (T),
+        // toy-block stairs and a peppermint ladder.
+        butter: [0.78, 0.12, 0.16],
+        wrapper: [0.95, 0.76, 0.25],
+        paperBag: [0.97, 0.98, 1],
+        tin: [0.8, 0.12, 0.15],
+        tinLabel: [0.97, 0.95, 0.9],
+        mixerBody: [0.85, 0.15, 0.2],
+        cooker: [0.58, 0.38, 0.2],
+        cookerLid: [0.3, 0.18, 0.1],
+        cereal: [0.16, 0.5, 0.28],
+        cerealLogo: [0.95, 0.76, 0.25],
+        toaster: [0.2, 0.35, 0.8],
+        board: [0.72, 0.5, 0.3],
+        spoon: [0.88, 0.14, 0.18],
+        doorClosed: [0.62, 0.36, 0.16], // gingerbread doors
+        ladder: [0.88, 0.14, 0.18],
+      },
+      emissive: {
+        ceiling: [0.12, 0.09, 0.06], // dark wooden rafters
+        ceilingLight: [1, 0.78, 0.45], // warm string lights
+        toasterGlow: [1, 0.8, 0.1], // the jack-in-the-box's yellow spring slots
+        ovenWindow: [0.95, 0.32, 0.05], // the hearths' fire
+      },
+      // The toy-block stairs (the cookbook steps elsewhere).
+      books: [[0.85, 0.15, 0.18], [0.2, 0.4, 0.85], [0.98, 0.8, 0.15]],
+      // Looks-only props along the walls (src/levels/decorations.js).
+      decorations: true,
+    },
   },
+  // Step 25: Christmas props. One spot in `every` wall-side floor cells gets one,
+  // at most `max` in a level. They have no colliders and stay out of walkways.
+  decorations: { every: 5, max: 48, clearance: 2, scale: 1.6 }, // scale: their size (a tree is about 2.5 m)
 
   // Checked by `npm run check-levels`.
   // Level Builder (Settings → Level Builder).
