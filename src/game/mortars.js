@@ -13,6 +13,9 @@
  * - bodyHit(a, b, radius): the first enemy or boss along a→b, { point } or null;
  * - onBurst(point, stats): the blast.
  */
+import { CONFIG } from '../config.js';
+// The look is built at the normal size; an edited size (number editor) scales it.
+const NORMAL_SIZE = CONFIG.guns.mortar.size;
 export function createMortars(looks, { wallHit, bodyHit, onBurst }) {
   const live = []; // { stats, mesh, ring, start, target, vx, vz, vy, g, t, spin }
   const fading = []; // rings of landed shells, shrinking away
@@ -43,6 +46,7 @@ export function createMortars(looks, { wallHit, bodyHit, onBurst }) {
     const target = [floor[0], floor[1] + stats.size / 2, floor[2]]; // its middle, resting on the floor
     const s = { stats, mesh: looks.shot_mortar.take(), ring: looks.ring_mortar.take(), start: [...start], target: [...target], t: 0, spin: 0, ...curve(start, target, stats.flightTime, stats.arcHeight) };
     s.mesh.position.set(...start);
+    s.mesh.scaling.setAll(stats.size / NORMAL_SIZE);
     showRing(s.ring, floor, stats.splashRadius);
     live.push(s);
     return s;

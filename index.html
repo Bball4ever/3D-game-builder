@@ -166,6 +166,11 @@
           <button id="sbGunsBtn">Carry these</button>
           <span class="hint">Any gun, no upgrades. Your own guns and pick don't change.</span>
         </div>
+        <div class="sb-row">
+          <span class="sb-label">Numbers</span>
+          <button id="sbEditsBtn">Edit numbers</button>
+          <span id="sbEditsName" class="hint"></span>
+        </div>
         <p id="sbMessage" class="hint" aria-live="polite"></p>
         <div class="row">
           <button id="sbMainMenuBtn" class="main-menu-btn">Main Menu</button>
@@ -306,6 +311,31 @@
       </div>
     </div>
 
+    <!-- Edit Numbers (Step 23 part 1b): opened from the Sandbox menu and the Level Builder menu. -->
+    <div id="editsScreen" hidden>
+      <div class="e-head">
+        <h2>Edit Numbers</h2>
+        <p class="hint">Edits only work in the Sandbox and custom levels, never in the main game or the shop. Zane's Levels pay no coins while a set is active.</p>
+        <div class="e-sets">
+          <label>Set <select id="eSet"></select></label>
+          <button id="eNewBtn">New</button>
+          <button id="eCopyBtn">Copy</button>
+          <input id="eName" maxlength="24" placeholder="Set name" aria-label="Set name" />
+          <button id="eDeleteBtn" class="danger">Delete</button>
+          <label>Active <select id="eActive"></select></label>
+        </div>
+        <div class="e-groups" id="eGroups"></div>
+        <div class="e-things" id="eThings"></div>
+      </div>
+      <div class="e-list" id="eList"></div>
+      <div class="e-foot">
+        <span id="eMessage" class="hint" aria-live="polite"></span>
+        <button id="eResetThingBtn">Reset this one</button>
+        <button id="eResetAllBtn">Reset to defaults</button>
+        <button id="eCloseBtn" class="primary">Done</button>
+      </div>
+    </div>
+
     <div id="builder" hidden>
       <div id="bLeaveBox" class="b-leave panel" hidden>
         <p id="bLeaveText"></p>
@@ -320,6 +350,7 @@
           <p class="hint">Make your own levels. Custom levels don't give coins or count toward your progress.</p>
           <div class="row">
             <button id="bNewBtn" class="primary">New Level</button>
+            <button id="bEditsBtn">Edit Numbers</button>
             <button id="bMenuBackBtn">Main Menu</button>
           </div>
           <h3>My Levels</h3>

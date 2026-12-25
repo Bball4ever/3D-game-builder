@@ -14,6 +14,9 @@
  * - onWall(c, point, normal): it hit a wall (splat, secret walls);
  * - onBack(c, popped): it's back in your hand (`popped`: it broke or timed out on the way).
  */
+import { CONFIG } from '../config.js';
+// The look is built at the normal size; an edited size (number editor) scales it.
+const NORMAL_SIZE = CONFIG.guns.croissant.size;
 export function createCroissants(looks, { segmentHits, wallHit, home, onHit, onWall, onBack }) {
   const pool = looks.shot_croissant;
   const live = []; // { stats, mesh, pos, dir, phase, traveled, age, spin, hitOut, hitBack }
@@ -37,6 +40,7 @@ export function createCroissants(looks, { segmentHits, wallHit, home, onHit, onW
       hitOut: new Set(),
       hitBack: new Set(),
     };
+    c.mesh.scaling.setAll(stats.size / NORMAL_SIZE);
     live.push(c);
     place(c);
     return c;

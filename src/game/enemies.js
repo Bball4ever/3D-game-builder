@@ -568,6 +568,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const pendingPops = []; // { pos, delay }: Yeast Bombs killed by a shot or blast
   const E = CONFIG.enemies;
   const STEP = CONFIG.level.stepHeight;
+  // Each type's normal size, before any edits (Models looks are built at it).
+  const NORMAL_SIZE = Object.fromEntries(Object.keys(types).map((t) => [t, [...types[t].cfg.size]]));
 
   // --- Looks (Step 22): Models or Simple ------------------------------------
   // Models: each type's templates (built from its recipe), made at level load
@@ -620,6 +622,21 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (wantModels()) buildLooks(lookTypes);
   }
 
+  /**
+   * A Models look is built at the normal size; an edited size (number editor,
+   * Sandbox and custom levels only) scales it on a node under the motion node.
+   * (Simple looks read the size when they're built, so they need no scaling.)
+   */
+  function sizerFor(e) {
+    if (!e.sizer || e.sizer.isDisposed()) { // (a look switch disposes it with the old look)
+      e.sizer = new TransformNode(`${e.type}Size`, scene);
+      e.sizer.parent = e.motion;
+    }
+    const n = NORMAL_SIZE[e.type] ?? e.cfg.size;
+    e.sizer.scaling.set(e.cfg.size[0] / n[0], e.cfg.size[1] / n[1], e.cfg.size[2] / n[2]);
+    return e.sizer;
+  }
+
   /** Put an enemy's look (Models or Simple) under its motion node. */
   function dress(e) {
     const type = types[e.type];
@@ -627,7 +644,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const sets = wantModels() ? looks.get(e.type) : null;
     if (sets) {
       const set = sets[e.variant % sets.length];
-      const made = placeModel(scene, set, e.motion, e.type);
+      const made = placeModel(scene, set, sizerFor(e), e.type);
       Object.assign(e, made.nodes); // e.tilt, e.wheel, e.shield...
       e.body = made.body;
       e.tints = made.tints;
@@ -1828,7 +1845,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       }
 
       if (!e.awake) {
-        if (dist <= E.wakeDistance || e.canSee) wake(e);
+        if (dist <= (e.cfg.noticeDistance ?? E.wakeDistance) || e.canSee) wake(e); // each enemy's notice distance (the number editor can change it)
       }
 
       if (e.frostTime > 0) e.frostTime = Math.max(0, e.frostTime - dt);

@@ -248,6 +248,12 @@ You can also make levels in the game: **Main Menu → Level Builder**.
 
 Leaving (Main Menu) clears everything and turns Can't die and the gun pick off. The numbers are in `CONFIG.sandbox`.
 
+### Edit Numbers
+
+The **Edit Numbers** screen (Sandbox menu → Edit numbers, or Level Builder → Edit Numbers) changes the game's numbers for the Sandbox and your custom levels, never the main game or the shop. Pick a group (Guns, Enemies, Bosses, Hazards, Doors) and a thing, then drag its sliders; each row shows the normal value and has a button to put it back. Edited numbers are kept in **sets** (up to 20): New, Copy, rename and Delete them, and pick one as **Active** (or none). The active set's numbers are written into the game whenever the Sandbox or a custom level starts, and the normal numbers come back the moment you start a main level, so the main game always plays as normal. Closing the screen in the Sandbox applies your edits right away. Every enemy also gets its own **notice distance** (normally the shared 5 m).
+
+What can change, and how far, is one allow-list (`src/game/editLimits.js`): most numbers go from 0.25× to 4× of normal, but warnings and wind-ups can only get longer (1× to 4×), knockback never goes up, enemy speeds and fast attacks go to 2× at most, hazard reach 1.5×, slows stay between 0.1 and 1, shares and chances at most 1, counts that add enemies and effect limits (Chromebook speed) only go down, enemy sizes go 0.5× to 2× but never past 1.8 m wide or 3.4 m tall (they still fit doorways and shelf gaps), boss sizes and reach only shrink, and doors stay within the custom-level door limits. Pairs stay in order (an enemy's closest distance stays under its farthest), and a hazard's cycle always keeps room for its warning. Prices, coins, drops and anything that shapes the map can't be edited. **Zane's Levels pay no coins while a set is active** (the HUD says "Workshop on"), and Reset Progress turns off the active set but keeps your saved sets. Sets are saved under `doughm.workshop.v1`; the logic is in `src/game/edits.js` and the screen in `src/ui/editsScreen.js`.
+
 ## Develop
 ```bash
 npm install
@@ -275,6 +281,7 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/doors.js` | Doors: opening when you come close, closing after a delay (never on someone in the doorway), and telling pathfinding when they change. |
 | `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
+| `src/game/editLimits.js`, `src/game/edits.js`, `src/ui/editsScreen.js` | The number editor: which numbers can change and how far, the saved edit sets and when they apply (Sandbox and custom levels only), and the Edit Numbers screen. |
 | `src/levels/sandbox.txt` | The Sandbox's test kitchen (Main Menu → Sandbox); the only map that may have a `boss spot:` line. |
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |
 | `src/game/guns.js` | The 2 guns you carry: view models, fire timing, magazines, spare ammo and reloading, switching, muzzle flash, sliding to the middle while scoped, and the rolling pin's swing. |
