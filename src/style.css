@@ -340,6 +340,7 @@ button.danger:hover { background: #a8332c; }
 .stat-num.kill { color: #ff3b30; font-size: 21px; }
 /* Settings checkbox */
 label.check { display: flex; gap: 8px; align-items: center; text-align: left; margin-top: 10px; cursor: pointer; }
+label.check.off { opacity: 0.45; cursor: default; }
 /* Stats page */
 .stats-list { max-height: 60vh; overflow-y: auto; text-align: left; margin: 8px 0 12px; padding-right: 4px; }
 .stats-list h3 { margin: 12px 0 6px; }

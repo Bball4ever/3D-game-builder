@@ -608,6 +608,19 @@ export const CONFIG = {
     center: [0, -0.12, 0.45], // where the gun model moves while scoped
   },
 
+  // Shadows (Step 22 part 3b): only with the Shadows setting on and Graphics on Models.
+  shadows: {
+    mapSize: 1024, // px: one small shadow map
+    refreshEvery: 2, // frames: it's redrawn every other frame
+    area: 90, // m across that get shadows, around you (about 45 m each way)
+    lightDistance: 60, // m the light sits back from you, along its direction
+    castersEvery: 0.25, // s between refreshes of the list of things that cast (enemies, the boss, pickups)
+    bias: 0.002,
+    // While shadows are on, some of the sky light moves to the sun so shadows show (lit floors stay about as bright: 0.8 + 0.55 → 0.6 + 0.8).
+    hemiIntensity: 0.6,
+    sunIntensity: 0.8,
+  },
+
   // Shot, splat and burst effects. Everything is pooled and capped so it stays
   // smooth on slow machines; at a cap the oldest one is reused.
   effects: {

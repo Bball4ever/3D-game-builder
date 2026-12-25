@@ -476,11 +476,21 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           facePanel(col, row, dc, dr, nb + 0.3, doorTop, M.ovenFront, { width: CS * 0.9 });
           facePanel(col, row, dc, dr, nb + 1, doorTop - 1, M.ovenWindow, { width: CS * 0.6, out: 0.07 });
           facePanel(col, row, dc, dr, doorTop - 0.7, doorTop - 0.45, M.handle, { width: 1.4, out: 0.18 });
+          if (models) {
+            // A steel frame around the oven window, and 3 knobs under the stove top (looks only).
+            facePanel(col, row, dc, dr, nb + 0.85, doorTop - 0.85, M.handle, { width: CS * 0.68, out: 0.055 });
+            for (const a of [-0.9, 0, 0.9]) facePanel(col, row, dc, dr, y1 + 0.05, y1 + 0.35, M.cookerLid, { width: 0.3, out: 0.16, along: a });
+          }
           const ox = x + dc * (CS / 2 + 0.3);
           const oz = z - dr * (CS / 2 + 0.3);
           ovens.push({ pos: [ox, nb + 1.2, oz], floor: nb });
         } else if (look === 'fridge') {
           facePanel(col, row, dc, dr, y0 + 1, y1 - 1, M.handle, { width: 0.18, out: 0.2, along: 0.7 });
+          if (models) {
+            // The freezer seam across the door, a third of the way down (looks only).
+            const seam = y1 - (y1 - y0) / 3;
+            facePanel(col, row, dc, dr, seam - 0.05, seam + 0.05, M.cookerLid, { width: CS * 0.96, out: 0.03 });
+          }
         } else if (look === 'shelf') {
           for (let y = Math.max(nh, 0) + 2.5; y < h - 0.5; y += 2.5) {
             facePanel(col, row, dc, dr, y - 0.15, y, M.cabinet, { width: CS, out: 0.3 });
@@ -793,6 +803,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const label = MeshBuilder.CreateCylinder('tinLabel', { diameter: CS * 0.92, height: h * 0.55, tessellation: 20 }, scene);
         label.position.set(x, y + h * 0.5, z);
         merge(label, M.tinLabel);
+        if (models) {
+          // Rolled rims at the top and bottom of the tin (looks only).
+          for (const ry of [0.06, h - 0.06]) {
+            const rim = MeshBuilder.CreateTorus('tinRim', { diameter: CS * 0.9, thickness: 0.12, tessellation: 20 }, scene);
+            rim.position.set(x, y + ry, z);
+            merge(rim, M.tin);
+          }
+        }
         colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.45], [x + CS * 0.45, y + h, z + CS * 0.45]));
       } else if (cell === 'mixer') {
         // A stand mixer with long beater blades sweeping around it at knee height.
@@ -814,6 +832,15 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         hub.position.y = 0.6;
         hub.material = M.steel;
         hub.parent = spinner;
+        if (models) {
+          // A mixing bowl on the post, above the blades so they and their reach stay in sight (looks only).
+          const bowl = MeshBuilder.CreateCylinder('mixerBowl', { diameterTop: 1.5, diameterBottom: 0.9, height: 0.6, tessellation: 16 }, scene);
+          bowl.position.set(x, y + HZ.mixer.bladeTop + 0.35, z);
+          merge(bowl, M.steel);
+          const nose = MeshBuilder.CreateSphere('mixerNose', { diameter: 0.7, segments: 8 }, scene);
+          nose.position.set(x + 0.8, y + 2.7, z);
+          merge(nose, M.mixerBody);
+        }
         mixers.push({ pos: [x, y, z], spinner });
       } else if (cell === 'cooker') {
         // A pressure cooker. Shoot it and it blows up.
@@ -838,6 +865,21 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           handle.position.set(side * 0.9, h - 0.2, 0);
           handle.material = M.cookerLid;
           handle.parent = node;
+        }
+        if (models) {
+          // Locking clamps on the lid (they rattle with it) and a pressure gauge (looks only).
+          for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+            const clamp = MeshBuilder.CreateBox('cookerClamp', { width: 0.18, height: 0.3, depth: 0.14 }, scene);
+            clamp.position.set(Math.cos(a) * 0.76, -0.05, Math.sin(a) * 0.76);
+            clamp.rotation.y = -a;
+            clamp.material = M.handle;
+            clamp.parent = lid;
+          }
+          const gauge = MeshBuilder.CreateCylinder('cookerGauge', { diameter: 0.32, height: 0.08, tessellation: 12 }, scene);
+          gauge.rotation.x = Math.PI / 2;
+          gauge.position.set(0, h - 0.45, -0.72);
+          gauge.material = M.handle;
+          gauge.parent = node;
         }
         const box = makeBox([x - 0.7, y, z - 0.7], [x + 0.7, y + h + 0.3, z + 0.7]);
         colliders.push(box);
@@ -1013,6 +1055,19 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         body.position.y = 0.06;
         body.material = M.toaster;
         body.parent = pad;
+        if (models) {
+          // A chrome rim and a little lever at the side; it stays flat, so it's still a pad you walk onto (looks only).
+          for (const [w, d, px, pz] of [[1.56, 0.06, 0, 0.75], [1.56, 0.06, 0, -0.75], [0.06, 1.56, 0.75, 0], [0.06, 1.56, -0.75, 0]]) {
+            const rim = MeshBuilder.CreateBox('toasterRim', { width: w, height: 0.15, depth: d }, scene);
+            rim.position.set(px, 0.075, pz);
+            rim.material = M.handle;
+            rim.parent = pad;
+          }
+          const lever = MeshBuilder.CreateBox('toasterLever', { width: 0.12, height: 0.14, depth: 0.3 }, scene);
+          lever.position.set(0.68, 0.2, 0);
+          lever.material = M.cookerLid;
+          lever.parent = pad;
+        }
         const plate = new TransformNode('toasterPlate', scene);
         plate.parent = pad;
         for (const dz of [-0.3, 0.3]) {
@@ -1462,6 +1517,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     level,
     /** The look the kitchen was built in ('models' or 'simple'): it changes on the next level load. */
     look: models ? 'models' : 'simple',
+    /** The level's meshes that can get shadows: floors, shelves, counters and walls (never glows, flames or warnings). */
+    shadowReceivers() {
+      const glows = (m) => {
+        const c = m.material?.emissiveColor;
+        return !!c && c.r + c.g + c.b > 0.01;
+      };
+      return root.getChildMeshes(false).filter((m) => m.material && !glows(m) && !/warn|ring|flame|glow|mist|mark|lane/i.test(m.name));
+    },
     colliders,
     nav,
     ladders,

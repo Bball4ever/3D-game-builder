@@ -258,5 +258,9 @@ export function createPreview(host) {
     get textureCount() {
       return scene.textures.length;
     },
+    /** How many shadow generators the 3D view has (always 0: it never gets shadows). */
+    get shadowCount() {
+      return scene.lights.filter((l) => l.getShadowGenerator?.()).length;
+    },
   };
 }

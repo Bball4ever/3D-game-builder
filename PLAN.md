@@ -103,6 +103,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20-1: ladder controls: grab a ladder only from the floor at its foot, forward climbs up and back climbs down (slows slow it), no key holds you still, side keys do nothing, step off the top the way you face, back at the foot walks off, and a jump or dash lets go (pointing at the ladder you just drop; a dash always uses your air dash). Guns and the smack work on a ladder; melee enemies and shockwaves still reach you low on one, and enemies and bosses see your eyes peeking over an edge. The level checker counts jumping off a ladder across a gap (up to 1.43 m over its top), and the bots hold forward while climbing.
 - Step 22 part 1: a Graphics setting (Models, the default, or Simple) and a Show FPS counter; every enemy and both bosses are built from simple shapes in code with cartoon eyes, angry brows and a frown, merged into instanced meshes (Level 6's enemies need about a sixth as many draw calls as Simple), with hops, squishes, a stretch during each existing warning and a splat on death; looks only (hit boxes and attacks don't change), and switching looks keeps every warning going.
 - Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
+- Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
 
 ## Steps
 
@@ -361,7 +362,7 @@ Rules for all parts:
 - The rolling pin smack gets a real rolling pin.
 - Pickups get models: donuts, ammo, Cherry Bombs, coins, keys and the secret recipe. They still glow or spin so they're easy to spot.
 
-### Step 22 part 3: The kitchen, textures and shadows
+### Step 22 part 3: The kitchen, textures and shadows (done)
 - Kitchen stuff gets models: stoves, ovens, fridges, freezers, counters, shelves, mixers, ladders, toaster pads, pressure cookers and doors.
 - Textures drawn in code on walls, floors and counters, like tile, wood and steel, kept small so they're quick to make.
 - Secret walls still blend in like they do now, with the same subtle hint.
