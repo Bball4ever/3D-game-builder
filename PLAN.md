@@ -105,8 +105,9 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
 - Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
 - Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
-- Step 25 part 1: World 3, Santa's Bakery, after World 2 (old saves that beat World 2 open it), with a `christmas` theme (gingerbread cabinets, red-and-white tiles, a night sky) and looks-only props along the walls, and Level 7 "The Gingerbread Street"; the You Win screen moved to World 3's end.
+- Step 25 part 1: World 3, Santa's Toy Shop, after World 2 (old saves that beat World 2 open it), with a `christmas` theme (red toy shelves, green-and-cream play-mat tiles, a night sky) and looks-only props along the walls (presents, toy soldiers, trees, toy blocks), and Level 7 "The Dollhouse Street"; the You Win screen moved to World 3's end.
 - Step 25 part 2: snow drifts `_` (you and walking enemies slow to 60%, the strongest slow wins) and conveyor belts `< > { }` (3 m/s push only while you stand on one; carries walkers and pickups; enemy paths count snow and belts in their times), with checker rules (no belt off a drop or next to a climb or another hazard; snow 2 cells from ledges and climbs), Builder pieces, a Help page, a Conveyor loop template, number-editor limits, and both in Level 7.
+- Step 25 part 3: cocoa spouts `|` (the elves' hot cocoa machines: 1 s of bubbles, steam and an orange floor ring, then a 2 m column for 25 damage, enemies too; each spout on its own timer; jumpable), with checker rules, Builder piece, Help, number-editor limits, props kept clear of hazards, and Level 8 "The Toy Factory" (belts, 16 spouts, a raised loading dock, a secret stash).
 
 ## Steps
 
@@ -385,16 +386,17 @@ Rules for all parts:
 - Make Christmas and New Year's skins for all of them.
 - Ask me whether skins can also be bought in the shop or used outside the holiday worlds, with options.
 
-### Step 25: Christmas world, "Santa's Bakery"
+### Step 25: Christmas world, "Santa's Toy Shop"
+(Renamed from "Santa's Bakery" on Dec 25 at your request: the world, its look, levels, enemies, guns and boss are toy-shop versions, with general ideas from Prep & Landing: an elf crew prepping houses, a rooftop landing strip with runway lights. No characters or names are copied.)
 World 3, unlocked by beating World 2. Everything in it is new: no skins. It comes in 9 parts (PRs), in order.
-- **25-1 World and theme:** World 3 in the world select, the unlock (old saves that beat World 2 open it), a `christmas` theme (night sky, red-and-white tiles, gingerbread cabinets, snowy tops) with presents, candy canes and little trees as looks-only props, and Level 7 "The Gingerbread Street" from existing pieces.
+- **25-1 World and theme:** World 3 in the world select, the unlock (old saves that beat World 2 open it), a `christmas` theme (night sky, green-and-cream play-mat tiles, red-painted toy shelves, snowy tops) with presents, toy soldiers, little trees and toy blocks as looks-only props, and Level 7 "The Dollhouse Street" from existing pieces.
 - **25-2 Snow drifts and conveyor belts:** snow `_` slows to 60% (the strongest slow wins, for you and enemies); belts `<` `>` `{` `}` push 3 m/s with no speed carried off, and the checker keeps them away from drops, ledges and other hazards.
-- **25-3 Cocoa spouts `|`:** a 1 s bubbling warning and ring, then a 2 m scalding column for 25 damage; staggered timers.
-- **25-4 Gingerbread Runner `A` and Snowdough Thrower `Z`.**
-- **25-5 Candy Cane Twirler `Y` (with a safe hook pull) and Present Mimic `M`.**
-- **25-6 Snowball Cannon and Peppermint Disc Launcher; 25-7 Christmas Cracker Popper** (in the shop once World 3 is unlocked).
-- **25-8 Boss: the Flaming Figgy Pudding `F`** (2,400 health, 60 coins) in Level 9 "Santa's Oven Room", with a flame ring, plum bombs and a rolling charge, each with a clear warning, and a faster phase 2.
-- **25-9 Balance:** Level 8 "The Cookie Factory" and Level 9 finished, par times, secrets, keys, bot runs; marks Step 25 (done).
+- **25-3 Cocoa spouts `|` (the elves' hot cocoa machines):** a 1 s bubbling warning and ring, then a 2 m scalding column for 25 damage; staggered timers. Level 8 "The Toy Factory".
+- **25-4 Wind-up Mouse `A` (sprints, then winds down) and Toy Snowman `Z` (lobs snowballs with a landing ring).**
+- **25-5 Yo-Yo Jester `Y` (spins its yo-yo in a circle; every 3rd spin a safe yank pulls you 2 m) and Present Mimic `M`.**
+- **25-6 Snow Globe Launcher (splash and slow) and Spinning Top Launcher (bounces off walls); 25-7 Confetti Popgun** (in the shop once World 3 is unlocked).
+- **25-8 Boss: the Nutcracker General `F`** (2,400 health, 60 coins) in Level 9 "The Rooftop Landing Strip", with a stomp shockwave ring, walnut cannon shots and a marching charge down a lane lit by the runway lights, each with a clear warning, and a faster phase 2.
+- **25-9 Balance:** Levels 8 and 9 finished, par times, secrets, keys, bot runs; marks Step 25 (done).
 - Every new enemy, gun, hazard and boss is added to the Sandbox and workshops. Reset Progress locks World 3 again.
 
 ### Step 26: New Year's world

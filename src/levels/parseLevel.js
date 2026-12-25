@@ -52,7 +52,7 @@ export const SYMBOLS = {
   H: { cell: 'shelf' },
   X: { cell: 'mixer' },
   U: { cell: 'cooker' },
-  // Step 25 (Santa's Bakery): snow drifts and conveyor belts are floor with an effect.
+  // Step 25 (Santa's Toy Shop): snow drifts and conveyor belts are floor with an effect.
   _: { cell: 'floor', floor: 'snow' },
   '<': { cell: 'floor', floor: 'belt', belt: 'left' },
   '>': { cell: 'floor', floor: 'belt', belt: 'right' },

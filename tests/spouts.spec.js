@@ -1,4 +1,4 @@
-// Step 25 part 3: cocoa spouts '|' and Level 8 "The Cookie Factory".
+// Step 25 part 3: cocoa spouts '|' and Level 8 "The Toy Factory".
 // The timer, the warning before every eruption, the damage (once per
 // eruption, enemies too), jumping over a column, the checker's rules, and
 // the look. Stepped by hand on Level 8, so the numbers are exact.

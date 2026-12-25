@@ -69,7 +69,7 @@ test('sniper and pistol at 60 m; frosting range', async ({ game: p }) => {
   expect((await fireAt(p, 12)).damage).toBe(0); // out of range
 });
 
-test('frost halves an enemy, the fridge halves it, both stack; frost wears off', async ({ game: p }) => {
+test('frost halves an enemy, the fridge halves it, and together the strongest wins (Step 25: slows never stack); frost wears off', async ({ game: p }) => {
   await setUp(p);
   const slow = await p.evaluate(() => {
     const g = window.game;
@@ -113,7 +113,7 @@ test('frost halves an enemy, the fridge halves it, both stack; frost wears off',
     H.tick = realTick;
     return { normal, frosted, fridge, both, at };
   });
-  expect(slow).toEqual({ normal: 3.5, frosted: 1.75, fridge: 1.75, both: 0.88, at: [0.98, 0] });
+  expect(slow).toEqual({ normal: 3.5, frosted: 1.75, fridge: 1.75, both: 1.75, at: [0.98, 0] });
 });
 
 test('frosting spray, ammo pickups, and frost on the boss', async ({ game: p }) => {
