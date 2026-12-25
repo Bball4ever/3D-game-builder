@@ -3,14 +3,21 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { CONFIG } from '../config.js';
 import { gunStats } from './shop.js';
+import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
+import { lookMaterial } from './looks/build.js';
+import { buildBossModel as buildMerged } from './bosses/bossModel.js';
+import { GUN_RECIPES, GUN_COLORS, mittRecipe, PIN_RECIPE } from './looks/gunRecipes.js';
 
 const G = CONFIG.guns;
 const REST = new Vector3(0.2, -0.19, 0.5); // view-model position relative to the camera
 const SCOPED = new Vector3(...CONFIG.scope.center); // where it moves while scoped
 const IMPACT_TIME = 0.08;
+const LK = CONFIG.looks;
+/** Guns held with both hands in the Models look (a left oven mitt holds the front). */
+const TWO_HANDED = new Set(['shotgun', 'baguette', 'sniper', 'mortar', 'zapper', 'gumdrop']);
 
 function material(scene, name, color, emissive = false) {
   const mat = new StandardMaterial(name, scene);
@@ -228,14 +235,19 @@ function makeShape(scene, [shape, opts]) {
  * Every mesh and the one flash light are created once and reused.
  */
 export function createGuns(scene, camera) {
+  // Each gun has one root (`gun_<id>`) that moves and shows or hides it, with
+  // its Simple look and (for the guns you carry, in Models) its Models look
+  // under it; only one of the two shows.
   const models = {};
   for (const [id, def] of Object.entries(gunModels(scene))) {
     const root = new TransformNode(`gun_${id}`, scene);
     root.parent = camera;
     root.position.copyFrom(REST);
+    const simple = new TransformNode(`gun_${id}_simple`, scene);
+    simple.parent = root;
     for (const [shape, pos, mat, rot] of def.parts) {
       const mesh = makeShape(scene, shape);
-      mesh.parent = root;
+      mesh.parent = simple;
       mesh.position.set(...pos);
       if (rot) mesh.rotation.set(...rot);
       mesh.material = mat;
@@ -243,8 +255,86 @@ export function createGuns(scene, camera) {
       mesh.isPickable = false;
     }
     root.setEnabled(false);
-    models[id] = { root, muzzle: def.muzzle };
+    models[id] = { root, simple, simpleMuzzle: def.muzzle, muzzle: def.muzzle, look: null };
   }
+
+  // --- The Models look (Step 22 part 2): guns, oven mitts, the rolling pin ---
+  const lookMat = lookMaterial(scene);
+  const failed = new Set(); // guns (or 'mitt', 'pin') whose model wouldn't build: Simple
+  const forceFail = new Set(); // (tests: make a model fail to build)
+  const wantModels = () => getGraphics() === 'models';
+  const frontLayer = (made) => {
+    for (const m of made.meshes) {
+      m.renderingGroupId = 1; // drawn over the world so it never clips into walls
+      m.isPickable = false;
+    }
+    return made;
+  };
+  /** Build one model from a recipe under a new node (throws if it fails). */
+  function buildLook(name, recipe, parent) {
+    if (forceFail.has(name)) throw new Error('forced to fail (test)');
+    const node = new TransformNode(`${name}_models`, scene);
+    node.parent = parent;
+    try {
+      const made = frontLayer(buildMerged(scene, name, { ...recipe, colors: { ...GUN_COLORS, ...recipe.colors } }, node, { look: lookMat }));
+      return { node, ...made };
+    } catch (err) {
+      node.dispose();
+      throw err;
+    }
+  }
+  function tryBuild(key, make) {
+    if (failed.has(key)) return null;
+    try {
+      return make();
+    } catch (err) {
+      failed.add(key);
+      console.warn(`Doughm: the ${key} model didn't build, so it uses the simple look.`, err);
+      return null;
+    }
+  }
+  /** A gun's Models look, built if it isn't yet. */
+  function ensureGun(id) {
+    const model = models[id];
+    if (model.look) return model.look;
+    const r = GUN_RECIPES[id];
+    const look = r && tryBuild(id, () => buildLook(`gun_${id}`, r, model.root));
+    if (!look) return null;
+    look.muzzle = r.muzzle;
+    look.grip = r.grip;
+    look.front = TWO_HANDED.has(id) ? r.front : null;
+    model.look = look;
+    return look;
+  }
+  function dropGun(id) {
+    const model = models[id];
+    if (!model.look) return;
+    model.look.node.dispose();
+    model.look = null;
+  }
+  // The oven mitts sit on a "hand" node that copies the gun's pose, so they
+  // stay when the gun hides (every croissant is out: an empty mitt).
+  const hand = new TransformNode('mitts', scene);
+  hand.parent = camera;
+  let mitts = null; // { right, left } looks
+  function ensureMitts() {
+    if (mitts) return mitts;
+    const r = tryBuild('mitt', () => buildLook('mittRight', mittRecipe(1), hand));
+    const l = r && tryBuild('mitt', () => buildLook('mittLeft', mittRecipe(-1), hand));
+    if (!r || !l) {
+      r?.node.dispose();
+      return null;
+    }
+    mitts = { right: r, left: l };
+    return mitts;
+  }
+  function dropMitts() {
+    if (!mitts) return;
+    mitts.right.node.dispose();
+    mitts.left.node.dispose();
+    mitts = null;
+  }
+  let fireMotion = 0; // seconds of "firing" left, for the whisk spin and the frosting squeeze
 
   // Muzzle flash: one glowing shape and one light, moved to the gun in hand.
   const flash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.08, segments: 6 }, scene);
@@ -282,6 +372,9 @@ export function createGuns(scene, camera) {
   // The rolling pin: a wooden roller with a handle each side, swung in from the lower right.
   const pin = new TransformNode('rollingPin', scene);
   pin.parent = camera;
+  const pinSimple = new TransformNode('rollingPin_simple', scene);
+  pinSimple.parent = pin;
+  let pinLook = null;
   const wood = material(scene, 'pinWood', [0.86, 0.66, 0.42]);
   const dark = material(scene, 'pinHandle', [0.55, 0.35, 0.2]);
   for (const [d, h, y, mat] of [
@@ -290,7 +383,7 @@ export function createGuns(scene, camera) {
     [0.035, 0.1, -0.21, dark],
   ]) {
     const part = MeshBuilder.CreateCylinder('pinPart', { diameter: d, height: h, tessellation: 12 }, scene);
-    part.parent = pin;
+    part.parent = pinSimple;
     part.position.y = y;
     part.material = mat;
     part.renderingGroupId = 1;
@@ -306,6 +399,80 @@ export function createGuns(scene, camera) {
     const t = 1 - swingLeft / SW.swingTime; // 0..1
     pin.position.set(0.35 - t * 0.45, 0.05 - t * 0.25, 0.55);
     pin.rotation.set(0.3, 0, -0.6 + t * 1.6);
+  }
+
+  /** Use the current Graphics look: build what Models needs for the guns you carry, free the rest. */
+  function applyLooks() {
+    const on = wantModels();
+    const ids = new Set(carried.map((g) => g.id));
+    for (const id of Object.keys(models)) {
+      const look = on && ids.has(id) ? ensureGun(id) : (dropGun(id), null);
+      const model = models[id];
+      model.simple.setEnabled(!look);
+      model.muzzle = look ? look.muzzle : model.simpleMuzzle;
+    }
+    if (on) {
+      ensureMitts();
+      pinLook ??= tryBuild('pin', () => buildLook('rollingPin', PIN_RECIPE, pin));
+    } else {
+      dropMitts();
+      pinLook?.node.dispose();
+      pinLook = null;
+    }
+    pinSimple.setEnabled(!pinLook);
+    showActive();
+    pose();
+    posePin();
+  }
+  let lastGraphics = getGraphics();
+  onSettingsChange(() => {
+    if (getGraphics() === lastGraphics) return;
+    lastGraphics = getGraphics();
+    applyLooks();
+  });
+
+  /** Where the mitts go this frame: on the gun in hand (the right one moves to the rolling pin during a smack). */
+  function poseMitts() {
+    if (!mitts) return;
+    const model = models[carried[activeIndex]?.id];
+    const look = model?.look;
+    const on = !!look && visible && !hiddenByScope();
+    const pinHeld = swingLeft > 0 && visible && !!pinLook;
+    // Right mitt: on the pin's handle while swinging, else on the gun's grip.
+    const R = mitts.right.node;
+    if (pinHeld) {
+      if (R.parent !== pin) R.parent = pin;
+      R.position.set(...PIN_RECIPE.grip);
+      R.rotation.set(-Math.PI / 2, 0, 0);
+      R.setEnabled(true);
+    } else {
+      if (R.parent !== hand) R.parent = hand;
+      R.setEnabled(on);
+      if (on) {
+        R.position.set(...look.grip);
+        R.rotation.set(0, 0, 0);
+      }
+    }
+    const L = mitts.left.node;
+    L.setEnabled(on && !!look.front && !pinHeld);
+    if (L.isEnabled()) L.position.set(...look.front);
+    if (model) {
+      hand.position.copyFrom(model.root.position);
+      hand.rotation.copyFrom(model.root.rotation);
+    }
+  }
+
+  /** The whisk spins and the frosting bag squeezes while you fire. */
+  function fireMotions(dt) {
+    fireMotion = Math.max(0, fireMotion - dt);
+    const look = models[carried[activeIndex]?.id]?.look;
+    if (!look) return;
+    const on = fireMotion > 0;
+    if (look.nodes.spin && on) look.nodes.spin.rotation.z += LK.whiskSpin * dt;
+    if (look.nodes.bag) {
+      const k = on ? LK.frostingSqueeze : 0;
+      look.nodes.bag.scaling.set(1 + k / 2, 1 + k / 2, 1 - k);
+    }
   }
 
   /** Scope guns with an overlay hide their model once mostly scoped in. */
@@ -401,7 +568,7 @@ export function createGuns(scene, camera) {
         });
       activeIndex = 0;
       reset();
-      showActive();
+      applyLooks();
     },
     /** After a free upgrade mid-level: new numbers for the guns you carry (a bigger magazine tops up by the difference). */
     refreshStats() {
@@ -455,6 +622,7 @@ export function createGuns(scene, camera) {
           shotBuffer = 0;
           cooldown = gun.stats.fireInterval;
           flashTimer = G.flashTime;
+          fireMotion = LK.fireMotionTime;
           recoil = 1;
           // The last shot in the magazine starts a reload on its own.
           if (gun.mag === 0 && canReload(gun)) startReload(gun);
@@ -482,6 +650,8 @@ export function createGuns(scene, camera) {
       recoil = Math.max(0, recoil - dt * 8);
       pose();
       posePin();
+      fireMotions(dt);
+      poseMitts();
       return fired;
     },
     /** How far scoped in (0..1): the gun slides to the middle of the view. */
@@ -582,6 +752,30 @@ export function createGuns(scene, camera) {
       visible = v;
       showActive();
       posePin();
+      poseMitts();
+    },
+    /** The Models look's parts (for tests): each gun's look, the mitts, the pin, and making builds fail. */
+    looks: {
+      models,
+      get mitts() {
+        return mitts;
+      },
+      get pin() {
+        return pinLook;
+      },
+      hand,
+      pinNode: pin,
+      forceFail,
+      failed,
+      twoHanded: TWO_HANDED,
+      apply: applyLooks,
+      /** Where a world point lands on screen, 0..1 across and down. */
+      toScreen([x, y, z]) {
+        const w = scene.getEngine().getRenderWidth();
+        const h = scene.getEngine().getRenderHeight();
+        const v = Vector3.Project(new Vector3(x, y, z), Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
+        return [v.x / w, v.y / h];
+      },
     },
   };
 }
