@@ -62,11 +62,17 @@ const menu = createMenu(canvas, {
   },
   onCustomAgain: () => {
     const c = game.lvl.custom;
-    if (c) playCustom(c.level, { source: c.source, id: c.id });
+    if (c?.source === 'sandbox') menu.startCustom(() => game.startSandbox(), { pick: false }); // the Sandbox picks its guns in its own menu
+    else if (c) playCustom(c.level, { source: c.source, id: c.id });
   },
   onCustomCancel: () => builder.openMenu(),
   // Main Menu in the middle of a level: start it over (a custom level: back to your place in the main game).
   onLeaveLevel: () => (game.lvl.custom ? game.leaveCustom() : game.nextLevel()),
+  onStartSandbox: () => {
+    game.leaveCustom();
+    game.startSandbox();
+  },
+  getSandbox: () => game?.sandbox ?? null,
 });
 game = createGame({ scene, input, hud, menu });
 builder = createBuilder({

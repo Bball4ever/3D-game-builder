@@ -89,6 +89,7 @@ export function onShopChange(fn) {
 export const ownsGun = (id) => state.guns.includes(id);
 export const ownedGuns = () => [...state.guns];
 const gunLevel = (gunId, stat) => state.gunUpgrades[gunId]?.[stat] ?? 0;
+const savedGunLevel = gunLevel;
 
 /**
  * Shop items are strings:
@@ -193,10 +194,12 @@ export function magSize(mag, level) {
  * A gun's numbers after upgrades: `mag` (shots per magazine), `reserve` (spare
  * ammo, null = unlimited) and `reloadTime`.
  */
-export function gunStats(gunId) {
+export function gunStats(gunId, { upgrades = true } = {}) {
   const base = G[gunId];
+  // The Sandbox carries any gun with no upgrades.
+  const gunLevel = upgrades ? savedGunLevel : () => 0;
   const ammoLevel = gunLevel(gunId, 'ammo');
-  if (base.returns) return returnerStats(gunId, base, ammoLevel);
+  if (base.returns) return returnerStats(gunId, base, ammoLevel, gunLevel);
   return {
     ...base,
     id: gunId,
@@ -214,7 +217,7 @@ export function gunStats(gunId) {
  * own. Fire rate makes it fly faster (the time between throws stays), Ammo
  * gives a second one and then more range, Reload shortens the catch time.
  */
-function returnerStats(gunId, base, ammoLevel) {
+function returnerStats(gunId, base, ammoLevel, gunLevel) {
   return {
     ...base,
     id: gunId,

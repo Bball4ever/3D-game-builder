@@ -35,6 +35,7 @@ test('with no coins every item is too expensive', async ({ game: p }) => {
 });
 
 test('buying guns, upgrades, health and armor; the gun pick; switching; saving; reset', async ({ game: p }) => {
+  test.setTimeout(240_000); // (a long trip through several level starts: GitHub's CPU-only graphics take up to ~20 s each)
   await p.evaluate(() => localStorage.setItem('3dgb.settings.v1', JSON.stringify({ bindings: { jump: 'KeyJ' }, sensitivity: 2 })));
   await openShop(p, 200);
   const coins = () => p.textContent('#shopCoins');

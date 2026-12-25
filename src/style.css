@@ -373,3 +373,10 @@ label.check.off { opacity: 0.45; cursor: default; }
 
 /* The smack pill when it has no key: a warning to set one in Settings. */
 #smackBox.unbound #smackText { color: #ffb37a; min-width: 0; }
+
+/* Sandbox menu (Step 23 part 1a) */
+#sandboxPanel .sb-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; text-align: left; }
+#sandboxPanel .sb-label { width: 56px; font-weight: 600; }
+#sandboxPanel .sb-row .hint { margin: 0; }
+#sandboxPanel input[type='number'] { width: 52px; }
+#sandboxPanel label.check { margin-top: 0; }

@@ -37,7 +37,7 @@ const farm = (p) => p.evaluate(() => {
 });
 
 test("Zane's Levels pay: drops, keeping them when you die, and the par bonus", async ({ game: p }) => {
-  expect(CONFIG.customCoins).toEqual({ zane: true, mine: false });
+  expect(CONFIG.customCoins).toEqual({ zane: true, mine: false, sandbox: false });
   const progress0 = await p.evaluate(() => JSON.stringify(window.game.progress ?? null));
   await playFrom(p, '#bZaneList', ZANE);
   expect(await p.evaluate(() => window.game.lvl.custom.source)).toBe('zane');

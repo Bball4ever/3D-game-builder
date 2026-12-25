@@ -278,7 +278,14 @@ export const CONFIG = {
   // by where you started them. Zane's Levels come from the repo and can't be
   // edited in the game, so they can't be farmed; levels you build can.
   // (Secret stash coin piles and gifts stay main-levels-only.)
-  customCoins: { zane: true, mine: false },
+  customCoins: { zane: true, mine: false, sandbox: false }, // the Sandbox never pays
+
+  // Sandbox (Step 23 part 1a): the test kitchen, src/levels/sandbox.txt.
+  sandbox: {
+    maxSpawn: 10, // enemies at a time from the Sandbox menu
+    spawnDistance: 6, // m in front of you
+    refillBombs: 3, // Refill gives you this many Cherry Bombs
+  },
 
   levelLimits: {
     // No limits on how many of each enemy a level has; only these.
@@ -334,6 +341,9 @@ export const CONFIG = {
     killMarkerTime: 0.3,
     damageMarkerTime: 1,
     bannerTime: 2,
+    // If a mouse lock asked for by a Play button hasn't come (or failed) after this
+    // many seconds, the "click to play" hint shows, so a click is never just dead.
+    lockWaitTime: 1.5,
   },
 
   // Every gun. You fire what's in the magazine (`mag`), then reload from the
