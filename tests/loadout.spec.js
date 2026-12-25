@@ -33,6 +33,7 @@ async function finish(p) {
 }
 
 test('the pick shows at every level start, and the guns you pick are the ones you carry', async ({ game: p }) => {
+  test.setTimeout(240_000); // (a long trip through several level starts: GitHub's CPU-only graphics take up to ~20 s each)
   await withShop(p, THREE);
   // Clicking the dim background on the Main Menu plays too: the pick comes first.
   await p.mouse.click(5, 5);
