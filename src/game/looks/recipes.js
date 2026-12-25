@@ -1,0 +1,176 @@
+// Step 22: what each enemy's model is made of (see build.js). Every part is
+// placed from the enemy's feet (y up, +z its front). Each model fits its hit
+// box (a test checks), so what you see is what you hit.
+//
+// A recipe: parts (shape, size, pos, rot, scale, slot, node), colors (the
+// color table that fills the slots; a holiday skin can swap it), nodes (the
+// moving parts the warnings turn, like the Stale Loaf's tilt), an "own"
+// color for parts whose color changes per enemy, and a hat spot (Step 24).
+import { faceParts } from './build.js';
+
+const PI = Math.PI;
+
+const moldyDough = {
+  colors: { dough: [0.92, 0.83, 0.64], mold: [0.5, 0.62, 0.42], moldDark: [0.36, 0.48, 0.3] },
+  parts: [
+    { shape: 'sphere', size: [1.12, 0.98, 1.12], pos: [0, 0.52, 0], slot: 'dough', tess: 16 },
+    // Lumps: it's a lumpy dough ball.
+    { shape: 'sphere', size: [0.45], pos: [0.36, 0.4, 0.18], slot: 'dough' },
+    { shape: 'sphere', size: [0.42], pos: [-0.38, 0.36, 0.12], slot: 'dough' },
+    { shape: 'sphere', size: [0.4], pos: [0.18, 0.74, -0.3], slot: 'dough' },
+    { shape: 'sphere', size: [0.38], pos: [-0.24, 0.78, -0.2], slot: 'dough' },
+    { shape: 'sphere', size: [0.42, 0.34, 0.42], pos: [0, 0.98, 0], slot: 'dough' },
+    // Gray-green mold spots (sides, back and top: the face stays clear).
+    { shape: 'sphere', size: [0.3, 0.2, 0.3], pos: [0.44, 0.62, -0.18], slot: 'mold', tess: 8 },
+    { shape: 'sphere', size: [0.24, 0.16, 0.24], pos: [-0.46, 0.55, -0.12], slot: 'moldDark', tess: 8 },
+    { shape: 'sphere', size: [0.28, 0.16, 0.28], pos: [0.1, 1.06, -0.12], slot: 'mold', tess: 8 },
+    { shape: 'sphere', size: [0.22, 0.14, 0.22], pos: [-0.18, 0.36, -0.46], slot: 'moldDark', tess: 8 },
+    { shape: 'sphere', size: [0.2, 0.14, 0.2], pos: [0.3, 0.3, 0.42], slot: 'mold', tess: 8 },
+    ...faceParts({ at: [0, 0.66, 0.53], s: 0.5 }),
+  ],
+  hat: [0, 1.15, 0],
+};
+
+const crumbSpitter = {
+  colors: { crust: [0.8, 0.52, 0.22], crustDark: [0.6, 0.36, 0.13], crustTop: [0.88, 0.64, 0.32], mouthIn: [0.2, 0.1, 0.06] },
+  parts: [
+    // An upright crusty bread roll.
+    { shape: 'cylinder', size: [0.82, 1.1, 0.86], pos: [0, 0.6, 0], slot: 'crust', tess: 16 },
+    { shape: 'sphere', size: [0.86, 0.78, 0.86], pos: [0, 1.15, 0], slot: 'crustTop', tess: 16 },
+    { shape: 'cylinder', size: [0.82, 0.1, 0.8], pos: [0, 0.05, 0], slot: 'crustDark', tess: 16 },
+    { shape: 'torus', size: [0.86, 0.06], pos: [0, 0.45, 0], slot: 'crustDark', tess: 16 },
+    { shape: 'torus', size: [0.86, 0.06], pos: [0, 0.8, 0], slot: 'crustDark', tess: 16 },
+    // Its round "O" mouth, where the crumbs come out (CONFIG.crumbSpitter.mouthHeight).
+    { shape: 'cylinder', size: [0.2, 0.08, 0.2], pos: [0, 1.2, 0.4], rot: [PI / 2, 0, 0], slot: 'mouthIn', tess: 10 },
+    ...faceParts({ at: [0, 1.38, 0.34], s: 0.42, mouth: 'o', mouthDrop: 0.43, mouthZ: 0.42 }),
+  ],
+  hat: [0, 1.54, 0],
+};
+
+const yeastBomb = {
+  colors: {},
+  ownColor: [0.97, 0.93, 0.82], // the same pale as the simple look: it turns pink as it swells
+  parts: [
+    { shape: 'sphere', size: [0.92, 0.85, 0.92], pos: [0, 0.45, 0], slot: 'own', tess: 16 },
+    { shape: 'sphere', size: [0.26], pos: [0.15, 0.8, 0.1], slot: 'own' },
+    { shape: 'sphere', size: [0.22], pos: [-0.2, 0.78, -0.05], slot: 'own' },
+    { shape: 'sphere', size: [0.2], pos: [0.02, 0.84, -0.22], slot: 'own' },
+    { shape: 'sphere', size: [0.16], pos: [-0.3, 0.62, 0.22], slot: 'own' },
+    // A twisted dough knot on top.
+    { shape: 'torus', size: [0.22, 0.08], pos: [0, 0.92, 0], rot: [0.5, 0, 0.3], slot: 'own', tess: 12 },
+    { shape: 'torus', size: [0.18, 0.07], pos: [0, 0.93, 0], rot: [-0.4, 0, -0.5], slot: 'own', tess: 12 },
+    ...faceParts({ at: [0, 0.48, 0.43], s: 0.44 }),
+  ],
+  hat: [0, 1, 0],
+};
+
+const LOAF_Z = 0.96; // the tilt's pivot sits at its back edge (like the simple look)
+const staleLoaf = {
+  colors: { crust: [0.55, 0.33, 0.14], top: [0.62, 0.38, 0.16], score: [0.86, 0.72, 0.5], crack: [0.3, 0.17, 0.06] },
+  nodes: { tilt: { pos: [0, 0, -LOAF_Z] } },
+  parts: [
+    { shape: 'box', size: [1.5, 0.8, 1.5], pos: [0, 0.4, LOAF_Z], slot: 'crust', node: 'tilt' },
+    // The rounded top along its length.
+    { shape: 'cylinder', size: [1.5, 1.5, 1.5], scale: [1, 1, 0.55], rot: [PI / 2, 0, 0], pos: [0, 0.8, LOAF_Z], slot: 'top', node: 'tilt', tess: 18 },
+    // Score marks across the top.
+    ...[-0.42, 0, 0.42].map((z) => ({ shape: 'box', size: [0.85, 0.06, 0.13], pos: [0, 1.2, LOAF_Z + z], rot: [0, 0.5, 0], slot: 'score', node: 'tilt' })),
+    // A cracked, dry crust: dark cracks down its sides.
+    ...[
+      [0.76, 0.5, -0.4, 0.3],
+      [0.76, 0.35, 0.3, -0.4],
+      [-0.76, 0.45, 0.1, 0.5],
+      [-0.76, 0.3, -0.45, -0.2],
+    ].map(([x, y, z, r]) => ({ shape: 'box', size: [0.03, 0.38, 0.05], pos: [x, y, LOAF_Z + z], rot: [r, 0, 0], slot: 'crack', node: 'tilt' })),
+    ...faceParts({ node: 'tilt', at: [0, 0.56, LOAF_Z + 0.76], s: 0.56 }),
+  ],
+  hat: [0, 1.25, 0],
+};
+
+const SPRINKLE_COLORS = [
+  [1, 0.4, 0.65],
+  [0.36, 0.66, 1],
+  [1, 0.88, 0.26],
+  [0.46, 0.92, 0.46],
+  [1, 1, 1],
+];
+const sprinkle = {
+  colors: { candy: SPRINKLE_COLORS[0] },
+  variants: SPRINKLE_COLORS.map((candy) => ({ candy })), // 5 colors, like the simple look
+  parts: [
+    { shape: 'capsule', size: [0.17, 0.44], rot: [0, 0, PI / 2], pos: [0, 0.19, 0], slot: 'candy', tess: 10 },
+    ...faceParts({ at: [0, 0.22, 0.14], s: 0.18 }),
+  ],
+  hat: [0, 0.36, 0],
+};
+
+const creamPuff = {
+  colors: { puff: [0.93, 0.78, 0.52], puffDark: [0.82, 0.62, 0.36], cream: [1, 0.98, 0.94] },
+  parts: [
+    { shape: 'sphere', size: [1, 0.6, 1], pos: [0, 0.38, 0], slot: 'puff', tess: 16 },
+    // Puffy pastry bumps around it.
+    ...[0, 1, 2, 3].map((i) => {
+      const a = PI / 4 + (i * PI) / 2;
+      return { shape: 'sphere', size: [0.36, 0.3, 0.36], pos: [Math.sin(a) * 0.32, 0.34, Math.cos(a) * 0.32], slot: 'puffDark' };
+    }),
+    // The cream: a ring and a swirl on top.
+    { shape: 'torus', size: [0.62, 0.14], pos: [0, 0.66, 0], slot: 'cream', tess: 14 },
+    { shape: 'cylinder', size: [0.55, 0.3, 0], pos: [0, 0.8, 0], slot: 'cream', tess: 10 },
+    ...faceParts({ at: [0, 0.42, 0.47], s: 0.4 }),
+  ],
+  hat: [0, 0.95, 0],
+};
+
+const pretzelRoller = {
+  colors: { salt: [1, 1, 1] },
+  ownColor: [0.62, 0.33, 0.1], // its own material, so it can glow orange as it coils
+  // A wheel standing on its edge that spins forward as it rolls.
+  nodes: { wheel: { pos: [0, 0.55, 0] } },
+  parts: [
+    // A fat twisted ring (its hole faces the sides)...
+    { shape: 'torus', size: [0.78, 0.3], scale: [1, 3, 1], rot: [0, 0, PI / 2], slot: 'own', node: 'wheel', tess: 20 },
+    // ...and two crossing twists.
+    ...[0.6, -0.6].map((a) => ({ shape: 'cylinder', size: [0.2, 0.78], scale: [3, 1, 1], rot: [a, 0, 0], slot: 'own', node: 'wheel', tess: 8 })),
+    // Salt crystals.
+    ...[
+      [0.46, 0.33, 0.1],
+      [0.46, -0.22, 0.3],
+      [0.46, 0.05, -0.36],
+      [-0.46, 0.25, -0.2],
+      [-0.46, -0.3, 0.05],
+      [0.2, 0.52, 0.08],
+      [-0.15, -0.5, -0.12],
+    ].map((pos) => ({ shape: 'box', size: [0.09, 0.09, 0.09], pos, rot: [0.5, 0.5, 0], slot: 'salt', node: 'wheel' })),
+    // Its face stays put while the wheel spins under it.
+    ...faceParts({ at: [0, 0.6, 0.55], s: 0.48 }),
+  ],
+  hat: [0, 1.1, 0],
+};
+
+const SHIELD_Y = 1.18; // the shield's hinge: under the face, so its eyes peek over
+const waffleGuard = {
+  colors: {
+    pancake: [0.95, 0.8, 0.5],
+    pancakeDark: [0.84, 0.62, 0.32],
+    butter: [1, 0.92, 0.5],
+    arm: [0.92, 0.75, 0.45],
+    waffle: [0.88, 0.62, 0.26],
+    waffleDark: [0.62, 0.38, 0.12],
+  },
+  nodes: { shield: { pos: [0, SHIELD_Y, 0.62] } },
+  parts: [
+    // A short stack of pancakes...
+    ...[0, 1, 2, 3, 4, 5].map((i) => ({ shape: 'cylinder', size: [1, 0.24, 0.98], pos: [0, 0.12 + i * 0.25, 0], slot: i % 2 ? 'pancakeDark' : 'pancake', tess: 18 })),
+    { shape: 'box', size: [0.3, 0.1, 0.3], pos: [0, 1.5, 0], rot: [0, 0.4, 0], slot: 'butter' },
+    // ...with arms reaching forward to hold the shield.
+    ...[-1, 1].map((side) => ({ shape: 'cylinder', size: [0.14, 0.42], rot: [PI / 2, 0, 0], pos: [side * 0.42, 0.75, 0.38], slot: 'arm', tess: 8 })),
+    // The waffle shield, hinged at its top: a grid of ridges.
+    { shape: 'box', size: [1.3, 1.0, 0.12], pos: [0, -0.5, 0], slot: 'waffle', node: 'shield' },
+    ...[-1, 0, 1].map((i) => ({ shape: 'box', size: [1.3, 0.05, 0.18], pos: [0, -0.5 + i * 0.27, 0], slot: 'waffleDark', node: 'shield' })),
+    ...[-1.5, -0.5, 0.5, 1.5].map((i) => ({ shape: 'box', size: [0.05, 1.0, 0.18], pos: [i * 0.3, -0.5, 0], slot: 'waffleDark', node: 'shield' })),
+    ...faceParts({ at: [0, 1.36, 0.5], s: 0.36 }),
+  ],
+  hat: [0, 1.56, 0],
+};
+
+/** The recipes there are so far (Step 22 part 1a: the first 8 enemies). */
+export const RECIPES = { moldyDough, crumbSpitter, yeastBomb, staleLoaf, sprinkle, creamPuff, pretzelRoller, waffleGuard };

@@ -1049,6 +1049,27 @@ export const CONFIG = {
     summonChance: 0.2,
   },
 
+  // Step 22: how enemies look in the Models graphics setting (looks only:
+  // hit boxes, speeds and attacks don't change).
+  looks: {
+    fpsEvery: 0.5, // s between updates of the Show FPS number
+    hopHeight: 0.08, // m: walking enemies bounce this high...
+    hopEvery: 0.9, // ...once per this many m walked
+    hopSquash: 0.08, // and squash this much (8%) as they land
+    squishTall: 0.75, // a hit squishes it to 75% tall...
+    squishWide: 1.15, // ...and 115% wide...
+    squishTime: 0.15, // ...for this long (a new hit restarts it; it never adds)
+    stretchTall: 1.15, // before an attack (during its existing warning): 115% tall...
+    stretchWide: 0.92, // ...92% wide...
+    stretchLean: 10, // ...leaning back this many degrees
+    biteTell: 0.25, // s before a Moldy Dough's or sprinkle's bite that it stretches
+    splatTall: 0.2, // dying: it flattens to 20% tall...
+    splatWide: 1.4, // ...and spreads to 140% wide...
+    splatTime: 0.2, // ...over this long, then goes away
+    maxSplats: 12, // dying models playing at once, at most (the oldest goes first)
+    flash: 2.4, // a hit flash brightens a model's colors this much
+  },
+
   crumb: {
     speed: 8, // slower than the player, so you can strafe out of the way
     damage: 10,

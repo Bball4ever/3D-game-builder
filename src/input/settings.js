@@ -8,6 +8,7 @@ import {
 } from './actions.js';
 
 const STORAGE_KEY = '3dgb.settings.v1';
+export const GRAPHICS_MODES = ['models', 'simple'];
 const listeners = new Set();
 
 function defaults() {
@@ -16,6 +17,8 @@ function defaults() {
     sensitivity: DEFAULT_SENSITIVITY,
     scopeMode: 'hold',
     showStats: false, // health bars and damage numbers
+    graphics: 'models', // 'models' (built-in-code models) or 'simple' (plain shapes)
+    showFps: false,
   };
 }
 
@@ -43,6 +46,8 @@ function load() {
       if (saved.sensitivity !== undefined) state.sensitivity = clampSensitivity(saved.sensitivity);
       if (SCOPE_MODES.includes(saved.scopeMode)) state.scopeMode = saved.scopeMode;
       if (typeof saved.showStats === 'boolean') state.showStats = saved.showStats;
+      if (GRAPHICS_MODES.includes(saved.graphics)) state.graphics = saved.graphics;
+      if (typeof saved.showFps === 'boolean') state.showFps = saved.showFps;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to defaults.
@@ -105,6 +110,27 @@ export function getShowStats() {
 
 export function setShowStats(on) {
   state.showStats = !!on;
+  save();
+}
+
+/** Graphics: 'models' (enemies built from many shapes, with faces and motion) or 'simple'. */
+export function getGraphics() {
+  return state.graphics;
+}
+
+export function setGraphics(mode) {
+  if (!GRAPHICS_MODES.includes(mode) || mode === state.graphics) return;
+  state.graphics = mode;
+  save();
+}
+
+/** Show FPS: a frames-per-second number under the coins. */
+export function getShowFps() {
+  return state.showFps;
+}
+
+export function setShowFps(on) {
+  state.showFps = !!on;
   save();
 }
 

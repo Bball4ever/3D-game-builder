@@ -13,6 +13,10 @@ import {
   setScopeMode,
   getShowStats,
   setShowStats,
+  getGraphics,
+  setGraphics,
+  getShowFps,
+  setShowFps,
   onChange,
   rebind,
   resetDefaults,
@@ -849,13 +853,17 @@ export function createMenu(
     sliderValue.textContent = `${Number(getSensitivity()).toFixed(1)}×`;
     $('scopeMode').value = getScopeMode();
     $('showStats').checked = getShowStats();
+    $('graphicsMode').value = getGraphics();
+    $('showFps').checked = getShowFps();
   }
   $('scopeMode').addEventListener('change', (e) => setScopeMode(e.target.value));
   $('showStats').addEventListener('change', (e) => setShowStats(e.target.checked));
+  $('graphicsMode').addEventListener('change', (e) => setGraphics(e.target.value));
+  $('showFps').addEventListener('change', (e) => setShowFps(e.target.checked));
 
   $('resetBtn').addEventListener('click', () => {
     resetDefaults();
-    bindingMessage.textContent = 'Controls reset to defaults.';
+    bindingMessage.textContent = 'Settings reset to defaults.';
   });
 
   function renderAll() {

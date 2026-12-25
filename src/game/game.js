@@ -291,7 +291,7 @@ export function createGame({ scene, input, hud, menu }) {
     const blocked = enemies.shieldBlocks(enemy, shot.dir);
     if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
     const share = blocked ? enemy.cfg.shieldShare : 1;
-    const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k * share, stats.id, { point, center: aim.center && !blocked });
+    const killed = damageEnemy(enemy, stats.damage * falloff(stats, shot.traveled) * aim.k * share, stats.id, { point, center: aim.center && !blocked, blocked });
     stepHits.hit = true;
     stepHits.center ||= aim.center;
     stepHits.killed ||= killed;
@@ -390,7 +390,7 @@ export function createGame({ scene, input, hud, menu }) {
     }
     const blocked = enemies.shieldBlocks(ref, dir);
     if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
-    const killed = damageEnemy(ref, amount * (blocked ? ref.cfg.shieldShare : 1), gunId, { point });
+    const killed = damageEnemy(ref, amount * (blocked ? ref.cfg.shieldShare : 1), gunId, { point, blocked });
     stepHits.hit = true;
     stepHits.killed ||= killed;
   }
@@ -577,7 +577,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Damage an enemy with a gun; a kill leaves that gun's kill splat. Returns true on a kill. */
   function damageEnemy(e, amount, gunId, info = {}) {
     const before = e.health;
-    const killed = enemies.damage(e, amount);
+    const killed = enemies.damage(e, amount, { blocked: info.blocked });
     if (killed) killSplat(e, gunId);
     // Show stats: a damage number (orange for hazards) and a health bar from now on.
     // (Only what it really took: a Fortune Cookie stops at half health until it cracks.)
@@ -932,6 +932,7 @@ export function createGame({ scene, input, hud, menu }) {
     built.recipe.setLocked(boss.alive());
     lvl.toasterCooldown = 0;
     enemies.setLevel(built.colliders, lvl.flow, built.wallHeight, built);
+    enemies.prepareLooks(level().things.map((t) => (t.type === 'sprinkleSwarm' ? 'sprinkle' : t.type)));
     crumbs.setColliders(built.colliders);
     rockets.setColliders(built.colliders);
     bombs.setColliders(built.colliders);
@@ -1389,7 +1390,7 @@ export function createGame({ scene, input, hud, menu }) {
     }
     const blocked = enemies.shieldBlocks(target, dir);
     if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
-    const killed = damageEnemy(target, S.damage * (blocked ? target.cfg.shieldShare : 1), 'smack', { point });
+    const killed = damageEnemy(target, S.damage * (blocked ? target.cfg.shieldShare : 1), 'smack', { point, blocked });
     hud.hitMarker(killed, false);
   }
 
