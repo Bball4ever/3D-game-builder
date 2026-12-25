@@ -11,6 +11,8 @@ import { createHud } from './ui/hud.js';
 import { createGame } from './game/game.js';
 import { createBuilder } from './builder/builder.js';
 import { createEditsScreen } from './ui/editsScreen.js';
+import { createGunWorkshop } from './ui/gunWorkshop.js';
+import { customGuns } from './game/customGuns.js';
 import { getLevel } from './builder/customLevels.js';
 import { getShowFps } from './input/settings.js';
 import { CONFIG } from './config.js';
@@ -35,8 +37,11 @@ const hud = createHud();
 let game;
 let builder;
 const editsScreen = createEditsScreen();
+const gunWorkshop = createGunWorkshop();
 /** Play a custom level (from Test Play, My Levels or Zane's Levels). */
-const playCustom = (level, info) => menu.startCustom(() => game.startCustom(level, info));
+// A level's own custom guns ('gun:' lines) show on its gun pick as 'lv:<n>'.
+const levelGuns = (level) => (level.customGuns ?? []).map((g, i) => ({ id: `lv:${i}`, name: `${g.name} (custom)` }));
+const playCustom = (level, info) => menu.startCustom(() => game.startCustom(level, info), { levelGuns: levelGuns(level), onPick: (ids) => game.setLevelPick(ids, level) });
 const menu = createMenu(canvas, {
   getScreen: () => game.run.screen,
   onTryAgain: () => game.respawn(),
@@ -76,6 +81,8 @@ const menu = createMenu(canvas, {
   },
   getSandbox: () => game?.sandbox ?? null,
   onOpenEdits: (done) => editsScreen.open(done),
+  onOpenGuns: (done) => gunWorkshop.open(done),
+  getCustomGuns: () => customGuns(),
 });
 game = createGame({ scene, input, hud, menu });
 builder = createBuilder({
@@ -87,6 +94,7 @@ builder = createBuilder({
     if (!game.lvl.custom) menu.showMain();
   },
   onOpenEdits: () => editsScreen.open(),
+  onOpenGuns: () => gunWorkshop.open(() => builder.refreshGuns?.()),
 });
 
 scene.onBeforeRenderObservable.add(() => game.update(engine.getDeltaTime() / 1000));
@@ -106,4 +114,4 @@ setInterval(() => {
 }, CONFIG.looks.fpsEvery * 1000);
 
 // Handy for debugging and tests in the console.
-window.game = { engine, scene, input, hud, builder, editsScreen, ...game };
+window.game = { engine, scene, input, hud, builder, editsScreen, gunWorkshop, ...game };

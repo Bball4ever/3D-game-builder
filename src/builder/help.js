@@ -195,6 +195,14 @@ ${grid('#####', '##D##', '.....')}`,
 <p>Click to stamp it. It replaces what's under it, and one <b>Undo</b> takes the whole stamp away. Templates go on the Floor; a shelf part goes on the first shelf by itself.</p>`,
   },
   {
+    id: 'customGuns',
+    title: 'Custom guns',
+    html: `
+<p>Make guns in the <b>Gun Workshop</b> (Level Builder menu, or the Sandbox menu): any of the 12 guns as a base, with your own name, color and numbers. They have no upgrades.</p>
+<p>In the editor, <b>Custom guns</b> adds up to 4 of them to this level. Each one's recipe is written into the level file as a line above the map, like <code>gun: Spicy Popper; base pistol; color red; damage 30</code>, so it still works when the level is shared or published. They show on the level's gun pick next to your own guns, just for that level.</p>
+<p>Zane's Levels pay no coins while you carry a custom gun.</p>`,
+  },
+  {
     id: 'testing',
     title: 'Testing',
     html: `

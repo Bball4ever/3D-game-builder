@@ -164,6 +164,7 @@
           <select id="sbGun1"></select>
           <select id="sbGun2"></select>
           <button id="sbGunsBtn">Carry these</button>
+          <button id="sbGunWorkshopBtn">Gun Workshop</button>
           <span class="hint">Any gun, no upgrades. Your own guns and pick don't change.</span>
         </div>
         <div class="sb-row">
@@ -312,7 +313,7 @@
     </div>
 
     <!-- Edit Numbers (Step 23 part 1b): opened from the Sandbox menu and the Level Builder menu. -->
-    <div id="editsScreen" hidden>
+    <div id="editsScreen" class="workshop-screen" hidden>
       <div class="e-head">
         <h2>Edit Numbers</h2>
         <p class="hint">Edits only work in the Sandbox and custom levels, never in the main game or the shop. Zane's Levels pay no coins while a set is active.</p>
@@ -336,6 +337,32 @@
       </div>
     </div>
 
+    <!-- Gun Workshop (Step 23 part 2): opened from the Sandbox menu and the Level Builder menu. -->
+    <div id="gunWorkshop" class="workshop-screen" hidden>
+      <div class="e-head">
+        <h2>Gun Workshop</h2>
+        <p class="hint">Make up to 12 guns on any base. They work in the Sandbox (pick them in its gun lists) and in custom levels (Level settings: Custom guns). Never in the main game or the shop, and they have no upgrades. Zane's Levels pay no coins while you carry one.</p>
+        <div class="e-sets">
+          <label>New gun on <select id="gwBase"></select></label>
+          <button id="gwNewBtn">New gun</button>
+        </div>
+        <div class="e-things" id="gwList"></div>
+        <div class="e-sets" id="gwEditRow">
+          <label>Name <input id="gwName" maxlength="20" aria-label="Gun name" /></label>
+          <span id="gwBaseName" class="hint"></span>
+          <label>Color <select id="gwColor"></select></label>
+          <span id="gwSwatch" class="gw-swatch"></span>
+          <button id="gwDeleteBtn" class="danger">Delete</button>
+        </div>
+      </div>
+      <div class="e-list" id="gwNumbers"></div>
+      <div class="e-foot">
+        <span id="gwMessage" class="hint" aria-live="polite"></span>
+        <button id="gwResetBtn">Reset numbers</button>
+        <button id="gwCloseBtn" class="primary">Done</button>
+      </div>
+    </div>
+
     <div id="builder" hidden>
       <div id="bLeaveBox" class="b-leave panel" hidden>
         <p id="bLeaveText"></p>
@@ -351,6 +378,7 @@
           <div class="row">
             <button id="bNewBtn" class="primary">New Level</button>
             <button id="bEditsBtn">Edit Numbers</button>
+            <button id="bGunWorkshopBtn">Gun Workshop</button>
             <button id="bMenuBackBtn">Main Menu</button>
           </div>
           <h3>My Levels</h3>
@@ -386,6 +414,10 @@
           <span id="bDoorFields" class="b-doors" hidden title="How close you get before doors open, and how long they stay open after you leave">
             <label>Doors open at <input id="bDoorOpen" type="number" step="0.5" /> m</label>
             <label>close after <input id="bDoorClose" type="number" step="0.5" /> s</label>
+          </span>
+          <span id="bGunsField" class="b-guns" title="Custom guns from your Gun Workshop. Each one's recipe is written into the level, so it works when the level is shared.">
+            Custom guns <span id="bGunChips"></span>
+            <select id="bAddGun" aria-label="Add a custom gun"></select>
           </span>
           <span class="b-spacer"></span>
           <button id="bHelpBtn">Help</button>

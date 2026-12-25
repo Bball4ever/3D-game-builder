@@ -26,6 +26,7 @@ import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
 import { createShadows } from './shadows.js';
 import * as edits from './edits.js';
+import { getCustomGun } from './customGuns.js';
 import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
@@ -202,8 +203,22 @@ export function createGame({ scene, input, hud, menu }) {
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
   /** Does this level give coins? Main levels do; custom levels only if their kind pays (Zane's Levels). */
-  // Zane's Levels pay only with no edits on (checked at the level start and again at every payout).
-  const paysCoins = () => !lvl.custom || (CONFIG.customCoins[lvl.custom.source] === true && !lvl.workshop && !edits.editsOn());
+  // Zane's Levels pay only with no edits on and no custom gun carried (checked at the level start and again at every payout).
+  const isCustomGun = (id) => !CONFIG.guns[id]?.name;
+  const paysCoins = () => !lvl.custom || (CONFIG.customCoins[lvl.custom.source] === true && !lvl.workshop && !edits.editsOn() && !lvl.loadout.some(isCustomGun));
+
+  // Custom guns (Step 23 part 2): 'ws:<id>' is one of your Gun Workshop's guns
+  // (the Sandbox only), 'lv:<n>' is the level's own n-th 'gun:' line (custom
+  // levels only). The main game never carries either.
+  guns.setCustomGuns((id) => {
+    if (id.startsWith('ws:') && lvl.sandbox) return getCustomGun(id.slice(3));
+    if (id.startsWith('lv:') && lvl.custom && !lvl.sandbox) return lvl.custom.level.customGuns?.[Number(id.slice(3))] ?? null;
+    return null;
+  });
+  let levelPick = null; // { level, ids }: the guns picked for a custom level that has custom guns (never saved as your pick)
+  function setLevelPick(ids, level) {
+    levelPick = ids ? { level, ids: [...ids] } : null;
+  }
   let progress = loadProgress(WORLDS);
   /** The LEVELS index of the level you're on in world w. */
   const placeIn = (w) => WORLDS[w].levels[progress.at[w]];
@@ -468,8 +483,8 @@ export function createGame({ scene, input, hud, menu }) {
       splats.onSurface('splat_butter', point, normal);
       particles.burst('bit_butter', point, 4, { speed: 3, up: 2 });
     },
-    onBack() {
-      guns.caught('croissant');
+    onBack(c) {
+      guns.caught(c.stats.key ?? 'croissant'); // (a custom croissant goes back to its own gun)
     },
   });
 
@@ -1000,7 +1015,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Sandbox: carry any 2 guns, owned or not, with no upgrades (your owned guns and main-game pick don't change). */
   function sandboxGuns(list) {
     if (!lvl.sandbox) return false;
-    const ids = list.filter((id) => CONFIG.guns[id]?.name).slice(0, 2);
+    const ids = list.filter((id) => CONFIG.guns[id]?.name || (id.startsWith('ws:') && getCustomGun(id.slice(3)))).slice(0, 2);
     if (!ids.length) return false;
     lvl.sandbox.guns = lvl.loadout = ids;
     guns.equip(ids, { upgrades: false });
@@ -1071,7 +1086,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.bombRegrow.clear();
-    lvl.loadout = lvl.sandbox?.guns ?? getLoadout();
+    lvl.loadout = lvl.sandbox?.guns ?? (lvl.custom && levelPick?.level === lvl.custom.level ? levelPick.ids : getLoadout());
     lvl.keys.clear();
     lvl.secretsOpen.clear();
     secrets.setLevel(built, lvl.secretsOpen);
@@ -1822,6 +1837,7 @@ export function createGame({ scene, input, hud, menu }) {
     resetProgress,
     kitchenTest, // (tests: make the Models kitchen fail to build)
     edits, // (tests: the edit sets)
+    setLevelPick,
     paysCoins,
     shadows, // (tests: on, generator)
     run,

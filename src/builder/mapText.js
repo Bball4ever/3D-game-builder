@@ -2,6 +2,7 @@
 // The text is the same format as the real level files in src/levels.
 import level1 from '../levels/level1.txt?raw';
 import { LOOKS, SYMBOLS, THEMES } from '../levels/parseLevel.js';
+import { MAX_LEVEL_GUNS, gunLine, parseGunLine } from '../game/gunRecipe.js';
 import { CONFIG } from '../config.js';
 
 /** The legend comments at the top of every level file (taken from level 1, so they stay in step). */
@@ -19,16 +20,17 @@ export const LEGEND = level1
  *   secrets: { [n]: { switch: { col, row } | null } } (0-based), the secrets that have a switch too,
  *   layers: [{ kind, map[row][col], heights[row][col], looks[row][col] }] the 'layer:' blocks, lowest first:
  *     kind 'shelf' is a floating shelf (a space is no shelf; heights are how high each shelf's top is),
- *     kind 'things' is a layer with no board (a space is nothing; its things sit on what's under them) }.
+ *     kind 'things' is a layer with no board (a space is nothing; its things sit on what's under them),
+ *   guns: [{ name, base, color, values }] custom gun recipes written into the level (Step 23 part 2) }.
  */
-export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {} } = {}) {
+export function blankModel(width, height, { name = 'My Level', par = CONFIG.builder.newPar, bonus = 0, doors = null, theme = 'kitchen', secrets = {}, guns = [] } = {}) {
   const map = [];
   for (let r = 0; r < height; r++) {
     const row = [];
     for (let c = 0; c < width; c++) row.push(r === 0 || c === 0 || r === height - 1 || c === width - 1 ? '#' : '.');
     map.push(row);
   }
-  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors, secrets: cloneSecrets(secrets), layers: [] };
+  return { name, par, bonus, theme, width, height, map, heights: grid(width, height, 0), looks: grid(width, height, '.'), doors, secrets: cloneSecrets(secrets), layers: [], guns: guns.map((g) => ({ ...g, values: { ...g.values } })) };
 }
 
 /** A new level that already plays: walls all around, a start, an exit next to it and a recipe. */
@@ -59,6 +61,7 @@ export function cloneModel(m) {
     heights: m.heights.map((r) => [...r]),
     looks: m.looks.map((r) => [...r]),
     secrets: cloneSecrets(m.secrets),
+    guns: (m.guns ?? []).map((g) => ({ ...g, values: { ...g.values } })),
     layers: (m.layers ?? []).map((l) => ({ kind: l.kind ?? 'shelf', map: l.map.map((r) => [...r]), heights: l.heights.map((r) => [...r]), looks: (l.looks ?? grid(m.width, m.height, '.')).map((r) => [...r]) })),
   };
 }
@@ -102,6 +105,7 @@ export function modelToText(m, { legend = true } = {}) {
   lines.push(`par: ${m.par}, bonus ${m.bonus}`);
   if (m.theme && m.theme !== 'kitchen') lines.push(`theme: ${m.theme}`);
   if (m.doors) lines.push(`doors: open ${m.doors.open}, close ${m.doors.close}`);
+  for (const g of m.guns ?? []) lines.push(gunLine(g));
   // A 'secret' line for each secret wall in the map that has a switch (written 1-based, like the parser reads it).
   const top = firstRow(m);
   for (const n of secretsInMap(m)) {
@@ -176,6 +180,7 @@ export function textToModel(text) {
   let doors = null;
   let theme = 'kitchen';
   const secrets = {};
+  const guns = [];
   const parts = { map: [], heights: null, looks: null, layers: [] };
   let target = parts.map;
   lines.forEach((line, i) => {
@@ -206,6 +211,15 @@ export function textToModel(text) {
       const tm = /^theme:\s*(\w+)\s*$/.exec(t);
       if (!tm || !THEMES.includes(tm[1])) throw new MapTextError(`Line ${i + 1}: write the theme line like 'theme: freezer' (pick ${THEMES.join(' or ')}).`);
       theme = tm[1];
+      return;
+    }
+    if (/^gun:/.test(t) && parts.map.length === 0) {
+      if (guns.length >= MAX_LEVEL_GUNS) throw new MapTextError(`Line ${i + 1}: a level can have at most ${MAX_LEVEL_GUNS} custom guns.`);
+      try {
+        guns.push(parseGunLine(t.slice(4)));
+      } catch (err) {
+        throw new MapTextError(`Line ${i + 1}: ${err.message}.`);
+      }
       return;
     }
     if (/^secret\b/.test(t) && parts.map.length === 0) {
@@ -256,7 +270,7 @@ export function textToModel(text) {
   const height = parts.map.length;
   const width = Math.max(...parts.map.map((l) => l.text.length));
   if (width > maxSize || height > maxSize) throw new MapTextError(`This map is ${width}×${height} cells; the most is ${maxSize}×${maxSize}.`);
-  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors, theme, secrets });
+  const m = blankModel(Math.max(width, 1), height, { name, par, bonus, doors, theme, secrets, guns });
   m.map = parts.map.map(({ text: t, lineNo }) => {
     const row = t.padEnd(width, ' ').split('');
     row.forEach((ch, c) => {

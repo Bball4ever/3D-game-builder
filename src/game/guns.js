@@ -10,6 +10,7 @@ import { getGraphics, onChange as onSettingsChange } from '../input/settings.js'
 import { lookMaterial } from './looks/build.js';
 import { buildBossModel as buildMerged } from './bosses/bossModel.js';
 import { GUN_RECIPES, GUN_COLORS, mittRecipe, PIN_RECIPE } from './looks/gunRecipes.js';
+import { COLORS, customGunStats } from './gunRecipe.js';
 
 const G = CONFIG.guns;
 const REST = new Vector3(0.2, -0.19, 0.5); // view-model position relative to the camera
@@ -239,23 +240,80 @@ export function createGuns(scene, camera) {
   // its Simple look and (for the guns you carry, in Models) its Models look
   // under it; only one of the two shows.
   const models = {};
-  for (const [id, def] of Object.entries(gunModels(scene))) {
+  const defs = gunModels(scene);
+  /** A gun's root with its Simple look (custom guns: all in their color). */
+  function makeModel(id, def, mat = null) {
     const root = new TransformNode(`gun_${id}`, scene);
     root.parent = camera;
     root.position.copyFrom(REST);
     const simple = new TransformNode(`gun_${id}_simple`, scene);
     simple.parent = root;
-    for (const [shape, pos, mat, rot] of def.parts) {
+    const tint = mat;
+    for (const [shape, pos, partMat, rot] of def.parts) {
       const mesh = makeShape(scene, shape);
       mesh.parent = simple;
       mesh.position.set(...pos);
       if (rot) mesh.rotation.set(...rot);
-      mesh.material = mat;
+      mesh.material = tint ?? partMat;
       mesh.renderingGroupId = 1; // drawn over the world so it never clips into walls
       mesh.isPickable = false;
     }
     root.setEnabled(false);
-    models[id] = { root, simple, simpleMuzzle: def.muzzle, muzzle: def.muzzle, look: null };
+    return { root, simple, simpleMuzzle: def.muzzle, muzzle: def.muzzle, look: null };
+  }
+  for (const [id, def] of Object.entries(defs)) models[id] = makeModel(id, def);
+
+  // --- Custom guns (Step 23 part 2): a base gun with its own numbers and color ---
+  // Their roots are made when you carry one and freed when you don't.
+  let resolveCustom = () => null; // id -> recipe { name, base, color, values } (set by the game)
+  const tints = new Map(); // 'simple:red' / 'look:red' -> material (shared by guns of that color)
+  function tintMat(kind, color) {
+    const key = `${kind}:${color}`;
+    if (!tints.has(key)) {
+      const m = new StandardMaterial(`gunTint_${key}`, scene);
+      const c = Color3.FromHexString(COLORS[color] ?? COLORS.red);
+      // Simple: the color itself. Models: a tint over the model's own colors.
+      m.diffuseColor = kind === 'simple' ? c : Color3.Lerp(Color3.White(), c, 0.65);
+      m.specularColor = new Color3(0.08, 0.08, 0.08);
+      tints.set(key, m);
+    }
+    return tints.get(key);
+  }
+  function ensureCustomModel(id, recipe) {
+    const old = models[id];
+    if (old && old.base === recipe.base && old.color === recipe.color) return old;
+    if (old) {
+      old.root.dispose(); // its color (or base) changed in the workshop: build it again
+      delete models[id];
+    }
+    const model = makeModel(id, defs[recipe.base], tintMat('simple', recipe.color));
+    Object.assign(model, { custom: true, base: recipe.base, color: recipe.color });
+    models[id] = model;
+    return model;
+  }
+  /** Free custom guns you no longer carry, and colors no gun uses. */
+  function dropUnusedCustom() {
+    const ids = new Set(carried.map((g) => g.id));
+    for (const [id, model] of Object.entries(models)) {
+      if (!model.custom || ids.has(id)) continue;
+      model.root.dispose();
+      delete models[id];
+    }
+    const used = new Set(Object.values(models).filter((m) => m.custom).flatMap((m) => [`simple:${m.color}`, `look:${m.color}`]));
+    for (const [key, m] of tints) {
+      if (used.has(key)) continue;
+      m.dispose();
+      tints.delete(key);
+    }
+  }
+  /** A gun's numbers: a shop gun (with or without upgrades), or a custom gun (never upgraded). */
+  // (stats.id is always the base gun, so a custom gun plays exactly like it; stats.key is the carried id.)
+  function statsFor(id, upgrades) {
+    if (G[id]?.name) return { ...gunStats(id, { upgrades }), key: id };
+    const recipe = resolveCustom(id);
+    if (!recipe || !G[recipe.base]?.name) return null;
+    ensureCustomModel(id, recipe);
+    return { ...customGunStats(recipe, gunStats(recipe.base, { upgrades: false })), key: id };
   }
 
   // --- The Models look (Step 22 part 2): guns, oven mitts, the rolling pin ---
@@ -271,12 +329,12 @@ export function createGuns(scene, camera) {
     return made;
   };
   /** Build one model from a recipe under a new node (throws if it fails). */
-  function buildLook(name, recipe, parent) {
+  function buildLook(name, recipe, parent, mat = lookMat) {
     if (forceFail.has(name)) throw new Error('forced to fail (test)');
     const node = new TransformNode(`${name}_models`, scene);
     node.parent = parent;
     try {
-      const made = frontLayer(buildMerged(scene, name, { ...recipe, colors: { ...GUN_COLORS, ...recipe.colors } }, node, { look: lookMat }));
+      const made = frontLayer(buildMerged(scene, name, { ...recipe, colors: { ...GUN_COLORS, ...recipe.colors } }, node, { look: mat }));
       return { node, ...made };
     } catch (err) {
       node.dispose();
@@ -297,12 +355,13 @@ export function createGuns(scene, camera) {
   function ensureGun(id) {
     const model = models[id];
     if (model.look) return model.look;
-    const r = GUN_RECIPES[id];
-    const look = r && tryBuild(id, () => buildLook(`gun_${id}`, r, model.root));
+    const base = model.base ?? id; // a custom gun wears its base's model, in its color
+    const r = GUN_RECIPES[base];
+    const look = r && tryBuild(base, () => buildLook(`gun_${id}`, r, model.root, model.custom ? tintMat('look', model.color) : lookMat));
     if (!look) return null;
     look.muzzle = r.muzzle;
     look.grip = r.grip;
-    look.front = TWO_HANDED.has(id) ? r.front : null;
+    look.front = TWO_HANDED.has(base) ? r.front : null;
     model.look = look;
     return look;
   }
@@ -562,12 +621,13 @@ export function createGuns(scene, camera) {
     equip(list, { upgrades = true } = {}) {
       if (typeof list === 'string') list = list === 'pistol' ? ['pistol'] : ['pistol', list];
       withUpgrades = upgrades; // the Sandbox carries guns with no upgrades
-      carried = (list?.length ? list : ['pistol'])
-        .slice(0, 2)
-        .map((id) => {
-          const stats = gunStats(id, { upgrades });
-          return { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [] };
-        });
+      const make = (id) => {
+        const stats = statsFor(id, upgrades);
+        return stats && { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [] };
+      };
+      carried = (list?.length ? list : ['pistol']).slice(0, 2).map(make).filter(Boolean);
+      if (!carried.length) carried = [make('pistol')];
+      dropUnusedCustom();
       activeIndex = 0;
       reset();
       applyLooks();
@@ -575,13 +635,18 @@ export function createGuns(scene, camera) {
     /** After a free upgrade mid-level: new numbers for the guns you carry (a bigger magazine tops up by the difference). */
     refreshStats() {
       for (const g of carried) {
-        const stats = gunStats(g.id, { upgrades: withUpgrades });
+        const stats = statsFor(g.id, withUpgrades);
+        if (!stats) continue;
         g.mag += Math.max(0, stats.mag - g.stats.mag);
         g.stats = stats;
       }
       showActive();
     },
     select,
+    /** Where custom gun ids get their recipes: fn(id) -> { name, base, color, values } or null. */
+    setCustomGuns(fn) {
+      resolveCustom = fn;
+    },
     /** Next (+1) or previous (-1) carried gun. */
     cycle(step) {
       if (carried.length > 1) select((activeIndex + step + carried.length) % carried.length);

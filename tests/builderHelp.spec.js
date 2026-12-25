@@ -11,7 +11,7 @@ test('Help opens, shows every topic, and closes', async ({ game: p }) => {
   expect(await topics.allTextContents()).toEqual([
     'Walls and floors', 'Heights', 'Ramps and stairs', 'Ladders', 'Toaster pads', 'Walls you launch over',
     'Walk-in fridges and freezers', 'Stoves and ovens', 'Hazards', 'Enemies', 'Doors', 'Locked doors and keys', 'Secret rooms',
-    'Floating shelves and layers', 'Checkpoints', 'The recipe and the exit', 'Boss arenas', 'Themes', 'Templates',
+    'Floating shelves and layers', 'Checkpoints', 'The recipe and the exit', 'Boss arenas', 'Themes', 'Templates', 'Custom guns',
     'Testing', 'Saving and downloading', 'Publishing',
   ]);
   for (let i = 0; i < (await topics.count()); i++) {

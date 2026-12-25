@@ -12,6 +12,8 @@ import { createPreview } from './preview3d.js';
 import { TEMPLATES, stampTemplate, templateCorner, turnTemplate } from './templates.js';
 import { HELP_TOPICS } from './help.js';
 import { getBinding } from '../input/settings.js';
+import { customGuns, getCustomGun } from '../game/customGuns.js';
+import { MAX_LEVEL_GUNS } from '../game/gunRecipe.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -100,7 +102,7 @@ const onThingLayer = (sym) => Boolean(SYMBOLS[sym]?.thing) && !SYMBOLS[sym].boss
 const MAX_SHELVES = CONFIG.levelLimits.maxLayers;
 const SHELF_GAP = CONFIG.level.shelfGap; // height steps a shelf's top must be above what's under it
 
-export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdits = () => {} } = {}) {
+export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdits = () => {}, onOpenGuns = () => {} } = {}) {
   const root = $('builder');
   const menuView = $('builderMenu');
   const editorView = $('builderEditor');
@@ -336,6 +338,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     updateDoorFields();
     $('bBonus').value = model.bonus;
     $('bTheme').value = model.theme ?? 'kitchen';
+    renderGunField();
     $('bWidth').value = model.width;
     $('bHeight').value = model.height;
     $('bWidth').min = $('bHeight').min = B.minSize;
@@ -431,6 +434,44 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     remember();
     model.theme = $('bTheme').value;
     changed();
+  });
+
+  // Custom guns (Step 23 part 2): up to 4 of your Gun Workshop's guns, each
+  // written into the level as a 'gun:' line (a copy: later changes in the
+  // workshop don't change the level until you add the gun again).
+  function renderGunField() {
+    model.guns ??= [];
+    const chips = model.guns.map((g, i) => {
+      const b = document.createElement('button');
+      b.className = 'b-chip';
+      b.textContent = `${g.name} ×`;
+      b.title = `${g.name} (a custom ${CONFIG.guns[g.base]?.name ?? g.base}). Click to take it out of the level.`;
+      b.addEventListener('click', () => {
+        remember();
+        model.guns.splice(i, 1);
+        changed();
+        renderGunField();
+      });
+      return b;
+    });
+    $('bGunChips').replaceChildren(...chips);
+    const sel = $('bAddGun');
+    const full = model.guns.length >= MAX_LEVEL_GUNS;
+    const mine = customGuns();
+    const first = Object.assign(document.createElement('option'), {
+      value: '',
+      textContent: full ? `(${MAX_LEVEL_GUNS} at most)` : mine.length ? 'Add one…' : '(make one in the Gun Workshop)',
+    });
+    sel.replaceChildren(first, ...mine.map((g) => Object.assign(document.createElement('option'), { value: g.id, textContent: g.name })));
+    sel.disabled = full || !mine.length;
+  }
+  $('bAddGun').addEventListener('change', () => {
+    const g = getCustomGun($('bAddGun').value);
+    if (!g || (model.guns ?? []).length >= MAX_LEVEL_GUNS) return renderGunField();
+    remember();
+    model.guns = [...(model.guns ?? []).filter((x) => x.name !== g.name), { name: g.name, base: g.base, color: g.color, values: { ...g.values } }];
+    changed();
+    renderGunField();
   });
 
   // Door timing: only shown once the level has a door. The main game's
@@ -824,6 +865,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   };
   $('bHelpBtn').addEventListener('click', openHelp);
   $('bEditsBtn').addEventListener('click', () => onOpenEdits());
+  $('bGunWorkshopBtn').addEventListener('click', () => onOpenGuns());
   $('bHelpClose').addEventListener('click', closeHelp);
   $('bHelpBox').addEventListener('pointerdown', (e) => {
     if (e.target === $('bHelpBox')) closeHelp(); // a click outside the page closes it too
@@ -1069,7 +1111,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   $('bLeaveYes').addEventListener('click', leaveToMain);
   $('bLeaveNo').addEventListener('click', () => ($('bLeaveBox').hidden = true));
   window.addEventListener('keydown', (e) => {
-    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden || !$('editsScreen').hidden) return;
+    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden || !$('editsScreen').hidden || !$('gunWorkshop').hidden) return;
     e.preventDefault();
     toMainMenu();
   });
@@ -1803,6 +1845,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   return {
     openMenu,
     openEditor,
+    /** After the Gun Workshop closes: list your custom guns again. */
+    refreshGuns() {
+      if (model) renderGunField();
+    },
     close,
     isOpen: () => !root.hidden,
     /** For tests: the editor's level and check results. */
