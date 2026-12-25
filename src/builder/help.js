@@ -193,7 +193,7 @@ ${grid('#####', '##D##', '.....')}`,
     id: 'themes',
     title: 'Themes',
     html: `
-<p>The <b>Theme</b> menu in the top bar picks how the level looks: <b>Kitchen</b> (cabinets and warm light) or <b>Freezer</b> (frosty steel shelving, pale blue tiles, a cold light) or <b>Christmas</b> (gingerbread cabinets, red-and-white tiles, a night sky, with presents, candy canes, trees and stockings along the walls). The 3D view shows the colors straight away; the props show when you play.</p>
+<p>The <b>Theme</b> menu in the top bar picks how the level looks: <b>Kitchen</b> (cabinets and warm light) or <b>Freezer</b> (frosty steel shelving, pale blue tiles, a cold light) or <b>Santa's Toy Shop</b> (red toy shelves, green-and-cream play-mat tiles, a night sky, with presents, toy soldiers, trees and toy blocks along the walls). The 3D view shows the colors straight away; the props show when you play.</p>
 <p>It only changes the look; ice, vents and icicles work in either theme.</p>`,
   },
   {

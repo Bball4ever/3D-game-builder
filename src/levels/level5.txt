@@ -54,7 +54,7 @@
 // Check your map with: npm run check-levels
 //   @ % & + ? ^ ~ !  custom enemies (made in the Enemy Workshop; custom levels only). Each one used needs
 //      a line above the map saying what it is, like 'enemy @: Spicy Loaf; base staleLoaf; color red; health 300'.
-//   _  snow drift (Santa's Bakery): slows you and walking enemies to 60%. Keep it 2 cells from ledges and climbs.
+//   _  snow drift (Santa's Toy Shop): slows you and walking enemies to 60%. Keep it 2 cells from ledges and climbs.
 //   < > { }  conveyor belts: push anyone on them left, right, up the map or down the map (3 m/s, slower than you
 //      walk). Point each at floor or a wall, never off a drop; not next to climbs, mixers, vents, snow, cold, ice or grease.
 

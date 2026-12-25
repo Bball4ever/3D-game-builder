@@ -1,4 +1,4 @@
-// Step 25 part 1: World 3, Santa's Bakery. Its unlock (old saves too), the
+// Step 25 part 1: World 3, Santa's Toy Shop. Its unlock (old saves too), the
 // christmas theme, its looks-only props, and Level 7.
 import { test, expect, menuClick } from './helpers.js';
 import { CONFIG } from '../src/config.js';
@@ -29,15 +29,15 @@ async function finishLevel(p, index) {
 
 test('World 3 is after World 2, with Level 7', async ({ game: p }) => {
   expect(L7).toBe(6);
-  expect(LV7).toMatchObject({ name: 'The Gingerbread Street', theme: 'christmas', par: { seconds: 200, bonus: 30 } });
+  expect(LV7).toMatchObject({ name: 'The Dollhouse Street', theme: 'christmas', par: { seconds: 200, bonus: 30 } });
   const worlds = await p.evaluate(() => window.game.worlds.map((w) => [w.number, w.name, w.levels]));
-  expect(worlds[2]).toEqual([3, "Santa's Bakery", [L7]]);
+  expect(worlds[2]).toEqual([3, "Santa's Toy Shop", [L7]]);
 });
 
 test('beating World 2 opens World 3 (Next World goes there); its last level shows You Win', async ({ game: p }) => {
   await finishLevel(p, lastOf(1));
   await expect(p.locator('#worldDonePanel')).toBeVisible();
-  await expect(p.locator('#worldDonePanel')).toContainText("World 3: Santa's Bakery");
+  await expect(p.locator('#worldDonePanel')).toContainText("World 3: Santa's Toy Shop");
   await menuClick(p, '#nextWorldBtn');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(L7);
   await finishLevel(p, L7);
@@ -88,7 +88,7 @@ for (const graphics of ['simple', 'models']) {
     expect(r.look).toBe(graphics);
     expect(r.spots.length).toBeGreaterThanOrEqual(8);
     expect(r.spots.length).toBeLessThanOrEqual(CONFIG.decorations.max);
-    expect(new Set(r.spots.map((s) => s.kind))).toEqual(new Set(['present', 'candyCane', 'tree', 'stocking']));
+    expect(new Set(r.spots.map((s) => s.kind))).toEqual(new Set(['present', 'soldier', 'tree', 'blocks']));
     // Merged per material: one mesh each, never pickable.
     expect(r.meshes).toBe(r.decoMaterials);
     expect(r.pickable).toBe(false);
@@ -127,7 +127,7 @@ test('props are never on or next to anything you need, and never block a shot or
     g.run.screen = null;
     g.startLevel(L7);
     const out = [];
-    for (const s of g.lvl.built.decorations.filter((d) => d.kind !== 'stocking')) {
+    for (const s of g.lvl.built.decorations) {
       const x = (s.col + 0.5) * CS + s.side[1] * CS * 0.2;
       const z = -(s.row + 0.5) * CS - s.side[0] * CS * 0.2;
       const y = 0.3;

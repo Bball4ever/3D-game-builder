@@ -1144,7 +1144,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
-  // Step 25: a theme's looks-only props (Santa's Bakery), merged with the rest.
+  // Step 25: a theme's looks-only props (Santa's Toy Shop), merged with the rest.
   const decorations = (CONFIG.themes[theme] ?? {}).decorations && !preview ? buildDecorations(scene, level, { merge, cellHeight, cellSize: CS }) : [];
 
   // Merge static meshes that share a material: fewer draw calls on slow devices.
