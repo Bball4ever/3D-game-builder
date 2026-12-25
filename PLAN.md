@@ -346,7 +346,6 @@ Rules for all parts:
 - Textures like tile, wood, steel, sprinkles and frosting are drawn in code once, kept small, and shared.
 - Models only change the looks. Hit boxes, center hit zones, sizes, speeds and pathfinding stay the same. Each model is scaled to fit its hit box, so what I see is what I hit.
 - If a model fails to load, the simple shape shows instead.
-- Build the models so the Step 24 holiday skins can change their colors and add things like hats.
 - Graphics setting: Simple or Models, plus a separate Shadows on or off. Simple turns off models, textures and shadows.
 - Add an FPS counter I can turn on in Settings. The try this checklist for each part has me check the FPS on the biggest levels on my Chromebook.
 - Use instances for repeated models and keep everything Chromebook friendly.
@@ -377,21 +376,6 @@ Rules for all parts:
 - Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
 - I can edit every number for guns, enemies, hazards and doors, including damage, speed, health, awareness (how close I have to be before an enemy notices me), how close I have to be before a door opens, and hazard damage and timing. Edits only apply in Sandbox and custom levels, never in the main game or the shop. I can save sets of edits, and there's a Reset to defaults button.
 - Ask me for any details first, with options.
-
-### Step 24: Holiday skins
-- A skin system so guns, enemies, bosses, hazards and props can have different looks without changing how they play.
-- Make Christmas and New Year's skins for all of them.
-- Ask me whether skins can also be bought in the shop or used outside the holiday worlds, with options.
-
-### Step 25: Christmas world
-- A Christmas themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern as World 2: new hazards that fit the theme, and a bit harder than World 2. It's the world after World 2, so beating World 2 unlocks it.
-- Everything in it wears the Christmas skins.
-
-### Step 26: New Year's world
-- A New Year's themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern: new hazards that fit the theme, and a bit harder than the Christmas world. Beating the Christmas world unlocks it.
-- Everything in it wears the New Year's skins.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.
