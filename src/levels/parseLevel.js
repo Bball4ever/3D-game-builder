@@ -1,5 +1,6 @@
 import { createNav } from './navigation.js';
 import { MAX_LEVEL_GUNS, parseGunLine } from '../game/gunRecipe.js';
+import { ENEMY_SYMBOLS, parseEnemyLine } from '../game/enemyRecipe.js';
 
 // Turns a text grid map into level data. Plain JavaScript with no Babylon
 // dependency, so `npm run check-levels` can use it too.
@@ -53,6 +54,8 @@ export const SYMBOLS = {
   U: { cell: 'cooker' },
   V: { cell: 'floor', thing: 'vent' },
   I: { cell: 'floor', thing: 'icicle' },
+  // Custom enemies (Step 23 part 3): each symbol's 'enemy' line above the map says what it is.
+  ...Object.fromEntries(ENEMY_SYMBOLS.map((ch) => [ch, { cell: 'floor', thing: 'customEnemy', custom: true }])),
 };
 
 /**
@@ -82,6 +85,7 @@ export const PIECES = [
   { sym: 'p', group: 'Enemies', name: 'Ice Cream Scoop', tip: 'Pulls its arm back while a pink ring shows where you stand, then lobs a scoop over cover that leaves a slippery puddle. Keep moving. The main game uses it in World 2.' },
   { sym: 'v', group: 'Enemies', name: 'Jelly Donut Bouncer', tip: 'Bounces at you. A red ring shows where it will land, then it hits the floor in a shockwave that knocks you back. Get out of the ring or jump.' },
   { sym: 'x', group: 'Enemies', name: 'Fortune Cookie', tip: 'Rolls at you and bites. At half health a gold crack glows, then it splits into 3 quick shards (one shot each). Counts as 3 enemies.' },
+  ...ENEMY_SYMBOLS.map((sym) => ({ sym, group: 'Custom enemies', name: `Custom enemy ${sym}`, tip: `A custom enemy from your Enemy Workshop. Its 'enemy ${sym}:' line above the map says what it is.` })),
   { sym: 'G', group: 'Boss', name: 'The Burnt Loaf', tip: 'Boss (at most 1). Its platform is the floor joined to it at the same height, at least 6×6, with the recipe on it.' },
   { sym: 'K', group: 'Boss', name: 'The Frozen Fruitcake', tip: "World 2's boss: lobs icy fruit chunks, slams down frost patches, calls Sprinkle Swarms. Same platform rules as The Burnt Loaf (at most 1 boss)." },
   { sym: 'd', group: 'Pickups', name: 'Donut', tip: 'Heals you. At most 1 per level.' },
@@ -218,6 +222,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   let theme = 'kitchen'; // from an optional 'theme:' line
   let bossSpot = null; // { col, row } from a 'boss spot:' line (the Sandbox's map only)
   const customGuns = []; // recipes from 'gun:' lines (Step 23 part 2)
+  const customEnemies = {}; // symbol -> recipe, from 'enemy' lines (Step 23 part 3)
   const secretLines = new Map(); // secret number -> { ways: Set, switch: { col, row } | null, lineNo } from 'secret N:' lines
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
@@ -266,6 +271,18 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
           throw new LevelError(`${file}, line ${i + 1}: doors close after ${doorTiming.closeDelay} s; pick ${c0} to ${c1} s.`);
         }
       }
+      return;
+    }
+    if (/^enemy\b/.test(trimmed) && gridLines.length === 0) {
+      // A custom enemy (made in the Enemy Workshop) and the symbol it uses on the map.
+      let parsed;
+      try {
+        parsed = parseEnemyLine(trimmed);
+      } catch (err) {
+        throw new LevelError(`${file}, line ${i + 1}: ${err.message}.`);
+      }
+      if (customEnemies[parsed.sym]) throw new LevelError(`${file}, line ${i + 1}: enemy ${parsed.sym} already has a line.`);
+      customEnemies[parsed.sym] = parsed.recipe;
       return;
     }
     if (/^gun:/.test(trimmed) && gridLines.length === 0) {
@@ -392,7 +409,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
       if (sym.lock) locks.set(`${col},${row}`, sym.lock);
       if (sym.secret) secretCells.set(`${col},${row}`, sym.secret);
       if (sym.thing) {
-        things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}`, ...(sym.boss && { boss: sym.boss }), ...(sym.color && { color: sym.color }) });
+        things.push({ type: sym.thing, col, row, id: `${sym.thing}@${col},${row}`, ...(sym.boss && { boss: sym.boss }), ...(sym.color && { color: sym.color }), ...(sym.custom && { custom: ch, at: where(row, col) }) });
       }
     }
     cells.push(rowCells);
@@ -499,7 +516,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         if (sym.lock) locks.set(`${col},${vrow}`, sym.lock);
         if (sym.secret) secretCells.set(`${col},${vrow}`, sym.secret);
         if (sym.thing) {
-          things.push({ type: sym.thing, col, row, layer: k, vrow, id: `${sym.thing}@${col},${row},${k}`, ...(sym.color && { color: sym.color }) });
+          things.push({ type: sym.thing, col, row, layer: k, vrow, id: `${sym.thing}@${col},${row},${k}`, ...(sym.color && { color: sym.color }), ...(sym.custom && { custom: ch, at: `${file}, shelf layer ${k}, row ${row + 1}, column ${col + 1}` }) });
         }
         // What's under a shelf has to hold it up from below: no outside, and no
         // walls or doors (on the map or a lower shelf: they go up to the ceiling).
@@ -596,7 +613,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         if (!sym.thing) throw new LevelError(`${at}: a layer with no board ('layer: things') only holds things (enemies, pickups, keys, icicles, vents, checkpoints, the start, the recipe, a stash), not '${ch}'. Put it on the map or a shelf.`);
         const rest = below.find(({ k }) => layers[k - 1].cells[row][col] !== 'void');
         const k = rest ? rest.k : 0;
-        things.push({ type: sym.thing, col, row, ...(k && { layer: k }), vrow: k * height + row, fromLayer: b.no, id: `${sym.thing}@${col},${row},L${b.no}`, ...(sym.color && { color: sym.color }) });
+        things.push({ type: sym.thing, col, row, ...(k && { layer: k }), vrow: k * height + row, fromLayer: b.no, id: `${sym.thing}@${col},${row},L${b.no}`, ...(sym.color && { color: sym.color }), ...(sym.custom && { custom: ch, at }) });
       }
     }
   }
@@ -901,8 +918,23 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
     if (sw) things.push({ type: 'switch', col: sw.col, row: sw.row, id: `switch@${s.n}`, secret: s.n, ...(sw.layer && { layer: sw.layer, vrow: sw.layer * height + sw.row }) });
   }
 
+  // Custom enemies: each symbol on the map needs its 'enemy' line, and each line
+  // its symbol. A custom enemy is its base for every check (paths, flying...).
+  const usedCustom = new Set();
+  for (const t of things) {
+    if (t.type !== 'customEnemy') continue;
+    const r = customEnemies[t.custom];
+    if (!r) throw new LevelError(`${t.at}: '${t.custom}' is a custom enemy symbol with no 'enemy ${t.custom}:' line above the map. Add one (the Level Builder writes it when you place a custom enemy).`);
+    usedCustom.add(t.custom);
+    t.type = r.base;
+    delete t.at;
+  }
+  for (const sym of Object.keys(customEnemies)) {
+    if (!usedCustom.has(sym)) throw new LevelError(`${file}: the 'enemy ${sym}:' line's symbol isn't anywhere on the map. Place it, or take the line out.`);
+  }
+
   const blocks = layerBlocks.map((b) => ({ kind: b.kind, ...(b.kind === 'shelf' && { shelf: shelfBlocks.indexOf(b) + 1 }) }));
-  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot, customGuns };
+  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot, customGuns, customEnemies };
 }
 
 /** Cells you can stand on. */

@@ -27,6 +27,7 @@ import { createBoss } from './boss.js';
 import { createShadows } from './shadows.js';
 import * as edits from './edits.js';
 import { getCustomGun } from './customGuns.js';
+import { getCustomEnemy } from './customEnemies.js';
 import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
@@ -186,6 +187,7 @@ export function createGame({ scene, input, hud, menu }) {
         if (--e.split.left > 0) return;
         const c = e.split.cookie;
         if (c.id) lvl.deadIds.add(c.id);
+        if (c.noDrops) return; // (a custom cookie's shards pay nothing either)
         const [min, max] = c.cfg.coins;
         const n = !paysCoins() ? 0 : min + Math.floor(Math.random() * (max - min + 1));
         for (let i = 0; i < n; i++) pickups.spawn('coin', e.pos);
@@ -205,7 +207,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Does this level give coins? Main levels do; custom levels only if their kind pays (Zane's Levels). */
   // Zane's Levels pay only with no edits on and no custom gun carried (checked at the level start and again at every payout).
   const isCustomGun = (id) => !CONFIG.guns[id]?.name;
-  const paysCoins = () => !lvl.custom || (CONFIG.customCoins[lvl.custom.source] === true && !lvl.workshop && !edits.editsOn() && !lvl.loadout.some(isCustomGun));
+  const paysCoins = () => !lvl.custom || (CONFIG.customCoins[lvl.custom.source] === true && !lvl.workshop && !edits.editsOn() && !lvl.loadout.some(isCustomGun) && !Object.keys(level().customEnemies ?? {}).length);
 
   // Custom guns (Step 23 part 2): 'ws:<id>' is one of your Gun Workshop's guns
   // (the Sandbox only), 'lv:<n>' is the level's own n-th 'gun:' line (custom
@@ -735,6 +737,20 @@ export function createGame({ scene, input, hud, menu }) {
     run.health = Math.min(run.maxHealth, run.health + amount);
   }
 
+  /** A Sprinkle Swarm around (x, z): its group size of sprinkles (a custom swarm's own size). */
+  function spawnSwarm([x, y, z], { id = null, awake = false, custom = null, skip = () => false } = {}) {
+    const n = custom?.values.groupSize ?? CONFIG.sprinkle.groupSize;
+    let made = 0;
+    for (let k = 0; k < n; k++) {
+      const sid = id ? `${id}:${k + 1}` : null;
+      if (sid && skip(sid)) continue;
+      const a = (k / n) * Math.PI * 2;
+      enemies.spawn('sprinkle', [x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6], { id: sid, awake, custom });
+      made++;
+    }
+    return made;
+  }
+
   /** Put enemies and map donuts in their starting spots (skipping killed/taken ones). */
   function placeThings() {
     enemies.clear();
@@ -742,18 +758,14 @@ export function createGame({ scene, input, hud, menu }) {
     for (const t of level().things) {
       const [x, , z] = cellCenter(t.col, t.row);
       const y = lvl.built.cellHeight(t.col, t.row, t.layer);
+      // A custom enemy (custom levels only): its base, with the level's recipe for its symbol.
+      const custom = t.custom ? level().customEnemies?.[t.custom] ?? null : null;
       if (t.type === 'sprinkleSwarm') {
         // One 'z' is a whole swarm, spread around the cell. Each sprinkle has
         // its own id, so the death rule brings back only the ones you killed.
-        const n = CONFIG.sprinkle.groupSize;
-        for (let k = 0; k < n; k++) {
-          const id = `${t.id}:${k + 1}`;
-          if (lvl.deadIds.has(id)) continue;
-          const a = (k / n) * Math.PI * 2;
-          enemies.spawn('sprinkle', [x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6], { id, awake: lvl.hasRecipe });
-        }
+        spawnSwarm([x, y, z], { id: t.id, awake: lvl.hasRecipe, custom, skip: (id) => lvl.deadIds.has(id) });
       } else if (ENEMY_TYPES.includes(t.type) && !lvl.deadIds.has(t.id)) {
-        enemies.spawn(t.type, [x, y, z], { id: t.id, awake: lvl.hasRecipe });
+        enemies.spawn(t.type, [x, y, z], { id: t.id, awake: lvl.hasRecipe, custom });
       } else if (t.type === 'donut' && !lvl.takenIds.has(t.id)) {
         pickups.spawn('donut', [x, y + 0.3, z], { pop: false, id: t.id });
       } else if (t.type === 'ammo') {
@@ -958,6 +970,9 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** Sandbox: `count` (1-10) enemies of `type`, 6 m in front of you on open floor, awake or asleep. */
   function sandboxSpawn(type, count = 1, awake = true) {
+    // 'ce:<id>' is one of your Enemy Workshop's custom enemies.
+    const custom = type.startsWith('ce:') ? getCustomEnemy(type.slice(3)) : null;
+    if (custom) type = custom.base;
     if (!lvl.sandbox || !ENEMY_TYPES.includes(type)) return 0;
     const n = Math.max(1, Math.min(CONFIG.sandbox.maxSpawn, Math.round(count)));
     const p = player.state.position;
@@ -971,15 +986,8 @@ export function createGame({ scene, input, hud, menu }) {
       if (!at) break;
       lvl.sandboxIds = (lvl.sandboxIds ?? 0) + 1;
       const id = `sandbox:${lvl.sandboxIds}`;
-      if (type === 'sprinkleSwarm') {
-        const g = CONFIG.sprinkle.groupSize;
-        for (let j = 0; j < g; j++) {
-          const a = (j / g) * Math.PI * 2;
-          enemies.spawn('sprinkle', [at[0] + Math.cos(a) * 0.6, at[1], at[2] + Math.sin(a) * 0.6], { id: `${id}:${j + 1}`, awake });
-        }
-      } else {
-        enemies.spawn(type, at, { id, awake });
-      }
+      if (type === 'sprinkleSwarm') spawnSwarm(at, { id, awake, custom });
+      else enemies.spawn(type, at, { id, awake, custom });
       made++;
     }
     return made;

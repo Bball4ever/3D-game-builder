@@ -146,6 +146,7 @@
           <label>How many <input id="sbCount" type="number" min="1" max="10" value="1" /></label>
           <label class="check"><input id="sbAwake" type="checkbox" checked /> <span>Awake</span></label>
           <button id="sbSpawnBtn" class="primary">Spawn</button>
+          <button id="sbEnemyWorkshopBtn">Enemy Workshop</button>
         </div>
         <div class="sb-row">
           <span class="sb-label">Boss</span>
@@ -363,6 +364,32 @@
       </div>
     </div>
 
+    <!-- Enemy Workshop (Step 23 part 3): opened from the Sandbox menu and the Level Builder menu. -->
+    <div id="enemyWorkshop" class="workshop-screen" hidden>
+      <div class="e-head">
+        <h2>Enemy Workshop</h2>
+        <p class="hint">Make up to 24 enemies on any base. They work in the Sandbox (its spawn list) and in custom levels (the Level Builder palette's Custom enemies). They act exactly like their base, never drop coins or donuts, and can't be bosses. Warnings can only get longer.</p>
+        <div class="e-sets">
+          <label>New enemy on <select id="ewBase"></select></label>
+          <button id="ewNewBtn">New enemy</button>
+        </div>
+        <div class="e-things" id="ewList"></div>
+        <div class="e-sets" id="ewEditRow">
+          <label>Name <input id="ewName" maxlength="20" aria-label="Enemy name" /></label>
+          <span id="ewBaseName" class="hint"></span>
+          <label>Color <select id="ewColor"></select></label>
+          <span id="ewSwatch" class="gw-swatch"></span>
+          <button id="ewDeleteBtn" class="danger">Delete</button>
+        </div>
+      </div>
+      <div class="e-list" id="ewNumbers"></div>
+      <div class="e-foot">
+        <span id="ewMessage" class="hint" aria-live="polite"></span>
+        <button id="ewResetBtn">Reset numbers</button>
+        <button id="ewCloseBtn" class="primary">Done</button>
+      </div>
+    </div>
+
     <div id="builder" hidden>
       <div id="bLeaveBox" class="b-leave panel" hidden>
         <p id="bLeaveText"></p>
@@ -379,6 +406,7 @@
             <button id="bNewBtn" class="primary">New Level</button>
             <button id="bEditsBtn">Edit Numbers</button>
             <button id="bGunWorkshopBtn">Gun Workshop</button>
+            <button id="bEnemyWorkshopBtn">Enemy Workshop</button>
             <button id="bMenuBackBtn">Main Menu</button>
           </div>
           <h3>My Levels</h3>

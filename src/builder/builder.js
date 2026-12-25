@@ -13,7 +13,10 @@ import { TEMPLATES, stampTemplate, templateCorner, turnTemplate } from './templa
 import { HELP_TOPICS } from './help.js';
 import { getBinding } from '../input/settings.js';
 import { customGuns, getCustomGun } from '../game/customGuns.js';
+import { enemyInfo } from '../game/enemyInfo.js';
 import { MAX_LEVEL_GUNS } from '../game/gunRecipe.js';
+import { COLORS, ENEMY_SYMBOLS, MAX_LEVEL_ENEMIES, cfgKey } from '../game/enemyRecipe.js';
+import { customEnemies, getCustomEnemy } from '../game/customEnemies.js';
 
 const $ = (id) => document.getElementById(id);
 const B = CONFIG.builder;
@@ -78,6 +81,8 @@ const LOOK = {
   K: { dot: '#4a2a1a', text: 'K', textColor: '#8fe0ff', big: true },
   V: { dot: '#bfe6ff', text: 'V' },
   I: { dot: '#e6f7ff', text: 'I', textColor: '#2a5d84' },
+  // Custom enemies: drawn in their recipe's color (see lookOf), grey with no recipe.
+  ...Object.fromEntries(ENEMY_SYMBOLS.map((sym) => [sym, { dot: '#9aa3ad', text: sym, textColor: '#111' }])),
 };
 const LOOK_TINT = { s: '#3b3f46', c: null, i: '#d7b48a', k: '#c8d4dc', f: '#e8eef2', h: '#b08458', b: '#cfa46a', w: '#8fd3ff', g: '#c9a23a', e: '#bfefff' };
 
@@ -102,7 +107,7 @@ const onThingLayer = (sym) => Boolean(SYMBOLS[sym]?.thing) && !SYMBOLS[sym].boss
 const MAX_SHELVES = CONFIG.levelLimits.maxLayers;
 const SHELF_GAP = CONFIG.level.shelfGap; // height steps a shelf's top must be above what's under it
 
-export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdits = () => {}, onOpenGuns = () => {} } = {}) {
+export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdits = () => {}, onOpenGuns = () => {}, onOpenEnemies = () => {} } = {}) {
   const root = $('builder');
   const menuView = $('builderMenu');
   const editorView = $('builderEditor');
@@ -593,7 +598,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
       s.style.background = LOOK_TINT[sym] ?? floorColor(3);
       s.textContent = sym === '.' ? '' : sym;
     } else {
-      const l = LOOK[sym];
+      const l = String(sym).startsWith('ce:') ? { dot: COLORS[getCustomEnemy(sym.slice(3))?.color] ?? '#9aa3ad', text: '·', textColor: '#111' } : lookOf(sym);
       s.style.background = l.fill ?? l.dot ?? l.box ?? (l.ladder ? '#b27a44' : l.ramp ? '#d9a35b' : l.stairs ? '#8e5c3a' : floorColor(0));
       s.textContent = l.text ?? (sym === ' ' ? '' : sym === '.' ? '' : sym);
       if (l.textColor) s.style.color = l.textColor;
@@ -633,6 +638,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     if (tab === 'pieces') {
       let group = null;
       for (const p of PIECES) {
+        if (p.group === 'Custom enemies') continue; // (listed below: your saved ones)
         if (layer && !(thingsLayer() ? onThingLayer(p.sym) : onShelf(p.sym))) continue;
         if (p.group !== group) {
           group = p.group;
@@ -641,6 +647,21 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
         list.push(item(p.sym, p.name, 'pieces'));
         if (p.sym === picked.pieces) tip = `${p.name}: ${p.tip}`;
       }
+      // Custom enemies: the ones already in this level, then your Enemy Workshop's.
+      // Placing one writes its line into the level with the next free symbol.
+      const inLevel = ENEMY_SYMBOLS.filter((sym) => model?.enemies?.[sym]);
+      const mine = customEnemies().filter((ce) => !inLevel.some((sym) => sameEnemy(model.enemies[sym], ce)));
+      list.push(Object.assign(document.createElement('div'), { className: 'b-group', textContent: 'Custom enemies' }));
+      for (const sym of inLevel) {
+        const r = model.enemies[sym];
+        list.push(item(sym, `${r.name} (${sym})`, 'pieces'));
+        if (picked.pieces === sym) tip = `${r.name}: a custom ${enemyInfo(cfgKey(r.base)).name} (symbol ${sym}).`;
+      }
+      for (const ce of mine) {
+        list.push(item(`ce:${ce.id}`, ce.name, 'pieces'));
+        if (picked.pieces === `ce:${ce.id}`) tip = `${ce.name}: a custom ${enemyInfo(cfgKey(ce.base)).name} from your Enemy Workshop. Placing it adds it to this level (up to ${MAX_LEVEL_ENEMIES}).`;
+      }
+      if (!inLevel.length && !mine.length) list.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'Make some in the Enemy Workshop (Level Builder menu).' }));
     } else if (tab === 'heights') {
       for (let h = 0; h <= 9; h++) {
         const name = `${h} = ${h * UNIT} m${HEIGHT_NAMES[h] ? `, ${HEIGHT_NAMES[h]}` : ''}`;
@@ -682,6 +703,40 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   });
 
   // --- Painting --------------------------------------------------------------
+  /** A map symbol's look on the grid (a custom enemy in its recipe's color). */
+  function lookOf(sym) {
+    const r = ENEMY_SYMBOLS.includes(sym) ? model?.enemies?.[sym] : null;
+    return r ? { ...LOOK[sym], dot: COLORS[r.color] } : LOOK[sym];
+  }
+
+  /**
+   * The symbol the picked piece paints: a secret's digit, or for one of your
+   * saved custom enemies, the symbol it has in this level (it's added, with
+   * the next free symbol, the first time). Null when the level has all 8.
+   */
+  function resolvePiece() {
+    const pick = picked.pieces;
+    if (pick === '1') return String(secretNum);
+    if (!String(pick).startsWith('ce:')) return pick;
+    const ce = getCustomEnemy(pick.slice(3));
+    if (!ce) return null;
+    model.enemies ??= {};
+    const have = ENEMY_SYMBOLS.find((sym) => sameEnemy(model.enemies[sym], ce));
+    if (have) return have;
+    const used = new Set([model, ...model.layers].flatMap((g) => g.map.flat()));
+    // A free symbol: not on the map (an unused leftover recipe can be replaced).
+    const free = ENEMY_SYMBOLS.find((sym) => !used.has(sym));
+    if (!free) {
+      message(`A level can have ${MAX_LEVEL_ENEMIES} kinds of custom enemy at most.`);
+      return null;
+    }
+    model.enemies[free] = { name: ce.name, base: ce.base, color: ce.color, values: { ...ce.values } };
+    picked.pieces = free; // from now on, paint that symbol
+    queueMicrotask(renderPalette);
+    return free;
+  }
+  const sameEnemy = (a, b) => !!a && !!b && a.name === b.name && a.base === b.base && a.color === b.color && JSON.stringify(a.values) === JSON.stringify(b.values);
+
   /** Paint one cell with the current tool. Returns true if anything changed. */
   function paint(r, c, erase) {
     if (r < 0 || c < 0 || r >= model.height || c >= model.width) return false;
@@ -693,7 +748,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
       model.heights[r][c] = 0;
       model.looks[r][c] = '.';
     } else if (tab === 'pieces') {
-      const sym = erase ? '.' : picked.pieces === '1' ? String(secretNum) : picked.pieces;
+      const sym = erase ? '.' : resolvePiece();
+      if (!sym) return false;
       if (/[1-9]/.test(sym)) model.secrets[sym] ??= { switch: null };
       moveOnly(sym, r, c, 0);
       model.map[r][c] = sym;
@@ -747,7 +803,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
       g.heights[r][c] = 0;
       g.looks[r][c] = '.';
     } else if (tab === 'pieces') {
-      const sym = picked.pieces === '1' ? String(secretNum) : picked.pieces;
+      const sym = resolvePiece();
+      if (!sym) return false;
       if (!onShelf(sym)) {
         message(`${pieceOf(sym).name} can't go on a floating shelf.`);
         return false;
@@ -790,7 +847,8 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     const before = g.map[r][c];
     if (deleting || erase) g.map[r][c] = ' ';
     else if (tab === 'pieces') {
-      const sym = picked.pieces;
+      const sym = resolvePiece();
+      if (!sym) return false;
       if (!onThingLayer(sym)) {
         message(sym === 'E'
           ? "The exit sits in a wall line, and a layer has no walls: put it on the floor or a shelf."
@@ -866,6 +924,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   $('bHelpBtn').addEventListener('click', openHelp);
   $('bEditsBtn').addEventListener('click', () => onOpenEdits());
   $('bGunWorkshopBtn').addEventListener('click', () => onOpenGuns());
+  $('bEnemyWorkshopBtn').addEventListener('click', () => onOpenEnemies());
   $('bHelpClose').addEventListener('click', closeHelp);
   $('bHelpBox').addEventListener('pointerdown', (e) => {
     if (e.target === $('bHelpBox')) closeHelp(); // a click outside the page closes it too
@@ -1111,7 +1170,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   $('bLeaveYes').addEventListener('click', leaveToMain);
   $('bLeaveNo').addEventListener('click', () => ($('bLeaveBox').hidden = true));
   window.addEventListener('keydown', (e) => {
-    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden || !$('editsScreen').hidden || !$('gunWorkshop').hidden) return;
+    if (root.hidden || typing() || e.code !== getBinding('mainMenu') || !$('bLeaveBox').hidden || !$('editsScreen').hidden || !$('gunWorkshop').hidden || !$('enemyWorkshop').hidden) return;
     e.preventDefault();
     toMainMenu();
   });
@@ -1372,7 +1431,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
   function drawCell(g, r, c, x, y, z, { overlay = false } = {}) {
     const sym = g.map[r][c];
     const h = g.heights[r][c];
-    const lk = LOOK[sym];
+    const lk = lookOf(sym);
     const look = g.looks[r][c];
     // Base: floor shade by height (walls and outside have their own colour).
     // (A thing on a layer with no board is drawn over what's under it.)
@@ -1848,6 +1907,10 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     /** After the Gun Workshop closes: list your custom guns again. */
     refreshGuns() {
       if (model) renderGunField();
+    },
+    /** After the Enemy Workshop closes: list your custom enemies again. */
+    refreshEnemies() {
+      if (model) renderPalette();
     },
     close,
     isOpen: () => !root.hidden,

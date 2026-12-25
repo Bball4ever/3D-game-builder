@@ -92,6 +92,8 @@ export function createMenu(
     onOpenEdits = () => {}, // the Edit Numbers screen: onOpenEdits(whenClosed)
     onOpenGuns = () => {}, // the Gun Workshop: onOpenGuns(whenClosed)
     getCustomGuns = () => [], // your Gun Workshop's guns
+    onOpenEnemies = () => {}, // the Enemy Workshop: onOpenEnemies(whenClosed)
+    getCustomEnemies = () => [], // your Enemy Workshop's enemies
     getSandbox = () => null, // the game's Sandbox controls (null outside the game)
   } = {},
 ) {
@@ -287,7 +289,7 @@ export function createMenu(
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // typing
     if (!$('builder').hidden) return; // the builder handles its own (it may ask first)
-    if (!$('editsScreen').hidden || !$('gunWorkshop').hidden) return; // finish in the workshop first
+    if (!$('editsScreen').hidden || !$('gunWorkshop').hidden || !$('enemyWorkshop').hidden) return; // finish in the workshop first
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
       if (getScreen() !== null) return;
@@ -322,7 +324,13 @@ export function createMenu(
   };
   // The 14 map enemies (a Sprinkle Swarm is its whole group), by their Stats page names.
   const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
-  fillSelect($('sbEnemy'), SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]));
+  // ...and your Enemy Workshop's ('ce:<id>'), listed fresh each time the menu opens.
+  const fillEnemyList = () =>
+    fillSelect($('sbEnemy'), [
+      ...SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]),
+      ...getCustomEnemies().map((r) => [`ce:${r.id}`, `${r.name} (custom)`]),
+    ]);
+  fillEnemyList();
   const gunList = Object.keys(CONFIG.guns).filter((id) => CONFIG.guns[id]?.name).map((id) => [id, CONFIG.guns[id].name]); // (the 12 guns, not the shared gun settings)
   // ...and your Gun Workshop's guns ('ws:<id>'), listed fresh each time the menu opens.
   const fillGunLists = () => {
@@ -343,6 +351,9 @@ export function createMenu(
     $('sbCantDie').checked = sb.cantDie;
     $('sbEditsName').textContent = sb.editsName ? `Active: ${sb.editsName}` : 'No edits active: normal numbers.';
     fillGunLists();
+    const pickedEnemy = $('sbEnemy').value;
+    fillEnemyList();
+    if ([...$('sbEnemy').options].some((o) => o.value === pickedEnemy)) $('sbEnemy').value = pickedEnemy;
     const carried = getCarried();
     $('sbGun1').value = carried[0] ?? 'pistol';
     $('sbGun2').value = carried[1] ?? carried[0] ?? 'pistol';
@@ -368,6 +379,7 @@ export function createMenu(
     if (ok) sbSay(`Carrying ${$('sbGun1').selectedOptions[0].textContent} and ${$('sbGun2').selectedOptions[0].textContent}.`);
   });
   $('sbResumeBtn').addEventListener('click', play);
+  $('sbEnemyWorkshopBtn').addEventListener('click', () => onOpenEnemies(() => showSandbox()));
   $('sbGunWorkshopBtn').addEventListener('click', () =>
     onOpenGuns(() => {
       getSandbox()?.reapply(); // new numbers and colors for a custom gun you carry
@@ -387,7 +399,7 @@ export function createMenu(
   });
   // The Sandbox menu key: opens the menu while you play in the Sandbox, and closes it again.
   window.addEventListener('keydown', (e) => {
-    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on || !$('editsScreen').hidden || !$('gunWorkshop').hidden) return;
+    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on || !$('editsScreen').hidden || !$('gunWorkshop').hidden || !$('enemyWorkshop').hidden) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (!$('builder').hidden) return;

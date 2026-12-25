@@ -203,6 +203,14 @@ ${grid('#####', '##D##', '.....')}`,
 <p>Zane's Levels pay no coins while you carry a custom gun.</p>`,
   },
   {
+    id: 'customEnemies',
+    title: 'Custom enemies',
+    html: `
+<p>Make enemies in the <b>Enemy Workshop</b> (Level Builder menu, or the Sandbox menu): any map enemy as a base, with your own name, color and numbers. They act exactly like their base. Warnings can only get longer, and they always fit through a doorway.</p>
+<p>Your saved ones are in the palette under <b>Custom enemies</b>. Placing one gives it the next free symbol (<code>@ % &amp; + ? ^ ~ !</code>, up to 8 kinds in a level) and writes its recipe as a line above the map, like <code>enemy @: Spicy Loaf; base staleLoaf; color red; health 300</code>, so the level works anywhere.</p>
+<p>Custom enemies never drop coins or donuts, and a level with them pays no coins.</p>`,
+  },
+  {
     id: 'testing',
     title: 'Testing',
     html: `

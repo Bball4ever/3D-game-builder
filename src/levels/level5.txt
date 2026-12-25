@@ -52,6 +52,8 @@
 //   e  ice (even slicker than grease, and enemies slide too)
 //   f  on a '#' wall next to 'w' floor: a fridge wall
 // Check your map with: npm run check-levels
+//   @ % & + ? ^ ~ !  custom enemies (made in the Enemy Workshop; custom levels only). Each one used needs
+//      a line above the map saying what it is, like 'enemy @: Spicy Loaf; base staleLoaf; color red; health 300'.
 
 name: Ice Cream Aisle
 par: 195, bonus 20

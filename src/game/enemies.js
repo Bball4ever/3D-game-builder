@@ -9,6 +9,8 @@ import { applyKnock } from './hazards.js';
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { buildTemplates, lookMaterial, placeModel } from './looks/build.js';
 import { RECIPES } from './looks/recipes.js';
+import { COLORS, customEnemyCfg } from './enemyRecipe.js';
+import { enemyInfo } from './enemyInfo.js';
 import { NO_SPLAT, motionState, squish, stepMotion, stepSplat } from './looks/motion.js';
 
 const HIT_FLASH_TIME = 0.1;
@@ -227,10 +229,12 @@ function makeTypes(scene) {
     },
     sprinkle: {
       cfg: CONFIG.sprinkle,
-      build(root) {
+      build(root, e) {
         // Shared meshes: every sprinkle is an instance, so a swarm costs almost nothing.
+        // (A custom one is a copy, so it can wear its own color.)
         const src = sprinkleSrc[Math.floor(Math.random() * sprinkleSrc.length)];
-        const body = src.createInstance('sprinkle');
+        const body = e?.custom ? src.clone('sprinkle') : src.createInstance('sprinkle');
+        body.setEnabled(true);
         body.isPickable = false;
         body.parent = root;
         return body;
@@ -607,17 +611,69 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function disposeLooks() {
     for (const sets of looks.values()) for (const set of sets) set.dispose();
     looks.clear();
+    dropTints(lookTints);
+  }
+
+  // --- Custom enemies' colors (Step 23 part 3) ---
+  // Models: the base's templates built again with a tinted look material
+  // ('type|color' in `looks`). Simple: tinted copies of the base's materials
+  // (its own material, if it has one, is tinted in place).
+  const lookTints = new Map(); // color -> material for Models templates
+  const simpleTints = new Map(); // 'material name|color' -> material
+  const tintColor = (base, color) => Color3.Lerp(base, Color3.FromHexString(COLORS[color] ?? COLORS.red), 0.6);
+  function dropTints(map) {
+    for (const m of map.values()) m.dispose();
+    map.clear();
+  }
+  function customLooks(typeId, color) {
+    const key = `${typeId}|${color}`;
+    if (looks.has(key)) return looks.get(key);
+    const recipe = RECIPES[typeId];
+    if (!recipe || failed.has(typeId)) return null;
+    try {
+      if (!lookTints.has(color)) {
+        const m = lookMaterial(scene);
+        m.name = `enemyTint_look:${color}`;
+        m.diffuseColor = tintColor(new Color3(1, 1, 1), color);
+        lookTints.set(color, m);
+      }
+      const variants = recipe.variants ?? [{}];
+      looks.set(key, variants.map((colors, i) => buildTemplates(scene, `${typeId}${color}${i}`, recipe, colors, lookTints.get(color), { glass: lookGlass })));
+      return looks.get(key);
+    } catch (err) {
+      console.warn(`Doughm: a custom ${typeId} model didn't build, so it uses the simple look.`, err);
+      return null;
+    }
+  }
+  function tintSimple(e, node) {
+    const color = e.custom.color;
+    for (const mesh of node.getChildMeshes()) {
+      const m = mesh.material;
+      if (!m?.diffuseColor) continue;
+      if (m === e.ownMat) {
+        m.diffuseColor = tintColor(m.diffuseColor, color); // its own: tinted in place
+        continue;
+      }
+      const key = `${m.name}|${color}`;
+      if (!simpleTints.has(key)) {
+        const t = m.clone(`enemyTint_${key}`);
+        t.diffuseColor = tintColor(m.diffuseColor, color);
+        simpleTints.set(key, t);
+      }
+      mesh.material = simpleTints.get(key);
+    }
   }
 
   /** At level load: models for the level's enemy types, plus the ones that can appear mid-fight. */
   function prepareLooks(typeIds) {
     const want = new Set([...typeIds, 'moldyDough', 'cookieShard'].filter((t) => types[t]));
     for (const id of [...looks.keys()]) {
-      if (!want.has(id)) {
+      if (!want.has(id)) { // (custom enemies' 'type|color' looks too: they're built again when needed)
         for (const set of looks.get(id)) set.dispose();
         looks.delete(id);
       }
     }
+    if (![...looks.keys()].some((k) => k.includes('|'))) dropTints(lookTints);
     lookTypes = [...want];
     if (wantModels()) buildLooks(lookTypes);
   }
@@ -627,12 +683,12 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
    * Sandbox and custom levels only) scales it on a node under the motion node.
    * (Simple looks read the size when they're built, so they need no scaling.)
    */
-  function sizerFor(e) {
+  function sizerFor(e, normal = NORMAL_SIZE[e.type]) {
     if (!e.sizer || e.sizer.isDisposed()) { // (a look switch disposes it with the old look)
       e.sizer = new TransformNode(`${e.type}Size`, scene);
       e.sizer.parent = e.motion;
     }
-    const n = NORMAL_SIZE[e.type] ?? e.cfg.size;
+    const n = normal ?? e.cfg.size;
     e.sizer.scaling.set(e.cfg.size[0] / n[0], e.cfg.size[1] / n[1], e.cfg.size[2] / n[2]);
     return e.sizer;
   }
@@ -641,7 +697,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function dress(e) {
     const type = types[e.type];
     if (wantModels() && RECIPES[e.type] && !failed.has(e.type)) buildLooks([e.type]);
-    const sets = wantModels() ? looks.get(e.type) : null;
+    const sets = !wantModels() ? null : e.custom ? customLooks(e.type, e.custom.color) : looks.get(e.type);
     if (sets) {
       const set = sets[e.variant % sets.length];
       const made = placeModel(scene, set, sizerFor(e), e.type);
@@ -658,7 +714,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       e.hat = set.hat;
       e.look = 'models';
     } else {
-      e.body = type.build(e.motion, e);
+      // A custom enemy's Simple look is built at its base's size and scaled to its own.
+      const parent = e.custom ? sizerFor(e, type.cfg.size) : e.motion;
+      e.body = type.build(parent, e);
+      if (e.custom) tintSimple(e, parent);
       e.tints = [];
       e.face = null;
       e.look = 'simple';
@@ -757,9 +816,13 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** The flow field for this enemy's type: its climbing and speed (Cream Puffs: walking only). */
   const flowOf = (e) => flows?.get(e.cfg);
 
-  function spawn(typeId, [x, feetY, z], { id = null, awake = false } = {}) {
+  /**
+   * `custom`: a custom enemy's recipe (Step 23 part 3). It acts exactly like
+   * its base with its own numbers and color, and never drops anything.
+   */
+  function spawn(typeId, [x, feetY, z], { id = null, awake = false, custom = null } = {}) {
     const type = types[typeId];
-    const { cfg } = type;
+    const cfg = custom ? customEnemyCfg(custom) : type.cfg;
     const root = new TransformNode(typeId, scene);
     // The look hangs off a motion node, so squash and stretch never move the hit box.
     const motion = new TransformNode(`${typeId}Motion`, scene);
@@ -808,6 +871,11 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       made: 0,
       doughs: [],
     };
+    if (custom) {
+      enemy.custom = { name: custom.name, color: custom.color };
+      enemy.noDrops = true; // no coins or donuts
+      enemy.statsInfo = { ...enemyInfo(typeId), name: custom.name }; // (Show stats labels use its name)
+    }
     if (typeId === 'pretzelRoller') enemy.mode = 'walk';
     if (typeId === 'jellyBouncer') enemy.cooldown = cfg.bounceEvery * (0.5 + Math.random() * 0.5);
     if (cfg.hoverHeight) enemy.pos[1] = feetY + 1.5 + half[1]; // puffs float above their cell
@@ -1921,6 +1989,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
 
   function clear() {
     while (list.length) remove(list[list.length - 1]);
+    dropTints(simpleTints); // (no enemy is left to wear them)
     clearSplats();
     pendingPops.length = 0;
     padWait.clear();

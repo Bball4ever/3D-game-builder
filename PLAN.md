@@ -104,6 +104,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 22 part 1: a Graphics setting (Models, the default, or Simple) and a Show FPS counter; every enemy and both bosses are built from simple shapes in code with cartoon eyes, angry brows and a frown, merged into instanced meshes (Level 6's enemies need about a sixth as many draw calls as Simple), with hops, squishes, a stretch during each existing warning and a splat on death; looks only (hit boxes and attacks don't change), and switching looks keeps every warning going.
 - Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
 - Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
+- Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
 
 ## Steps
 
@@ -370,7 +371,7 @@ Rules for all parts:
 - Shadows from one main light, kept cheap. They start off, and I'll turn them on to test them on my Chromebook.
 - The level builder's 3D preview shows the real models and textures too, but no shadows, and it still gets cleaned up when I leave the builder.
 
-### Step 23: Workshop
+### Step 23: Workshop (done)
 - A separate Sandbox mode with a Gun Workshop and an Enemy Workshop.
 - Sliders for things like damage, fire rate, spread, magazine size, reload time, speed, health, size and color, plus a base type.
 - Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
