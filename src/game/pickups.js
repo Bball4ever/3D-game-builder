@@ -3,7 +3,12 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 import { moveAxis } from '../physics/collision.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 import { makeCutter } from './cutters.js';
+import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
+import { partMesh, paint } from './looks/build.js';
+import { PICKUP_RECIPES, PICKUP_MATS } from './looks/pickupRecipes.js';
 
 const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the level
 const GRAVITY = 20;
@@ -146,15 +151,151 @@ export function createPickups(scene) {
       make: () => makeCutter(scene, color, `key_${color}`, { size: CONFIG.keys.size, strip: 0.05, depth: 0.12 }),
     };
   }
-  const pools = Object.fromEntries(Object.keys(kinds).map((k) => [k, []]));
+  // --- The Models look (Step 22 part 2b) ---
+  // Each kind's recipe is merged into one hidden template mesh per glow
+  // material; a pickup is an instance of each (its parts hang off the first).
+  const mats = { gold, frosting, tin, lid, cherry, stem, ribbon, wrap };
+  for (const [name, [d, e]] of Object.entries(PICKUP_MATS)) {
+    const m = new StandardMaterial(`pickup_${name}`, scene);
+    m.diffuseColor = new Color3(...d);
+    m.emissiveColor = new Color3(...e);
+    mats[name] = m;
+  }
+  const sprinkle = new StandardMaterial('pickup_sprinkle', scene); // vertex colors: each sprinkle its own color
+  sprinkle.emissiveColor = new Color3(0.3, 0.3, 0.3);
+  mats.sprinkle = sprinkle;
+  const keyEdge = new StandardMaterial('keyEdgeMat', scene); // the keys' rolled metal edge
+  keyEdge.diffuseColor = new Color3(0.85, 0.87, 0.9);
+  keyEdge.emissiveColor = new Color3(0.3, 0.3, 0.32);
+  keyEdge.specularColor = new Color3(1, 1, 1);
+  keyEdge.backFaceCulling = false;
+
+  const templates = {}; // kind -> its template meshes
+  const failed = new Set(); // kinds whose model wouldn't build: they use the simple look
+  const forceFail = new Set(); // (tests: make a kind's model fail to build)
+  function buildTemplates(kind) {
+    const r = PICKUP_RECIPES[kind];
+    const groups = new Map();
+    const made = [];
+    try {
+      if (forceFail.has(kind)) throw new Error('forced to fail (test)');
+      for (const p of r.parts) {
+        const m = partMesh(scene, p);
+        if (p.color) paint(m, p.color);
+        if (!mats[p.mat]) throw new Error(`no material ${p.mat}`);
+        if (!groups.has(p.mat)) groups.set(p.mat, []);
+        groups.get(p.mat).push(m);
+      }
+      for (const [mat, parts] of groups) {
+        const merged = parts.length === 1 ? parts[0] : Mesh.MergeMeshes(parts, true, true);
+        merged.name = `${kind}Model_${mat}`;
+        if (r.rot) {
+          merged.rotation.set(...r.rot);
+          merged.bakeCurrentTransformIntoVertices();
+        }
+        merged.material = mats[mat];
+        merged.useVertexColors = mat === 'sprinkle';
+        merged.isPickable = false;
+        merged.isVisible = false; // only its instances show
+        made.push(merged);
+      }
+      templates[kind] = made;
+    } catch (err) {
+      for (const m of made) m.dispose();
+      for (const ps of groups.values()) for (const m of ps) if (!m.isDisposed()) m.dispose();
+      failed.add(kind);
+      console.warn(`Doughm: the ${kind} pickup model didn't build, so it uses the simple look.`, err);
+    }
+  }
+  /** A key in Models: its colored cookie cutter with a rolled metal edge on the back. */
+  function makeKeyModel(color) {
+    const size = CONFIG.keys.size;
+    const body = makeCutter(scene, color, `key_${color}`, { size, strip: 0.05, depth: 0.1 });
+    // (one rolled edge, on the back, like a real cookie cutter: the front shows the key's color)
+    for (const z of [-0.055]) {
+      const edge = makeCutter(scene, color, `key_${color}`, { size, strip: 0.075, depth: 0.02 });
+      edge.material = keyEdge;
+      edge.position.z = z;
+      edge.parent = body;
+    }
+    return body;
+  }
+  const isKey = (kind) => kind.startsWith('key_');
+  /** Make one Models pickup, or null if its kind has no model (it then uses the simple look). */
+  function makeModel(kind) {
+    if (isKey(kind)) {
+      if (forceFail.has(kind) || failed.has(kind)) return failed.add(kind), null;
+      return makeKeyModel(kind.slice(4));
+    }
+    if (!PICKUP_RECIPES[kind] || failed.has(kind)) return null;
+    if (!templates[kind]) buildTemplates(kind);
+    const t = templates[kind];
+    if (!t) return null;
+    const [first, ...rest] = t;
+    const root = first.createInstance(kind);
+    root.isVisible = true;
+    root.isPickable = false;
+    for (const m of rest) {
+      const part = m.createInstance(kind); // (same name as the pickup, so tests can tell pooled parts)
+      part.isVisible = true;
+      part.isPickable = false;
+      part.parent = root;
+    }
+    return root;
+  }
+  const wantModels = () => getGraphics() === 'models';
+  /** Build every Models template up front (so pickups appearing later don't add meshes). */
+  function warm() {
+    if (!wantModels()) return;
+    for (const kind of Object.keys(PICKUP_RECIPES)) if (!templates[kind] && !failed.has(kind)) buildTemplates(kind);
+  }
+  warm();
+
+  // Pools per look; a pickup remembers which look its mesh is.
+  const pools = { simple: Object.fromEntries(Object.keys(kinds).map((k) => [k, []])), models: Object.fromEntries(Object.keys(kinds).map((k) => [k, []])) };
   const live = [];
+  /** A mesh for a pickup in the current look: from its pool, or new. */
+  function take(kind) {
+    if (wantModels()) {
+      const m = pools.models[kind].pop() ?? makeModel(kind);
+      if (m) return [m, 'models'];
+    }
+    return [pools.simple[kind].pop() ?? kinds[kind].make(), 'simple'];
+  }
+  /** Changing Graphics: swap every live pickup's mesh (keeping its spot, spin and timer), and empty the old look's pool. */
+  function restyle() {
+    warm();
+    const want = wantModels() ? 'models' : 'simple';
+    for (const p of live) {
+      if (p.look === want) continue;
+      const [mesh, look] = take(p.kind);
+      if (look === p.look) {
+        pools[look][p.kind].push(mesh);
+        continue;
+      }
+      p.mesh.dispose();
+      p.mesh = mesh;
+      p.look = look;
+      mesh.isPickable = false;
+      mesh.setEnabled(true);
+      place(p);
+    }
+    const old = want === 'models' ? 'simple' : 'models';
+    for (const pool of Object.values(pools[old])) while (pool.length) pool.pop().dispose();
+  }
+  let lastGraphics = getGraphics();
+  const stopListening = onSettingsChange(() => {
+    if (getGraphics() === lastGraphics) return;
+    lastGraphics = getGraphics();
+    restyle();
+  });
 
   /**
    * Add a pickup. Drops pop out (`pop: true`); placed ones from the map sit
    * still and carry the map `id` so the game can remember they were taken.
    */
   function spawn(kind, [x, y, z], { pop = true, id = null, spread = 1 } = {}) {
-    const mesh = pools[kind].pop() ?? kinds[kind].make();
+    const [mesh, look] = take(kind);
     mesh.isPickable = false;
     mesh.setEnabled(true);
     const a = Math.random() * Math.PI * 2;
@@ -163,6 +304,7 @@ export function createPickups(scene) {
       kind,
       id,
       mesh,
+      look,
       pos: [x, y, z],
       vel: [Math.sin(a) * s, pop ? 4 + Math.random() * 2 : 0, Math.cos(a) * s],
       spin: Math.random() * Math.PI * 2,
@@ -170,10 +312,16 @@ export function createPickups(scene) {
     });
   }
 
+  /** Put a pickup's mesh where it is: bobbing and spinning. */
+  function place(p) {
+    p.mesh.position.set(p.pos[0], p.pos[1] + 0.15 + (kinds[p.kind].lift ?? 0) + Math.sin(p.time * 3) * 0.05, p.pos[2]);
+    p.mesh.rotation.y = p.spin;
+  }
+
   function free(i) {
     const [p] = live.splice(i, 1);
     p.mesh.setEnabled(false);
-    pools[p.kind].push(p.mesh);
+    pools[p.look][p.kind].push(p.mesh);
   }
 
   /**
@@ -198,8 +346,7 @@ export function createPickups(scene) {
         p.vel[2] *= 0.8;
       }
       p.spin += CONFIG.coins.spinSpeed * dt;
-      p.mesh.position.set(p.pos[0], p.pos[1] + 0.15 + (kinds[p.kind].lift ?? 0) + Math.sin(p.time * 3) * 0.05, p.pos[2]);
-      p.mesh.rotation.y = p.spin;
+      place(p);
 
       // Collect when inside the player's box, widened by the pickup radius.
       const r = kinds[p.kind].radius;
@@ -227,5 +374,9 @@ export function createPickups(scene) {
     setColliders(c) {
       colliders = c;
     },
+    restyle,
+    /** The Models look's parts (for tests). */
+    looks: { templates, failed, forceFail, pools },
+    stopListening,
   };
 }
