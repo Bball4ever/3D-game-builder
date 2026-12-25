@@ -1068,6 +1068,9 @@ export const CONFIG = {
     splatTime: 0.2, // ...over this long, then goes away
     maxSplats: 12, // dying models playing at once, at most (the oldest goes first)
     flash: 2.4, // a hit flash brightens a model's colors this much
+    fireMotionTime: 0.15, // s a gun's fire motion plays after each shot (Models look)...
+    whiskSpin: 30, // ...the Whisk's head spins this fast (radians a second)...
+    frostingSqueeze: 0.15, // ...and the Frosting Thrower's bag squeezes 15% shorter
   },
 
   crumb: {
