@@ -287,13 +287,57 @@ export const CONFIG = {
         spoon: [0.88, 0.14, 0.18],
         doorClosed: [0.62, 0.36, 0.16], // gingerbread doors
         ladder: [0.88, 0.14, 0.18],
+        // Santa's list (the recipe): a cream scroll with green ink on a gold stand, a red bow.
+        recipe: [1, 0.96, 0.82],
+        recipeInk: [0.1, 0.42, 0.2],
+        recipeStand: [0.95, 0.76, 0.25],
+        recipeTool: [0.85, 0.12, 0.16],
+        // Star lamps (checkpoints): an unlit gold star that lights up warm.
+        checkpoint: [0.6, 0.5, 0.3],
+        checkpointOn: [1, 0.85, 0.35],
       },
       emissive: {
         ceiling: [0.12, 0.09, 0.06], // dark wooden rafters
         ceilingLight: [1, 0.78, 0.45], // warm string lights
         toasterGlow: [1, 0.8, 0.1], // the jack-in-the-box's yellow spring slots
         ovenWindow: [0.95, 0.32, 0.05], // the hearths' fire
+        recipe: [0.75, 0.68, 0.45],
+        recipeInk: [0.04, 0.2, 0.08],
+        recipeStand: [0.4, 0.3, 0.05],
+        recipeTool: [0.35, 0.04, 0.05],
+        checkpointOn: [0.95, 0.7, 0.2],
       },
+      // Pickups' simple-look colors by material name: [diffuse, emissive]
+      // (red stockings with green trim, gingerbread cookies, gold-hooked baubles, red presents).
+      pickupColors: {
+        donutMat: [[0.72, 0.42, 0.18], [0.25, 0.12, 0.04]],
+        ammoMat: [[0.85, 0.12, 0.15], [0.3, 0.03, 0.05]],
+        ammoLidMat: [[0.15, 0.6, 0.3], [0.04, 0.2, 0.08]],
+        cherryPickupStemMat: [[0.95, 0.76, 0.25], [0.35, 0.25, 0.05]],
+        giftWrapMat: [[0.85, 0.12, 0.15], [0.3, 0.04, 0.05]],
+      },
+      // Effect colors by look name (src/game/effectLooks.js): snow puffs,
+      // pine needles, gold glitter, peppermint shots, icicle and snowflake
+      // shots, snow spray, coal shells, hot cocoa and tinsel.
+      fxColors: {
+        flour: [0.92, 0.96, 1],
+        crumb: [0.15, 0.45, 0.22],
+        cream: [1, 0.86, 0.4],
+        dough: [0.92, 0.2, 0.25],
+        icing: [0.72, 0.9, 1],
+        frosting: [0.95, 0.97, 1],
+        cookie: [0.82, 0.93, 1],
+        marsh: [0.14, 0.14, 0.16],
+        croissant: [0.85, 0.93, 1],
+        butter: [0.85, 0.93, 1],
+        chili: [0.45, 0.26, 0.13],
+        sprinkleBlue: [0.82, 0.84, 0.9],
+        sprinkleYellow: [0.98, 0.8, 0.2],
+        sprinkleGreen: [0.15, 0.65, 0.3],
+        sprinklePink: [0.9, 0.12, 0.18],
+      },
+      // Puddles (Icing Blob trails) become hot cocoa.
+      puddle: [[0.45, 0.27, 0.14], [0.2, 0.1, 0.04]],
       // The toy-block stairs (the cookbook steps elsewhere).
       books: [[0.85, 0.15, 0.18], [0.2, 0.4, 0.85], [0.98, 0.8, 0.15]],
       // Looks-only props along the walls (src/levels/decorations.js).

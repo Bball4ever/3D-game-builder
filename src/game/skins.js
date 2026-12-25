@@ -47,3 +47,29 @@ export function skinEntry(kind, entry, theme) {
   if (!s) return entry;
   return { ...entry, name: s[0], tip: s[1] ?? entry.tip };
 }
+
+/** The words the game uses for things in a skin (the kitchen's by default). */
+const WORDS = {
+  kitchen: {
+    recipe: 'the recipe',
+    Recipe: 'Recipe',
+    bomb: 'Cherry Bomb',
+    stash: 'Secret Stash',
+    checkpoint: 'Checkpoint',
+    key: 'cutter',
+  },
+  christmas: {
+    recipe: "Santa's list",
+    Recipe: "Santa's list",
+    bomb: 'Bauble bomb',
+    stash: 'Present stack',
+    checkpoint: 'Star lamp lit',
+    key: 'ornament',
+  },
+};
+
+/** The words for a theme: { recipe, Recipe, bomb, stash, checkpoint, key }. */
+export function wordsOf(theme) {
+  return (CONFIG_SKINNED(theme) && WORDS[theme]) || WORDS.kitchen;
+}
+const CONFIG_SKINNED = (theme) => !!SKINS[theme];
