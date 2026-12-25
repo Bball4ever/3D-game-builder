@@ -182,7 +182,7 @@ First come the holiday leftovers and the broken things, then the rest from the l
 
 ### Broken
 
-**FIX 2. Enemies bite through height** (small, proven)
+**FIX 2. Enemies bite through height** (done, Step 28) (small, proven)
 - What: Moldy Dough, Stale Loaves and Waffle Guards at a counter's edge hit you on the floor 6 to 16 m below. They also hit through Level 3's floating shelf.
 - Why it matters: you lose health to something you can't see or reach. Moldy Dough was the top damage dealer on the bot in Level 2.
 - Fix: `reachable()` in `src/game/enemies.js` only checks that you're not too high. Add a "not too far below" limit and a clear path check, plus a test. Then rerun the fight bot, since Levels 2 and 3 will get easier.

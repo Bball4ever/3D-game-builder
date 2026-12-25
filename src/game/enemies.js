@@ -571,6 +571,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   const padWait = new Map(); // toaster pad -> seconds until it can launch another enemy
   const pendingPops = []; // { pos, delay }: Yeast Bombs killed by a shot or blast
   const E = CONFIG.enemies;
+  const PLAYER_HEIGHT = CONFIG.move.height;
   const STEP = CONFIG.level.stepHeight;
   // Each type's normal size, before any edits (Models looks are built at it).
   const NORMAL_SIZE = Object.fromEntries(Object.keys(types).map((t) => [t, [...types[t].cfg.size]]));
@@ -839,6 +840,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       half,
       pos: [x, feetY + half[1], z], // center of the collision box
       vy: 0, // falling speed: enemies drop off ledges
+      downDir: null, // Step 28: the way its path last pointed while heading down to you (see headDown)
+      downLeft: 0,
+      lastMove: null, // the last flow-field move it took (see followPath) // ...and how much longer it keeps going that way with no path spot under it
       grounded: false,
       slide: [0, 0, 0], // sliding down a slope that's too steep
       health: cfg.health,
@@ -1035,14 +1039,51 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   }
 
   /**
-   * Can a melee hit reach you? Only if your feet are below its middle (so a
-   * counter keeps you out of reach), or, on a ladder, if your feet are within
-   * its height plus its attack range of its feet (so hanging low on a ladder
-   * isn't a safe spot).
+   * Can a melee hit reach you? You have to be close to its height:
+   * - not too high: your feet below its middle (so a counter keeps you out of
+   *   reach), or, on a ladder, within its height plus its attack range of its
+   *   feet (so hanging low on a ladder isn't a safe spot);
+   * - not too low: your head no more than biteReachDown below its feet (so it
+   *   can't bite down off a counter or a floating shelf);
+   * - and, once you're in range, nothing solid between its middle and you.
    */
+  /** Is your head too far below its feet to reach (you're on the floor under its counter or shelf)? */
+  function tooLow(e, c) {
+    return c.feet + PLAYER_HEIGHT < e.pos[1] - e.half[1] - E.biteReachDown;
+  }
+  /**
+   * You're below it, out of reach: take the way down (stairs, a ramp, a
+   * ladder, or a drop it can make) instead of waiting at the edge. Partway
+   * off an edge its middle is over the drop, where the path has no spot for
+   * it, so it keeps going the way its path last pointed until it falls. With
+   * no way down at all, it waits nearby like any stranded enemy.
+   */
+  function headDown(e, c) {
+    if (followPath(e, c.spd, c.dt)) {
+      e.downDir = e.lastMove?.kind === 'walk' ? e.lastMove.dir : null;
+      e.downLeft = E.dropCarryOn;
+      return;
+    }
+    e.downLeft -= c.dt;
+    if (e.downDir && e.grounded && e.downLeft > 0) walk(e, e.downDir[0], e.downDir[1], c.spd, c.dt);
+    else waitAround(e, c.nx, c.nz, c.spd, c.dt); // (no way down known right now: wait somewhere it can see you)
+  }
   function reachable(e, c) {
-    if (c.feet < e.pos[1]) return true;
-    return c.climbing && c.feet < e.pos[1] + e.half[1] + e.cfg.attackRange;
+    if (tooLow(e, c)) return false;
+    const high = c.feet < e.pos[1] || (c.climbing && c.feet < e.pos[1] + e.half[1] + e.cfg.attackRange);
+    if (!high) return false;
+    if (c.dist > e.cfg.attackRange * 1.2) return true; // (only checked up close: a bite needs that anyway)
+    return clearToBite(e, c);
+  }
+  /** Nothing solid between the enemy's middle and the nearest part of you? */
+  function clearToBite(e, c) {
+    // (From at least a step above its feet, so a tiny sprinkle isn't blocked by a stair lip.)
+    const origin = [e.pos[0], Math.max(e.pos[1], e.pos[1] - e.half[1] + STEP + 0.05), e.pos[2]];
+    const ty = Math.min(c.feet + PLAYER_HEIGHT - 0.1, Math.max(c.feet + 0.1, e.pos[1]));
+    const d = [c.p[0] - origin[0], ty - origin[1], c.p[2] - origin[2]];
+    const len = Math.hypot(...d);
+    if (len < 1e-3) return true;
+    return raycast(origin, d.map((v) => v / len), colliders) >= len;
   }
 
   /** Is there a clear line from the enemy's eyes to the player's center? */
@@ -1119,6 +1160,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       f.release(e); // it has a way to you now: not waiting anymore
       e.waiting = false;
     }
+    e.lastMove = m; // (the move it actually took this step, with its fresh direction)
     takeMove(e, m, speed, dt);
     return true;
   }
@@ -1273,10 +1315,11 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Moldy Dough and sprinkles: walk up and bite. */
   function melee(e, c) {
     const { cfg } = e;
-    // It can only reach you if your feet are below its middle, so standing on
-    // a counter or flour sacks keeps you out of reach.
+    // It can only reach you near its own height with nothing in between (see
+    // reachable): a counter keeps you out of reach, and it can't bite down off one.
     const canReach = reachable(e, c);
-    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    if (tooLow(e, c)) headDown(e, c);
+    else if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach) {
       // Right below you: if there's a way up (a ramp, stairs, a ladder or a pad), take it.
       if (!followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
@@ -1380,7 +1423,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     e.tilt.rotation.x *= Math.max(0, 1 - c.dt * 8); // settle back
     e.cooldown -= c.dt;
-    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    if (tooLow(e, c)) headDown(e, c); // (Step 28: below you, out of reach: the way down)
+    else if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
     if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
   }
@@ -1555,7 +1599,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     e.shield.rotation.x *= Math.max(0, 1 - c.dt * 10); // shield back down
     e.cooldown -= c.dt;
-    if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
+    if (tooLow(e, c)) headDown(e, c); // (Step 28: below you, out of reach: the way down)
+    else if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
     if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
   }
