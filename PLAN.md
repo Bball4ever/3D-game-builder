@@ -108,6 +108,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
 - Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
 - Step 27: the audit's first fixes. Holiday skin leftovers removed; Cancel on the leave box goes back to where you came from and Resume never locks into a finished screen (no more freeze after dying); Restart this world asks first; the Builder's Help box sits above the layer buttons; the You Win screen has a Shop button; the Fruitcake shows all 10 fruits; coin wording fixed; old bench results deleted.
+- Step 28: fair hits. A bite, slam or swing needs you close to the enemy's height (your head no more than 0.5 m below its feet) with nothing solid in between, so enemies can't hit you from a counter edge or through a floating shelf; out of reach below you, they come down by their path instead of waiting at the edge.
 
 ## Steps
 
@@ -391,7 +392,7 @@ Rules for all parts:
 - Delete the bench-results-part2-before folder.
 - Leave the site's deploy alone. I only merge PRs that are green.
 
-### Step 28: Fair hits (audit B: FIX 2)
+### Step 28: Fair hits (audit B: FIX 2) (done)
 - Enemies that bite can only hit me if I'm close to their height, not just not too far above them, and nothing like a counter or floating shelf is between us.
 - If I'm out of bite reach, they keep coming at me by the way down or around, instead of waiting at the edge.
 - Add tests: a dough on a counter edge can't bite me on the floor below, a dough can't bite me through a floating shelf, and a dough still bites me when we're on the same level.

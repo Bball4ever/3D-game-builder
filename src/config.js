@@ -299,6 +299,11 @@ export const CONFIG = {
 
   enemies: {
     sightRange: 20, // an idle enemy wakes if it can see you within this distance
+    // Step 28: a bite or swing only reaches you if your head is no more than this
+    // far below the enemy's feet (so a 1-2 m box is fine, a 6 m counter isn't), and
+    // nothing solid (a counter, a floating shelf, a shut door) is between you.
+    biteReachDown: 0.5,
+    dropCarryOn: 0.5, // s: heading down off an edge, it keeps walking this long after its middle passes over the drop
     wakeDistance: 5, // ...or if you come this close, even through a wall
     sightCheckInterval: 0.2, // how often idle enemies look for you
     climbSpeed: 1.5, // m/s up a ladder (you climb at 3); no attacking while on one
