@@ -129,10 +129,16 @@ export function createMenu(
     for (const h of lockHints) h.hidden = !v;
   };
 
+  let lockWait = null; // the timer that shows the hint when a lock never comes
   function play() {
     showLockHints(false);
     // Chrome refuses to re-lock for about a second after the mouse is released.
-    const failed = () => showLockHints(true);
+    const failed = () => {
+      clearTimeout(lockWait);
+      if (document.pointerLockElement !== canvas) showLockHints(true);
+    };
+    clearTimeout(lockWait);
+    lockWait = setTimeout(failed, CONFIG.hud.lockWaitTime * 1000);
     try {
       const result = canvas.requestPointerLock();
       if (result && typeof result.catch === 'function') result.catch(failed);
@@ -143,6 +149,10 @@ export function createMenu(
   document.addEventListener('pointerlockerror', () => showLockHints(true));
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
+    if (locked) {
+      clearTimeout(lockWait);
+      showLockHints(false); // (a slow lock that came after the hint)
+    }
     menu.classList.toggle('hidden', locked);
     if (locked) {
       started = true;

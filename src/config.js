@@ -341,6 +341,9 @@ export const CONFIG = {
     killMarkerTime: 0.3,
     damageMarkerTime: 1,
     bannerTime: 2,
+    // If a mouse lock asked for by a Play button hasn't come (or failed) after this
+    // many seconds, the "click to play" hint shows, so a click is never just dead.
+    lockWaitTime: 1.5,
   },
 
   // Every gun. You fire what's in the magazine (`mag`), then reload from the
