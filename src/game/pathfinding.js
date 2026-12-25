@@ -51,6 +51,24 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
     return [c, r];
   };
   const walkTime = cellSize / speed;
+  // Step 25: snow slows a walk and belts speed it up or slow it down (an
+  // enemy is pushed at most half its own speed). Floor cells only.
+  const { snowCells = null, beltCells = null, snowSlow = 1, beltPush = 0 } = costs;
+  const beltSpeed = Math.min(beltPush, 0.5 * speed);
+  function groundWalkTime(c, r, nc, nr) {
+    if (r >= rows || nr >= rows) return walkTime;
+    const len = Math.hypot(nc - c, nr - r) || 1;
+    let t = 0;
+    for (const [cc, rr] of [[c, r], [nc, nr]]) {
+      // Half the move is in each cell (plain floor: walkTime, as before).
+      const key = rr * width + cc;
+      let v = speed * (snowCells?.has(key) ? snowSlow : 1);
+      const b = beltCells?.get(key);
+      if (b) v += (beltSpeed * ((nc - c) * b[0] + (nr - r) * b[1])) / len;
+      t += walkTime / 2 * (speed / Math.max(0.25, v));
+    }
+    return t;
+  }
   const launchUp = Math.sqrt(2 * gravity * toasterHeight);
 
   /** Seconds a move from (c, r) to (nc, nr) takes. */
@@ -66,6 +84,7 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
       const air = (launchUp + Math.sqrt(Math.max(0, launchUp * launchUp - 2 * gravity * rise))) / gravity;
       return walkTime / 2 + toasterWait + air;
     }
+    if (snowCells || beltCells) return groundWalkTime(c, r, nc, nr);
     return walkTime;
   }
 

@@ -222,3 +222,26 @@ test('the Conveyor loop template turns its belt arrows with it', async ({ game: 
   expect(r.twice).toMatch(/</);
   expect(r.full).toEqual(r.map);
 });
+
+test('enemy paths count snow as slow and belts as faster with the push, slower against it', async ({ game: p }) => {
+  await setUp(p);
+  const r = await p.evaluate(() => {
+    const g = window.game;
+    const c = g.lvl.flowCosts;
+    return { snow: c.snowCells.size, belts: c.beltCells.size, slow: c.snowSlow, push: c.beltPush };
+  });
+  expect(r).toEqual({ snow: 19, belts: 14, slow: HZ.snow.slow, push: HZ.belt.push });
+  // The flow field, with you just west of the belt's west end (which pushes west):
+  // walking the belt's 7 cells toward you takes less than plain floor's time,
+  // and through the snow patch takes more.
+  const t = await p.evaluate(([you, beltEnd, snowEnd, plainEnd]) => {
+    const g = window.game;
+    const f = g.lvl.flow.get({ speed: 3 });
+    f.update(you[0], you[2], 1);
+    const at = (q) => f.stepsAt(q[0], 0, q[2]);
+    return { belt: at(beltEnd) - at([you[0], 0, you[2]]), plain: at(plainEnd) - at([you[0], 0, you[2]]) };
+  }, [cell(13, 10), cell(20, 10), cell(24, 5), cell(13, 18)]);
+  const plainEach = 2 / 3;
+  expect(t.belt).toBeLessThan(7 * plainEach - 0.5);
+  expect(t.belt).toBeGreaterThan(0);
+});

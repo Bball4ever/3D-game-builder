@@ -51,6 +51,17 @@ import { kitchenTest } from '../levels/textures.js';
  * ground is lost except unpicked map donuts; map ammo comes back every life.
  * Each life starts with full health, full ammo and your armor.
  */
+/** Snow and belt cells for the flow field (Step 25): enemies plan around slow snow and against-the-push belts. */
+function winterCosts(lv, width) {
+  const snow = new Set();
+  for (let r = 0; r < (lv.looks?.length ?? 0); r++) {
+    for (let c = 0; c < lv.looks[r].length; c++) if (lv.looks[r][c] === 'snow') snow.add(r * width + c);
+  }
+  const belts = new Map((lv.belts ?? []).map((b) => [b.row * width + b.col, b.step]));
+  if (!snow.size && !belts.size) return {};
+  return { snowCells: snow, beltCells: belts, snowSlow: CONFIG.hazards.snow.slow, beltPush: CONFIG.hazards.belt.push };
+}
+
 export function createGame({ scene, input, hud, menu }) {
   const dt = 1 / CONFIG.tickRate;
   const player = createPlayer(scene, input);
@@ -1073,6 +1084,7 @@ export function createGame({ scene, input, hud, menu }) {
         const len = Math.hypot(...d);
         return raycast(from, d.map((v) => v / len), built.colliders) > len;
       },
+      ...winterCosts(level(), built.nav.width ?? level().width),
     };
     lvl.flow = createFlowFields(built.nav, lvl.flowCosts);
     player.setColliders(built.colliders);
