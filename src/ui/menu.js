@@ -18,6 +18,8 @@ import {
   getShowFps,
   setShowFps,
   getShadows,
+  getSound,
+  setSound,
   setShadows,
   onChange,
   rebind,
@@ -1036,7 +1038,17 @@ export function createMenu(
     // Simple has no shadows: the box greys out but keeps its saved value.
     $('shadows').disabled = getGraphics() !== 'models';
     $('shadowsRow').classList.toggle('off', getGraphics() !== 'models');
+    const snd = getSound();
+    for (const k of ['master', 'effects']) {
+      const id = k === 'master' ? 'soundMaster' : 'soundEffects';
+      $(id).value = Math.round(snd[k] * 100);
+      $(`${id}Value`).textContent = `${Math.round(snd[k] * 100)}%`;
+    }
+    $('soundMute').checked = snd.muted;
   }
+  $('soundMaster').addEventListener('input', (e) => setSound({ master: Number(e.target.value) / 100 }));
+  $('soundEffects').addEventListener('input', (e) => setSound({ effects: Number(e.target.value) / 100 }));
+  $('soundMute').addEventListener('change', (e) => setSound({ muted: e.target.checked }));
   $('scopeMode').addEventListener('change', (e) => setScopeMode(e.target.value));
   $('showStats').addEventListener('change', (e) => setShowStats(e.target.checked));
   $('graphicsMode').addEventListener('change', (e) => {

@@ -297,6 +297,20 @@ export const CONFIG = {
     maxLayers: 3, // shelves and layers with no board together ('layer:' blocks) per level
   },
 
+  // Step 30: sound effects (made in code: src/audio). Volumes are in Settings.
+  sound: {
+    maxVoices: 16, // at most this many sounds at once...
+    perSound: 4, // ...and this many of the same one (a new one past a cap is skipped, or takes a less important one's place)
+    logSize: 200, // events kept for tests
+    hurtGap: 0.3, // s: the getting-hurt sound plays at most this often
+    lowHealth: 0.25, // a heartbeat while health is at or below this share of max...
+    lowHealthBeat: 0.9, // ...every this many seconds
+    panAmount: 0.85, // how far left/right a sound to your side goes (1 = all the way)
+    fullVolumeDistance: 6, // m: sounds this close are full volume...
+    halfVolumeDistance: 14, // ...then half volume this much farther...
+    maxDistance: 45, // ...and silent past this
+  },
+
   enemies: {
     sightRange: 20, // an idle enemy wakes if it can see you within this distance
     // Step 28: a bite or swing only reaches you if your head is no more than this

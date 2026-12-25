@@ -37,6 +37,7 @@ import { bindingLabel } from '../input/actions.js';
 import { createStatsOverlay } from '../ui/stats.js';
 import { enemyInfo } from './enemyInfo.js';
 import { kitchenTest } from '../levels/textures.js';
+import { createSound } from '../audio/sound.js';
 
 /**
  * The game: loads levels and runs the fixed-step simulation in this order:
@@ -56,6 +57,9 @@ export function createGame({ scene, input, hud, menu }) {
   const player = createPlayer(scene, input);
   scene.activeCamera = player.camera;
   const guns = createGuns(scene, player.camera);
+  const sound = createSound(); // Step 30: every sound effect, made in code
+  const SND = CONFIG.sound;
+  const lastHurtSound = { t: -Infinity }; // (getting hurt plays at most once per hurtGap)
   const crumbs = createCrumbs(scene);
   const puddles = createPuddles(scene);
   let icingTime = 0; // seconds left of a Cinnamon Swirl's sticky slow
@@ -182,6 +186,7 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_crumb', cookie.pos, 10, { speed: 4, up: 3 });
     },
     onKilled: (e, { drops = true } = {}) => {
+      sound.playAt('enemyDeath', e.pos, { rate: 0.9 + Math.random() * 0.2 });
       if (e.split) {
         // A cookie shard: the last one pays out for the whole cookie.
         if (--e.split.left > 0) return;
@@ -713,11 +718,19 @@ export function createGame({ scene, input, hud, menu }) {
     }
   }
 
+  /** The getting-hurt thump, at most once per hurtGap (oven heat and the like hurt every few steps). */
+  function hurtSound() {
+    if (lvl.time - lastHurtSound.t < SND.hurtGap && lvl.time >= lastHurtSound.t) return;
+    lastHurtSound.t = lvl.time;
+    sound.play('hurt', { rate: 0.95 + Math.random() * 0.1 });
+  }
+
   /** Hurt the player. Armor takes its share first, until it runs out. */
   function damagePlayer(amount, from = null) {
     if (run.screen) return;
     if (lvl.sandbox?.cantDie) {
       hud.hurt(from); // Can't die (Sandbox): you see the hit, your health stays full
+      hurtSound();
       run.health = run.maxHealth;
       return;
     }
@@ -725,6 +738,7 @@ export function createGame({ scene, input, hud, menu }) {
     run.armor -= absorbed;
     run.health = Math.max(0, run.health - (amount - absorbed));
     hud.hurt(from);
+    hurtSound();
     if (run.health === 0) {
       run.screen = 'dead';
       guns.setVisible(false);
@@ -1216,6 +1230,8 @@ export function createGame({ scene, input, hud, menu }) {
 
   /** Fire the gun in hand: flying shots (pellets, sprinkles, cream), or a baguette. */
   function shoot(stats) {
+    // One sound per shot (not per pellet); a custom gun sounds like its base gun.
+    sound.play(`gun_${stats.id}`, { rate: 0.96 + Math.random() * 0.08 });
     const { origin, dir: aimDir } = player.aim();
     // Where this shot actually goes: somewhere inside your current spread.
     const dir = spreadDir(aimDir, toRad(accuracyNow()));
@@ -1292,7 +1308,10 @@ export function createGame({ scene, input, hud, menu }) {
         killed ||= !boss.alive();
       }
     }
-    if (hit && !stats.quiet) hud.hitMarker(killed);
+    if (hit && !stats.quiet) {
+      hud.hitMarker(killed);
+      sound.play('hit');
+    }
     const p = player.state.position;
     const dist = distToBox(point, p, player.half);
     if (stats.selfDamageScale > 0 && dist <= R && clearLine(point, p)) damagePlayer(amountAt(dist) * stats.selfDamageScale, point);
@@ -1486,6 +1505,7 @@ export function createGame({ scene, input, hud, menu }) {
       hud.showBanner('Smack has no key: set one in Settings');
     }
     if (input.pressed('smack') && smack.wait === 0 && guns.swing()) {
+      sound.play('smack');
       smack.wait = smackStats().cooldown;
       smack.hitIn = SMK.swingTime / 2;
       unscope();
@@ -1536,13 +1556,17 @@ export function createGame({ scene, input, hud, menu }) {
     const point = best.o.map((v, i) => v + dir[i] * best.t);
     guns.showImpact(point);
     if (target.isBoss) {
-      if (hurtBoss(S.damage, { point }) > 0) hud.hitMarker(!boss.alive(), false);
+      if (hurtBoss(S.damage, { point }) > 0) {
+        hud.hitMarker(!boss.alive(), false);
+        sound.play('smackHit');
+      }
       return;
     }
     const blocked = enemies.shieldBlocks(target, dir);
     if (blocked) particles.burst('bit_crumb', point, 4, { speed: 3, up: 2 });
     const killed = damageEnemy(target, S.damage * (blocked ? target.cfg.shieldShare : 1), 'smack', { point, blocked });
     hud.hitMarker(killed, false);
+    sound.play('smackHit');
   }
 
   /** For the HUD: is the smack ready, how full its ring is, and does it have a key? */
@@ -1570,8 +1594,26 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   let dashesSeen = 0;
+  let reloadsHeard = 0;
+  let heartbeat = 0;
+  /** Sounds that follow the game's state each step: reload done, low health. */
+  function stepSounds() {
+    sound.setListener(player.state.position, player.state.yaw);
+    if (guns.reloads !== reloadsHeard) {
+      reloadsHeard = guns.reloads;
+      sound.play('reloadDone');
+    }
+    // Low health: a heartbeat every lowHealthBeat seconds (game time, so it stops when paused).
+    const low = run.health > 0 && run.health <= run.maxHealth * SND.lowHealth && !lvl.sandbox?.cantDie;
+    heartbeat = low ? heartbeat - dt : 0;
+    if (low && heartbeat <= 0) {
+      heartbeat = SND.lowHealthBeat;
+      sound.play('lowHealth');
+    }
+  }
   function step() {
     player.step(dt);
+    stepSounds();
     if (player.state.dashes !== dashesSeen) {
       // A puff of flour where the dash started.
       dashesSeen = player.state.dashes;
@@ -1611,7 +1653,12 @@ export function createGame({ scene, input, hud, menu }) {
     mortars.tick(dt);
     updateMortarAim(dt);
     if (run.screen) return; // your own shell can kill you
-    if (stepHits.hit) hud.hitMarker(stepHits.killed, stepHits.center);
+    if (stepHits.hit) {
+      hud.hitMarker(stepHits.killed, stepHits.center);
+      // Your own hits only (not burns or hazards), once a step.
+      sound.play(stepHits.center ? 'hitCenter' : 'hit');
+      if (!stepHits.killed) sound.play('enemyHurt', { volume: 0.7 });
+    }
     zapLines.tick(dt);
     if (run.screen) return;
     burns.tick(dt); // burn damage shows no hit marker
@@ -1772,6 +1819,7 @@ export function createGame({ scene, input, hud, menu }) {
   return {
     update,
     respawn,
+    sound,
     equipLoadout,
     startLevel,
     startCustom,

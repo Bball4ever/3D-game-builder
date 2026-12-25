@@ -121,3 +121,9 @@ setInterval(() => {
 
 // Handy for debugging and tests in the console.
 window.game = { engine, scene, input, hud, builder, editsScreen, gunWorkshop, enemyWorkshop, ...game };
+
+// Step 30: a short tick for every button, dropdown and checkbox click, in the
+// menus, the Level Builder and the workshops alike (one listener for all).
+document.addEventListener('click', (e) => {
+  if (e.target instanceof Element && e.target.closest('button, select, input[type="checkbox"], input[type="radio"]')) game.sound.play('click');
+});
