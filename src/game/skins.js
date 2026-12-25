@@ -73,3 +73,39 @@ export function wordsOf(theme) {
   return (CONFIG_SKINNED(theme) && WORDS[theme]) || WORDS.kitchen;
 }
 const CONFIG_SKINNED = (theme) => !!SKINS[theme];
+
+/** Enemy names in a skin, by config key (the kitchen's are in enemyInfo.js). */
+const ENEMY_NAMES = {
+  christmas: {
+    moldyDough: 'Coal Lump',
+    crumbSpitter: 'Nutcracker Shooter',
+    yeastBomb: 'Snow Puff Bomber',
+    staleLoaf: 'Toy Brick Golem',
+    sprinkle: 'Sleigh Bell', // one of a Sleigh Bell Swarm
+    sprinkleSwarm: 'Sleigh Bell Swarm',
+    creamPuff: 'Snow Angel',
+    pretzelRoller: 'Peppermint Roller',
+    waffleGuard: 'Gift Box Knight',
+    sourdoughStarter: 'Elf Workshop Chimney',
+    popcornKernel: 'Pinecone Popper',
+    cinnamonSwirl: 'Ribbon Twirler',
+    iceCreamScoop: 'Elf Snowball Thrower',
+    jellyBouncer: 'Jelly Bean Bouncer',
+    fortuneCookie: 'Christmas Cracker',
+    cookieShard: 'Cracker Piece', // one of a Christmas Cracker's pieces
+  },
+};
+
+/** An enemy's name in a skin, or null to use the kitchen name. */
+export function enemyNameIn(type, theme) {
+  return (SKINS[theme] && ENEMY_NAMES[theme]?.[type]) || null;
+}
+
+/** Words in enemy attack text, per skin. */
+const ATTACK_WORDS = {
+  kitchen: { makes: 'Moldy Dough', crumbs: 'Crumbs', kernels: 'kernels', scoop: 'Scoop', puddle: 'slippery puddle', splits: 'Splits into' },
+  christmas: { makes: 'Coal Lumps', crumbs: 'Acorns', kernels: 'pine seeds', scoop: 'Snowball', puddle: 'slippery cocoa puddle', splits: 'Cracks into' },
+};
+export function attackWordsOf(theme) {
+  return (SKINS[theme] && ATTACK_WORDS[theme]) || ATTACK_WORDS.kitchen;
+}

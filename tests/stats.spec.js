@@ -179,15 +179,15 @@ test('the Show stats toggle is saved; the Stats page lists everything with your 
   await p.click('#statsBtn');
   await expect(p.locator('#statsPanel')).toBeVisible();
   const c1 = await cards(p);
-  expect(Object.keys(c1)).toEqual(["PistolYour only gun", "Rolling pin smackAlways with you", "Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Gumdrop Mine LayerNot owned", "Marshmallow MortarNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough", "Crumb Spitter", "Yeast Bomb", "Stale Loaf", "Sprinkle", "Cream Puff", "Pretzel Roller", "Waffle Guard", "Sourdough Starter", "Popcorn Kernel", "Cinnamon Swirl", "Ice Cream Scoop", "Jelly Donut Bouncer", "Fortune Cookie", "Cookie Shard", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
+  expect(Object.keys(c1)).toEqual(["PistolYour only gun", "Rolling pin smackAlways with you", "Pistol", "Sprinkle ShotgunNot owned", "Whisk BlasterNot owned", "Baguette LauncherNot owned", "Frosting ThrowerNot owned", "Piping Bag SniperNot owned", "Cookie Cutter LauncherNot owned", "Toaster ZapperNot owned", "Chili Pepper PopperNot owned", "Croissant BoomerangNot owned", "Gumdrop Mine LayerNot owned", "Marshmallow MortarNot owned", "Armor", "Cherry Bombs", "You", "Moldy Dough / Coal Lump", "Crumb Spitter / Nutcracker Shooter", "Yeast Bomb / Snow Puff Bomber", "Stale Loaf / Toy Brick Golem", "Sprinkle / Sleigh Bell", "Cream Puff / Snow Angel", "Pretzel Roller / Peppermint Roller", "Waffle Guard / Gift Box Knight", "Sourdough Starter / Elf Workshop Chimney", "Popcorn Kernel / Pinecone Popper", "Cinnamon Swirl / Ribbon Twirler", "Ice Cream Scoop / Elf Snowball Thrower", "Jelly Donut Bouncer / Jelly Bean Bouncer", "Fortune Cookie / Christmas Cracker", "Cookie Shard / Cracker Piece", "The Burnt LoafBoss", "The Frozen FruitcakeBoss"]);
   expect(c1).toMatchObject({
     Pistol: 'Damage: 22 | Fire rate: 4 shots/s | Magazine: 15 | Reserve: ∞ | Reload: 0.8 s | Range: 100 m | Accuracy: 0.3° standing · 2° moving',
     'Rolling pin smackAlways with you': 'Damage: 35 (no center bonus) | Cooldown: 0.8 s | Reach: 2 m | Key: F | Upgrade: Level 0 of 3',
     Armor: 'Level: 0 of 4 | Each life: 0 armor | Absorbs: 67% of damage until it runs out | Next level: 15 coins',
     'Cherry Bombs': 'Carrying: 1 of 3 | Damage: 120 in the middle, 30 at the edge | Blast: 4.5 m | Fuse: 3 s | Your own bomb: hurts you 50%',
     You: 'Max health: 100 | Walk speed: 6 m/s | Dash cooldown: 2 s',
-    'Moldy Dough': 'Health: 70 | Speed: 3.5 m/s | Attack: Bite 15',
-    'Stale Loaf': 'Health: 250 | Speed: 2 m/s | Attack: Slam 35',
+    'Moldy Dough / Coal Lump': 'Health: 70 | Speed: 3.5 m/s | Attack: Bite 15',
+    'Stale Loaf / Toy Brick Golem': 'Health: 250 | Speed: 2 m/s | Attack: Slam 35',
     'Gumdrop Mine LayerNot owned': "Damage: 70 blast, 3 m radius | Mines: trigger 1.8 m, at most 5 out, last 30 s; your gumdrops don't hurt you | Fire rate: 2 shots/s | Magazine: 5 | Reserve: 15 | Reload: 1.5 s | Range: 5 m | Accuracy: 0.5° standing · 2.5° moving",
     'Marshmallow MortarNot owned': 'Damage: 60 blast, 1.7 m radius | Lob: 8–30 m (look higher to go farther); hurts you at 50% | Fire rate: 0.5 shots/s | Magazine: 3 | Reserve: 6 | Reload: 2 s | Range: 30 m | Accuracy: 0.3° standing · 2° moving',
     'The Burnt LoafBoss': 'Health: 1500 | Speed: 2.5 m/s | Attacks: Rolling pin 20 | : Slam 25 | : Touch 15/s | : Summons',
