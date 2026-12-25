@@ -13,6 +13,7 @@ async function finish(p) {
 }
 
 test('shop on Level Complete, Next Level, and the gun pick', async ({ game: p }) => {
+  test.setTimeout(240_000); // (a long trip through several level starts: GitHub's CPU-only graphics take up to ~20 s each)
   await p.evaluate(() => localStorage.setItem('doughm.coins.v1', '100'));
   await p.reload();
   await p.waitForFunction(() => window.game?.update);

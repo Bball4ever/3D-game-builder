@@ -102,6 +102,7 @@ test('Next Level: the same clicks work', async ({ game: p }) => {
 });
 
 test("World Select's Play: the same clicks work", async ({ game: p }) => {
+  test.setTimeout(240_000); // (a long trip through several level starts: GitHub's CPU-only graphics take up to ~20 s each)
   await load(p);
   await realClick(p, '#playBtn');
   await pickNewAndStart(p);
@@ -114,6 +115,7 @@ test("World Select's Play: the same clicks work", async ({ game: p }) => {
 });
 
 test('Next World, on World Cleared (World 1\'s last level): the same clicks work', async ({ game: p }) => {
+  test.setTimeout(240_000); // (a long trip through several level starts: GitHub's CPU-only graphics take up to ~20 s each)
   await load(p);
   await realClick(p, '#playBtn');
   await pickNewAndStart(p);

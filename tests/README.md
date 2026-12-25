@@ -22,6 +22,9 @@ shares it. If one is already running, local runs reuse it.
   the par timer, the scope with real keys, draw calls. Those files ask for
   one retry (`test.describe.configure({ retries: 1 })`), so a slow machine
   doesn't fail them.
+- Tests that walk through several level starts (Next Level, Next World, Play
+  Again, a custom level) get 4 minutes instead of 2 (`test.setTimeout`). On
+  GitHub every level start is drawn on the CPU and can take ~20 s.
 - Where the game uses chance (shotgun spread, splash spread, where stash
   items land), tests check a range or a rule, not one number.
 - Every test fails if the page logs an error.
