@@ -99,7 +99,6 @@ test('each model fits its hit box, has a face, and switching looks swaps them li
         fill: Math.min(...ax.map((a, k) => (max[a] - min[a]) / size[k])),
         middle: Math.max(...ax.map((a, k) => Math.abs((min[a] + max[a]) / 2 - e.pos[k]) / size[k])),
         face: e.face,
-        hat: Array.isArray(e.hat) && e.hat.length === 3,
         instanced: e.tints.length > 0,
       };
     });
@@ -118,7 +117,6 @@ test('each model fits its hit box, has a face, and switching looks swaps them li
     expect(m.fill, `${t}: fills its box`).toBeGreaterThanOrEqual(0.8);
     expect(m.middle, `${t}: its middle`).toBeLessThanOrEqual(0.1);
     expect(m.face, `${t}: a face`).toEqual({ eyes: 2, mouth: true });
-    expect(m.hat, `${t}: a hat spot`).toBe(true);
     expect(m.instanced, `${t}: instances`).toBe(true);
   }
   expect(r.simple).toEqual(TYPES.map(() => 'simple'));
@@ -346,7 +344,7 @@ test('Chromebook speed: meshes, materials and textures go back after leaving a l
   expect(r.switched).toEqual(r.start);
 });
 
-test('holiday skins: a model rebuilt from another color table has those colors, and every recipe has a hat spot', async ({ game: p }) => {
+test('color tables: a model rebuilt from another color table has those colors (the Sprinkle Swarm variants and Workshop tints rely on it), and every enemy has a recipe', async ({ game: p }) => {
   await arena(p);
   const r = await p.evaluate(() => {
     const lk = window.game.enemies.looks;
@@ -355,10 +353,9 @@ test('holiday skins: a model rebuilt from another color table has those colors, 
     let red = 0;
     for (let i = 0; i < colors.length; i += 4) if (colors[i] === 1 && colors[i + 1] === 0 && colors[i + 2] === 0) red++;
     set.dispose();
-    return { red, hats: Object.values(lk.recipes).every((rc) => Array.isArray(rc.hat) && rc.hat.length === 3), count: Object.keys(lk.recipes).length };
+    return { red, count: Object.keys(lk.recipes).length };
   });
   expect(r.red).toBeGreaterThan(100);
-  expect(r.hats).toBe(true);
   expect(r.count).toBe(TYPES.length);
 });
 

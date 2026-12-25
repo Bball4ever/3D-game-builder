@@ -925,8 +925,8 @@ export function createGame({ scene, input, hud, menu }) {
   }
 
   /**
-   * Play a custom level (parsed and checked). It never gives coins or
-   * changes your level progress. `info` is { source: 'mine' | 'zane', id }.
+   * Play a custom level (parsed and checked). It never changes your level
+   * progress; only Zane's Levels give coins (see paysCoins). `info` is { source: 'mine' | 'zane', id }.
    */
   function startCustom(customLevel, info = {}) {
     lvl.custom = { level: customLevel, ...info };

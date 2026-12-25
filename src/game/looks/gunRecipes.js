@@ -3,7 +3,7 @@
 // are placed in the gun's own space: +z is the barrel, y is up, in meters,
 // fitting the same space as the gun's simple look (a test checks).
 //
-// A gun recipe: parts, colors (its color table; a holiday skin can swap it),
+// A gun recipe: parts, colors (its color table),
 // nodes (moving parts: the whisk's head, the frosting bag), muzzle (where the
 // flash goes: the barrel tip), grip (where the right mitt holds it) and front
 // (where the left mitt holds a two-handed gun).
@@ -254,7 +254,7 @@ export const GUN_RECIPES = { pistol, shotgun, whisk, baguette, frosting, sniper,
 export const GUN_COLORS = BASE;
 
 /**
- * An oven mitt (its own color table, for holiday skins): a padded red mitt
+ * An oven mitt (with its own color table): a padded red mitt
  * with white check squares, a thumb and a cuff. Built around its grip point,
  * fingers forward (+z).
  */
