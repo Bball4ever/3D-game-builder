@@ -151,7 +151,7 @@ export const LAYER_SYMBOLS = Object.keys(SYMBOLS).filter((ch) => !SYMBOLS[ch].bo
 export const LAYER_LOOKS = ['s', 'w', 'g', 'e'];
 
 /** Level themes: how a level looks ('theme:' line; kitchen is the default). */
-export const THEMES = ['kitchen', 'freezer', 'christmas'];
+export const THEMES = ['kitchen', 'freezer'];
 
 /** Cells with something solid on them (you jump onto some; mixers and cookers are hazards). */
 export const OBSTACLES = ['counter', 'flour', 'oven', 'shelf', 'mixer', 'cooker'];

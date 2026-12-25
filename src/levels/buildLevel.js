@@ -12,8 +12,7 @@ import { createNav } from './navigation.js';
 import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { partMesh } from '../game/looks/build.js';
-import { kitchenTextures, worldUV, releaseTextures } from './textures.js';
-import { buildDecorations, releaseDecorations } from './decorations.js';
+import { kitchenTextures, worldUV } from './textures.js';
 
 const L = CONFIG.level;
 const HZ = CONFIG.hazards;
@@ -121,7 +120,6 @@ function getMaterials(scene, theme = 'kitchen', models = false) {
   materials.grease.specularPower = 64;
   for (const [name, color] of Object.entries(look.colors ?? {})) materials[name].diffuseColor = new Color3(...color);
   for (const [name, color] of Object.entries(look.emissive ?? {})) materials[name].emissiveColor = new Color3(...color);
-  (look.books ?? []).forEach((color, k) => materials.books[k] && (materials.books[k].diffuseColor = new Color3(...color)));
   // Freezer hazards (made for every theme; custom kitchen levels can use them too).
   materials.ice = mat('iceMat', [0.45, 0.75, 0.98], [0.18, 0.32, 0.45]);
   materials.ice.alpha = 0.8;
@@ -168,25 +166,6 @@ function modelMaterials(scene, theme) {
   out.models = true;
   byTheme.set(key, out);
   return out;
-}
-
-/**
- * Throw away the materials and textures of skinned themes (Santa's Toy Shop)
- * other than `keep`: a skin you left is cleared (Chromebook speed). The
- * kitchen and freezer sets stay, as before.
- */
-function releaseOtherSkins(scene, keep) {
-  const byTheme = materialsByScene.get(scene);
-  if (!byTheme) return;
-  for (const key of [...byTheme.keys()]) {
-    const base = key.split(':')[0];
-    if (base === keep || !CONFIG.themes[base]?.skinned) continue;
-    const mats = new Set();
-    for (const v of Object.values(byTheme.get(key))) for (const m of Array.isArray(v) ? v : [v]) if (m instanceof StandardMaterial) mats.add(m);
-    for (const m of mats) m.dispose(false, true); // (with their textures: the tile pattern too)
-    byTheme.delete(key);
-    releaseTextures(scene, base);
-  }
 }
 
 /** The sky color and light tint for a theme (lights named 'hemi' and 'sun'). */
@@ -292,13 +271,6 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
  */
 export function buildLevel(scene, level, { preview = false } = {}) {
   const theme = level.theme ?? 'kitchen';
-  // A skinned theme (Santa's Toy Shop) swaps the shapes of pieces that say
-  // "kitchen" too: same sizes and colliders, so nothing plays differently.
-  const skinned = !!CONFIG.themes[theme]?.skinned;
-  if (!preview) {
-    releaseOtherSkins(scene, theme);
-    if (!CONFIG.themes[theme]?.decorations) releaseDecorations(scene);
-  }
   // The kitchen's look is picked when the level is built: changing Graphics
   // mid-level changes it on the next level load (rebuilding would reset
   // doors, secrets and hazards).
@@ -808,36 +780,12 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       const cell = g.cells[row][col];
       const [x, , z] = cellCenter(col, row);
       const y = g.heights[row][col];
-      if (cell === 'counter' && skinned) {
-        // Christmas: a wrapping table, wrapped in red with a gold ribbon cross and a paper roll on top.
-        const h = L.counterHeight;
-        addBox('wrapTable', { width: CS, height: h, depth: CS * 0.9 }, [x, y + h / 2, z], M.butter, { collide: false });
-        addBox('wrapRibbon', { width: 0.24, height: h + 0.02, depth: CS * 0.92 }, [x, y + h / 2, z], M.wrapper, { collide: false });
-        addBox('wrapRibbon', { width: CS + 0.02, height: h + 0.02, depth: 0.24 }, [x, y + h / 2, z], M.wrapper, { collide: false });
-        const roll = MeshBuilder.CreateCylinder('paperRoll', { diameter: 0.3, height: CS * 0.8, tessellation: 10 }, scene);
-        roll.rotation.z = Math.PI / 2;
-        roll.position.set(x, y + h + 0.15, z + CS * 0.2);
-        merge(roll, M.backsplash);
-        colliders.push(makeBox([x - CS / 2, y, z - CS * 0.45], [x + CS / 2, y + h, z + CS * 0.45]));
-      } else if (cell === 'counter') {
+      if (cell === 'counter') {
         // Butter block, half unwrapped.
         const h = L.counterHeight;
         addBox('butter', { width: CS, height: h, depth: CS * 0.9 }, [x, y + h / 2, z], M.butter, { collide: false });
         addBox('wrapper', { width: CS + 0.02, height: h * 0.45, depth: CS * 0.92 }, [x, y + h * 0.225, z], M.wrapper, { collide: false });
         colliders.push(makeBox([x - CS / 2, y, z - CS * 0.45], [x + CS / 2, y + h, z + CS * 0.45]));
-      } else if (cell === 'flour' && skinned) {
-        // Christmas: a snow pile with a few lumps (the same size as the flour bag).
-        const h = L.flourHeight;
-        const pile = MeshBuilder.CreateSphere('snowPile', { diameter: 1, segments: 10 }, scene);
-        pile.scaling.set(1.7, h * 1.6, 1.6);
-        pile.position.set(x, y + h * 0.2, z);
-        merge(pile, M.paperBag);
-        for (const [dx, dz, s] of [[0.45, 0.3, 0.7], [-0.4, -0.25, 0.6], [0.1, -0.45, 0.5]]) {
-          const lump = MeshBuilder.CreateSphere('snowLump', { diameter: s, segments: 6 }, scene);
-          lump.position.set(x + dx, y + h * 0.55, z + dz);
-          merge(lump, M.paperBag);
-        }
-        colliders.push(makeBox([x - 0.85, y, z - 0.8], [x + 0.85, y + h, z + 0.8]));
       } else if (cell === 'flour') {
         // A slumped paper flour bag.
         const h = L.flourHeight;
@@ -855,20 +803,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const label = MeshBuilder.CreateCylinder('tinLabel', { diameter: CS * 0.92, height: h * 0.55, tessellation: 20 }, scene);
         label.position.set(x, y + h * 0.5, z);
         merge(label, M.tinLabel);
-        if (skinned) {
-          // Christmas: a toy drum, with gold rims and two drumsticks on top.
-          for (const ry of [0.08, h - 0.08]) {
-            const rim = MeshBuilder.CreateTorus('drumRim', { diameter: CS * 0.92, thickness: 0.16, tessellation: 20 }, scene);
-            rim.position.set(x, y + ry, z);
-            merge(rim, M.handle);
-          }
-          for (const side of [-1, 1]) {
-            const stick = MeshBuilder.CreateCylinder('drumStick', { diameter: 0.1, height: 1.3, tessellation: 6 }, scene);
-            stick.rotation.set(Math.PI / 2 - 0.15, side * 0.5, 0);
-            stick.position.set(x + side * 0.2, y + h + 0.1, z);
-            merge(stick, M.board);
-          }
-        } else if (models) {
+        if (models) {
           // Rolled rims at the top and bottom of the tin (looks only).
           for (const ry of [0.06, h - 0.06]) {
             const rim = MeshBuilder.CreateTorus('tinRim', { diameter: CS * 0.9, thickness: 0.12, tessellation: 20 }, scene);
@@ -879,17 +814,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.45], [x + CS * 0.45, y + h, z + CS * 0.45]));
       } else if (cell === 'mixer') {
         // A stand mixer with long beater blades sweeping around it at knee height.
-        // (Christmas: a toy carousel, with a gold pole, a striped canopy on top and gold arms.)
         addBox('mixerFoot', { width: 1.4, height: 0.35, depth: 1.4 }, [x, y + 0.175, z], M.mixerBody, { collide: false });
-        addBox('mixerPost', { width: 0.6, height: 2.4, depth: 0.6 }, [x, y + 1.4, z], skinned ? M.handle : M.mixerBody, { collide: false });
-        if (skinned) {
-          const canopy = MeshBuilder.CreateCylinder('carouselTop', { diameterTop: 0, diameterBottom: 2.2, height: 0.9, tessellation: 12 }, scene);
-          canopy.position.set(x, y + 3, z);
-          merge(canopy, M.mixerBody);
-          const band = MeshBuilder.CreateCylinder('carouselBand', { diameter: 2.22, height: 0.18, tessellation: 12 }, scene);
-          band.position.set(x, y + 2.6, z);
-          merge(band, M.tinLabel);
-        } else addBox('mixerHead', { width: 1.6, height: 0.7, depth: 0.8 }, [x, y + 2.7, z], M.mixerBody, { collide: false });
+        addBox('mixerPost', { width: 0.6, height: 2.4, depth: 0.6 }, [x, y + 1.4, z], M.mixerBody, { collide: false });
+        addBox('mixerHead', { width: 1.6, height: 0.7, depth: 0.8 }, [x, y + 2.7, z], M.mixerBody, { collide: false });
         colliders.push(makeBox([x - 0.5, y, z - 0.5], [x + 0.5, y + 3, z + 0.5]));
         const spinner = new TransformNode('mixerBlades', scene);
         spinner.parent = root;
@@ -898,14 +825,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         for (const side of [-1, 1]) {
           const blade = MeshBuilder.CreateBox('mixerBlade', { width: HZ.mixer.reach - 0.3, height: bladeH, depth: 0.12 }, scene);
           blade.position.set(side * (0.3 + (HZ.mixer.reach - 0.3) / 2), 0.3 + bladeH / 2, 0);
-          blade.material = skinned ? M.handle : M.steel;
+          blade.material = M.steel;
           blade.parent = spinner;
         }
         const hub = MeshBuilder.CreateCylinder('mixerHub', { diameter: 0.8, height: 0.3, tessellation: 12 }, scene);
         hub.position.y = 0.6;
-        hub.material = skinned ? M.handle : M.steel;
+        hub.material = M.steel;
         hub.parent = spinner;
-        if (models && !skinned) {
+        if (models) {
           // A mixing bowl on the post, above the blades so they and their reach stay in sight (looks only).
           const bowl = MeshBuilder.CreateCylinder('mixerBowl', { diameterTop: 1.5, diameterBottom: 0.9, height: 0.6, tessellation: 16 }, scene);
           bowl.position.set(x, y + HZ.mixer.bladeTop + 0.35, z);
@@ -921,16 +848,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const node = new TransformNode('cooker', scene);
         node.parent = root;
         node.position.set(x, y, z);
-        // (Christmas: a firework crate with a lit fuse, the same size.)
-        const pot = skinned
-          ? MeshBuilder.CreateBox('fireworkCrate', { width: 1.4, height: h, depth: 1.4 }, scene)
-          : MeshBuilder.CreateCylinder('cookerPot', { diameter: 1.4, height: h, tessellation: 16 }, scene);
+        const pot = MeshBuilder.CreateCylinder('cookerPot', { diameter: 1.4, height: h, tessellation: 16 }, scene);
         pot.position.y = h / 2;
         pot.material = M.cooker;
         pot.parent = node;
-        const lid = skinned
-          ? MeshBuilder.CreateBox('crateLid', { width: 1.5, height: 0.2, depth: 1.5 }, scene)
-          : MeshBuilder.CreateCylinder('cookerLid', { diameter: 1.5, height: 0.2, tessellation: 16 }, scene);
+        const lid = MeshBuilder.CreateCylinder('cookerLid', { diameter: 1.5, height: 0.2, tessellation: 16 }, scene);
         lid.position.y = h + 0.1;
         lid.material = M.cookerLid;
         lid.parent = node;
@@ -944,15 +866,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           handle.material = M.cookerLid;
           handle.parent = node;
         }
-        if (skinned) {
-          // Rockets poking out of the crate (looks only).
-          for (const [dx, dz] of [[-0.35, -0.3], [0.35, -0.3], [0, 0.35]]) {
-            const rocket = MeshBuilder.CreateCylinder('crateRocket', { diameterTop: 0, diameterBottom: 0.22, height: 0.5, tessellation: 8 }, scene);
-            rocket.position.set(dx, 0.35, dz);
-            rocket.material = M.mixerBody;
-            rocket.parent = lid;
-          }
-        } else if (models) {
+        if (models) {
           // Locking clamps on the lid (they rattle with it) and a pressure gauge (looks only).
           for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
             const clamp = MeshBuilder.CreateBox('cookerClamp', { width: 0.18, height: 0.3, depth: 0.14 }, scene);
@@ -973,14 +887,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       } else if (cell === 'shelf') {
         // A tall cereal box (too tall to jump).
         const h = L.shelfHeight;
-        // (Christmas: a tall green toy box with a gold ribbon and a star.)
         addBox('cereal', { width: CS * 0.9, height: h, depth: CS * 0.6 }, [x, y + h / 2, z], M.cereal, { collide: false });
-        if (skinned) {
-          addBox('toyBoxRibbon', { width: 0.22, height: h + 0.02, depth: CS * 0.62 }, [x, y + h / 2, z], M.cerealLogo, { collide: false });
-          const star = MeshBuilder.CreateDisc('toyBoxStar', { radius: 0.38, tessellation: 5 }, scene);
-          star.position.set(x, y + h * 0.7, z - CS * 0.31);
-          merge(star, M.cerealLogo);
-        } else addBox('cerealLogo', { width: CS * 0.6, height: h * 0.35, depth: CS * 0.62 }, [x, y + h * 0.62, z], M.cerealLogo, { collide: false });
+        addBox('cerealLogo', { width: CS * 0.6, height: h * 0.35, depth: CS * 0.62 }, [x, y + h * 0.62, z], M.cerealLogo, { collide: false });
         colliders.push(makeBox([x - CS * 0.45, y, z - CS * 0.3], [x + CS * 0.45, y + h, z + CS * 0.3]));
       }
     }
@@ -1106,11 +1014,9 @@ export function buildLevel(scene, level, { preview = false } = {}) {
             merge(rail, M.spoon);
           } else addBox('ladderRail', { width: 0.14, height: railH, depth: 0.14 }, [rx, base + railH / 2, rz], M.spoon, { collide: false });
           const bowl = MeshBuilder.CreateSphere('spoonBowl', { diameter: 1, segments: 8 }, scene);
-          // (Christmas: peppermint rails topped with gold balls.)
-          if (skinned) bowl.scaling.setAll(0.42);
-          else bowl.scaling.set(uz !== 0 ? 0.5 : 0.2, 0.75, ux !== 0 ? 0.5 : 0.2);
-          bowl.position.set(rx, base + railH + (skinned ? 0.2 : 0.3), rz);
-          merge(bowl, skinned ? M.handle : M.spoon);
+          bowl.scaling.set(uz !== 0 ? 0.5 : 0.2, 0.75, ux !== 0 ? 0.5 : 0.2);
+          bowl.position.set(rx, base + railH + 0.3, rz);
+          merge(bowl, M.spoon);
         }
         for (let y = base + 0.3; y < top + 0.95; y += 0.35) {
           if (models) {
@@ -1182,9 +1088,6 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       }
     }
   }
-
-  // Step 25: a theme's looks-only props (Santa's Toy Shop), merged with the rest.
-  const decorations = (CONFIG.themes[theme] ?? {}).decorations && !preview ? buildDecorations(scene, level, { merge, cellHeight, cellSize: CS }) : [];
 
   // Merge static meshes that share a material: fewer draw calls on slow devices.
   for (const [material, meshes] of toMerge) {
@@ -1612,8 +1515,6 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   let time = 0;
   return {
     level,
-    /** Where the theme's looks-only props went: [{ col, row, kind, side }]. */
-    decorations,
     /** The look the kitchen was built in ('models' or 'simple'): it changes on the next level load. */
     look: models ? 'models' : 'simple',
     /** The level's meshes that can get shadows: floors, shelves, counters and walls (never glows, flames or warnings). */

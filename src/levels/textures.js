@@ -141,15 +141,6 @@ export function kitchenTextures(scene, theme) {
   return set;
 }
 
-/** Throw away a theme's textures in this scene (a skin you left: Chromebook speed). */
-export function releaseTextures(scene, theme) {
-  const byTheme = cache.get(scene);
-  const set = byTheme?.get(theme);
-  if (!set) return;
-  for (const t of Object.values(set)) t.dispose();
-  byTheme.delete(theme);
-}
-
 /**
  * Give a mesh texture coordinates from where its surfaces are in the world,
  * one repeat every `size` m, so touching pieces line up (no seams). Each face

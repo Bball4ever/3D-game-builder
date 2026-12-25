@@ -3,7 +3,6 @@
 // and Zane's Levels.
 import { CONFIG } from '../config.js';
 import { CUSTOM_LEVELS } from '../levels/index.js';
-import { skinEntry } from '../game/skins.js';
 import { HEIGHT_NAMES, LAYER_LOOKS, LAYER_SYMBOLS, LOOK_PIECES, OBSTACLES, PIECES, SURFACES, SYMBOLS } from '../levels/parseLevel.js';
 import { checkModel, layerLabel, levelFromText, parseModel } from './checks.js';
 import { deleteLevel, getLevel, listLevels, newId, sameName, saveLevel } from './customLevels.js';
@@ -435,12 +434,11 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     });
   }
 
-  // Theme: how the level looks (kitchen, freezer or Santa's Toy Shop).
+  // Theme: how the level looks (kitchen or freezer).
   $('bTheme').addEventListener('change', () => {
     remember();
     model.theme = $('bTheme').value;
     changed();
-    renderPalette(); // (piece names change with the skin)
   });
 
   // Custom guns (Step 23 part 2): up to 4 of your Gun Workshop's guns, each
@@ -639,8 +637,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
     let tip = '';
     if (tab === 'pieces') {
       let group = null;
-      for (const raw of PIECES) {
-        const p = skinEntry('pieces', raw, model?.theme); // (Christmas names in Santa's Toy Shop)
+      for (const p of PIECES) {
         if (p.group === 'Custom enemies') continue; // (listed below: your saved ones)
         if (layer && !(thingsLayer() ? onThingLayer(p.sym) : onShelf(p.sym))) continue;
         if (p.group !== group) {
@@ -680,8 +677,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
       }
       tip += ` Click the grid to stamp it there; it replaces what's under it. R or Turn turns it (${turns * 90}°). Undo takes the whole stamp away.`;
     } else {
-      for (const raw of LOOK_PIECES) {
-        const p = skinEntry('looks', raw, model?.theme);
+      for (const p of LOOK_PIECES) {
         if (layer && !lookOnShelf(p.sym)) continue;
         list.push(item(p.sym, p.name, 'looks'));
         if (p.sym === picked.looks) tip = `${p.name}: ${p.tip}`;
