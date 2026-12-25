@@ -415,10 +415,10 @@ export function createGuns(scene, camera) {
   impact.isPickable = false;
   impact.isVisible = false;
 
-  let carried = []; // [{ id, stats, mag, reserve, reloadLeft, catching }] (reserve null = unlimited)
+  let carried = []; // [{ id, stats, mag, reserve, reloadLeft, catching, cooldown }] (reserve null = unlimited)
   let activeIndex = 0;
   let visible = true;
-  let cooldown = 0;
+  // (Step 29: each carried gun has its own wait between shots: gun.cooldown.)
   let shotBuffer = 0;
   let switchTimer = 0;
   let emptyTimer = 0;
@@ -606,7 +606,8 @@ export function createGuns(scene, camera) {
   }
 
   function reset() {
-    cooldown = shotBuffer = switchTimer = emptyTimer = flashTimer = impactTimer = recoil = swingLeft = 0;
+    for (const g of carried) g.cooldown = 0;
+    shotBuffer = switchTimer = emptyTimer = flashTimer = impactTimer = recoil = swingLeft = 0;
     pin.setEnabled(false);
     flash.isVisible = impact.isVisible = false;
     light.intensity = 0;
@@ -623,7 +624,7 @@ export function createGuns(scene, camera) {
       withUpgrades = upgrades; // the Sandbox carries guns with no upgrades
       const make = (id) => {
         const stats = statsFor(id, upgrades);
-        return stats && { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [] };
+        return stats && { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [], cooldown: 0 };
       };
       carried = (list?.length ? list : ['pistol']).slice(0, 2).map(make).filter(Boolean);
       if (!carried.length) carried = [make('pistol')];
@@ -657,7 +658,9 @@ export function createGuns(scene, camera) {
      * Returns the stats of the gun that fired this step, or null.
      */
     tick(dt, pressed, held, reloadPressed = false) {
-      cooldown = Math.max(0, cooldown - dt);
+      // Every carried gun's wait counts down, in hand or not: swapping away and
+      // back never lets a gun fire sooner than it would on its own.
+      for (const g of carried) g.cooldown = Math.max(0, g.cooldown - dt);
       // Caught croissants are ready again after their catch time, in hand or not.
       for (const g of carried) {
         if (!g.catching.length) continue;
@@ -683,11 +686,11 @@ export function createGuns(scene, camera) {
           if (gun.reloadLeft <= 0) finishReload(gun);
         } else if (reloadPressed && canReload(gun)) {
           startReload(gun);
-        } else if (wants && cooldown === 0 && gun.mag > 0) {
+        } else if (wants && gun.cooldown === 0 && gun.mag > 0) {
           fired = gun.stats;
           gun.mag--;
           shotBuffer = 0;
-          cooldown = gun.stats.fireInterval;
+          gun.cooldown = gun.stats.fireInterval;
           flashTimer = G.flashTime;
           fireMotion = LK.fireMotionTime;
           recoil = 1;

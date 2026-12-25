@@ -109,6 +109,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
 - Step 27: the audit's first fixes. Holiday skin leftovers removed; Cancel on the leave box goes back to where you came from and Resume never locks into a finished screen (no more freeze after dying); Restart this world asks first; the Builder's Help box sits above the layer buttons; the You Win screen has a Shop button; the Fruitcake shows all 10 fruits; coin wording fixed; old bench results deleted.
 - Step 28: fair hits. A bite, slam or swing needs you close to the enemy's height (your head no more than 0.5 m below its feet) with nothing solid in between, so enemies can't hit you from a counter edge or through a floating shelf; out of reach below you, they come down by their path instead of waiting at the edge.
+- Step 29: gun switching. The wheel switches once per swipe (a swipe ends after 0.2 s with no scrolling), so a touchpad's tiny scrolls don't flip guns wildly; each gun has its own wait between shots, so a Mortar shot no longer locks the Pistol, and swapping never makes a gun fire faster than it does alone (switching still takes 0.25 s).
 
 ## Steps
 
@@ -398,7 +399,7 @@ Rules for all parts:
 - Add tests: a dough on a counter edge can't bite me on the floor below, a dough can't bite me through a floating shelf, and a dough still bites me when we're on the same level.
 - Run the fight bot on Levels 1 to 3 before and after, and put the numbers in the PR. Don't retune the difficulty here, that's a later step.
 
-### Step 29: Gun switching (audit C: FIX 6, 7)
+### Step 29: Gun switching (audit C: FIX 6, 7) (done)
 - Scrolling switches guns once per swipe, with a short wait in the config, so a Chromebook touchpad's tiny scrolls don't flip guns over and over. Test that 30 tiny scrolls in half a second only switch once.
 - Each gun has its own wait between shots, so after a Mortar shot I can switch and fire my other gun after a short switch time, also in the config.
 - Switching back and forth can never fire faster than either gun on its own. Test both of these.

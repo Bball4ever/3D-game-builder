@@ -1585,8 +1585,16 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
-    if (input.pressed('nextGun')) guns.cycle(1);
-    if (input.pressed('prevGun')) guns.cycle(-1);
+    // The wheel: one switch per swipe (see wheelSwipeGap). Keys bound to these switch every press.
+    wheelQuiet += dt;
+    for (const [action, step] of [['nextGun', 1], ['prevGun', -1]]) {
+      if (!input.pressed(action)) continue;
+      if (!getBinding(action).startsWith('Wheel')) guns.cycle(step);
+      else {
+        if (wheelQuiet >= CONFIG.guns.wheelSwipeGap) guns.cycle(step);
+        wheelQuiet = 0;
+      }
+    }
     stepSmack(dt);
     updateAccuracy(dt);
     const fired = guns.tick(dt, input.pressed('shoot'), input.isDown('shoot'), input.pressed('reload'));
@@ -1697,6 +1705,7 @@ export function createGame({ scene, input, hud, menu }) {
     guns.setScope(scope.k);
   }
 
+  let wheelQuiet = Infinity; // seconds since the last wheel scroll (see wheelSwipeGap)
   function update(frameSeconds) {
     if (!playing()) throwState.hold = null; // pausing cancels a wind-up instead of throwing on return
     if (playing()) {
