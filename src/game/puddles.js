@@ -23,12 +23,6 @@ export function createPuddles(scene) {
   src.isVisible = false;
   src.isPickable = false;
   const live = []; // { mesh, pos, radius, left }
-  /** A world skin's puddle color (Santa's Toy Shop: hot cocoa), or the pink melt. */
-  function setTheme(theme) {
-    const [d, e] = (CONFIG.themes[theme]?.skinned && CONFIG.themes[theme].puddle) || [[1, 0.45, 0.68], [0.75, 0.3, 0.5]];
-    mat.diffuseColor.set(...d);
-    mat.emissiveColor.set(...e);
-  }
 
   function remove(i) {
     live[i].mesh.dispose();
@@ -73,5 +67,5 @@ export function createPuddles(scene) {
     while (live.length) remove(live.length - 1);
   }
 
-  return { spawn, tick, clear, live, setTheme };
+  return { spawn, tick, clear, live };
 }

@@ -22,7 +22,6 @@ import { createCroissants } from './croissants.js';
 import { createGumdrops } from './gumdrops.js';
 import { createMortars } from './mortars.js';
 import { createPickups } from './pickups.js';
-import { wordsOf } from './skins.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
 import { createShadows } from './shadows.js';
@@ -205,8 +204,6 @@ export function createGame({ scene, input, hud, menu }) {
   });
 
   const level = () => lvl.custom?.level ?? LEVELS[lvl.index];
-  /** The words for things in this level's skin (Santa's Toy Shop: "Santa's list", "Bauble bomb"...). */
-  const words = () => wordsOf(level()?.theme);
   /** Does this level give coins? Main levels do; custom levels only if their kind pays (Zane's Levels). */
   // Zane's Levels pay only with no edits on and no custom gun carried (checked at the level start and again at every payout).
   const isCustomGun = (id) => !CONFIG.guns[id]?.name;
@@ -264,7 +261,7 @@ export function createGame({ scene, input, hud, menu }) {
       particles.burst('bit_flour', pos, FX.blastFlour, { speed: 8, up: 7, gravity: 2, size: 1.8 });
       particles.burst('bit_crumb', pos, FX.blastCrumbs, { speed: 10, up: 8 });
       lvl.built.recipe.setLocked(false);
-      hud.showBanner(`${cfg.name} is beaten! Grab ${words().recipe}!`);
+      hud.showBanner(`${cfg.name} is beaten! Grab the recipe!`);
     },
   });
 
@@ -1059,12 +1056,6 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
-    // The level's world skin (Santa's Toy Shop) for pickups, effects, puddles and the HUD icons.
-    const theme = level().theme;
-    pickups.setTheme(theme);
-    looks.setSkin(theme);
-    puddles.setTheme(theme);
-    document.body.classList.toggle('skin-christmas', theme === 'christmas' && !!CONFIG.themes.christmas?.skinned);
     shadows.levelBuilt();
     lvl.flowCosts = {
       cellSize: CONFIG.level.cellSize,
@@ -1344,7 +1335,7 @@ export function createGame({ scene, input, hud, menu }) {
       built.exit.setOpen(true);
       enemies.wakeAll();
       saveCheckpoint(built.recipe.pos, player.state.yaw);
-      hud.showBanner(`Got ${words().recipe}! Escape!`);
+      hud.showBanner('Recipe grabbed! Escape!');
     }
     lvl.nearRecipe = atRecipe;
     for (const c of built.checkpoints) {
@@ -1352,13 +1343,13 @@ export function createGame({ scene, input, hud, menu }) {
         lvl.usedCheckpoints.add(c.id);
         c.setActive(true);
         saveCheckpoint(c.pos, player.state.yaw);
-        hud.showBanner(words().checkpoint);
+        hud.showBanner('Checkpoint');
       }
     }
     const atExit = playerAt(built.exit.pos);
     if (atExit && !lvl.nearExit) {
       if (lvl.hasRecipe) completeLevel();
-      else hud.showBanner(`Find ${words().recipe} first`);
+      else hud.showBanner('Find the recipe first');
     }
     lvl.nearExit = atExit;
   }
@@ -1574,7 +1565,7 @@ export function createGame({ scene, input, hud, menu }) {
   function takeStashAmmo() {
     if (!guns.canFillAll()) return false;
     guns.fillAll();
-    hud.showBanner(`${words().stash}: both guns full`);
+    hud.showBanner('Secret Stash: both guns full');
     return true;
   }
 
@@ -1590,7 +1581,7 @@ export function createGame({ scene, input, hud, menu }) {
     checkToasters(dt);
     if (doors.tick(dt, player, enemies.list, (color) => lvl.keys.has(color))) lvl.flow.reset(); // enemies only path through open doors
     secrets.tick(dt, player);
-    if (doors.lockedNear) hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} ${words().key}`);
+    if (doors.lockedNear) hud.showBanner(`Locked: find the ${KEY_COLORS[doors.lockedNear].name} cutter`);
     lvl.flow.update(player.state.position[0], player.state.position[2], player.state.position[1]);
     if (input.pressed('gun1')) guns.select(0);
     if (input.pressed('gun2')) guns.select(1);
@@ -1646,18 +1637,18 @@ export function createGame({ scene, input, hud, menu }) {
         const t = level().things.find((x) => x.id === id);
         lvl.keys.add(t.color);
         const name = KEY_COLORS[t.color].name;
-        hud.showBanner(`${name[0].toUpperCase()}${name.slice(1)} ${words().key}: opens the ${t.color} doors`);
+        hud.showBanner(`${name[0].toUpperCase()}${name.slice(1)} cutter: opens the ${t.color} doors`);
       } else lvl.takenIds.add(id);
     }
     if (got.coinPile) {
       lvl.coins += SE.coins;
       addCoins(SE.coins);
-      hud.showBanner(`${words().stash}: +${SE.coins} coins`);
+      hud.showBanner(`Secret Stash: +${SE.coins} coins`);
     }
     if (got.gift) openGift();
     if (got.bomb) {
       setBombCount(bombCount() + got.bomb);
-      hud.showBanner(`${words().bomb} +${got.bomb}`);
+      hud.showBanner(`Cherry Bomb +${got.bomb}`);
     }
     regrow(lvl.bombRegrow, 'bomb', dt);
     regrow(lvl.ammoRegrow, 'ammo', dt);
@@ -1734,7 +1725,7 @@ export function createGame({ scene, input, hud, menu }) {
       gun: guns.active,
       out: guns.carried[guns.active.slot]?.stats.lobbed === 'gumdrop' ? { count: gumdrops.live.length, max: guns.carried[guns.active.slot].stats.maxOut } : null,
       coins: paysCoins() ? getCoins() : lvl.sandbox ? 'Sandbox' : 'Custom level',
-      goal: `${lvl.sandbox ? 'Sandbox' : lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : `Find ${words().recipe}`}`,
+      goal: `${lvl.sandbox ? 'Sandbox' : lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
       par: level().par.seconds,
       escaping: lvl.hasRecipe,
@@ -1822,8 +1813,6 @@ export function createGame({ scene, input, hud, menu }) {
     crumbs,
     pickups,
     puddles,
-    /** The shot, splat and burst looks (tests: their skin colors). */
-    fxLooks: looks,
     burns,
     croissants,
     gumdrops,

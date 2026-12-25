@@ -1511,25 +1511,10 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     { shape: 'cylinder', size: [0.02, 0.2, 0.02], rot: [0, 0.4, PI2], pos: [0.18, -0.42, 0.09], mat: 'recipeTool', tess: 6 },
     { shape: 'sphere', size: [0.08, 0.025, 0.06], rot: [0, 0.4, 0], pos: [0.3, -0.42, 0.04], mat: 'recipeTool', tess: 8 },
   ];
-  // Santa's Toy Shop: Santa's list, a scroll rolled at both ends with names
-  // and red ticks, a red bow, on a gold stand. Same card in the middle (the
-  // same size, so it reads the same from far away).
-  const LIST_MODEL = [
-    { shape: 'box', size: [0.6, 0.8, 0.03], rot: [-0.15, 0, 0], mat: 'recipe', name: 'recipeCard' },
-    ...[-1, 1].map((s) => ({ shape: 'cylinder', size: [0.08, 0.68, 0.08], rot: [0, 0, PI2], pos: [0, s * 0.395, -s * 0.06], mat: 'recipe', tess: 10 })),
-    { shape: 'box', size: [0.34, 0.06, 0.04], rot: [-0.15, 0, 0], pos: [0, 0.27, onCard(0.27)], mat: 'recipeTool' }, // the title
-    ...[0, 1, 2, 3, 4].map((i) => ({ shape: 'box', size: [0.3 - (i % 2) * 0.08, 0.025, 0.04], rot: [-0.15, 0, 0], pos: [0.04 - (i % 2) * 0.04, 0.16 - i * 0.09, onCard(0.16 - i * 0.09)], mat: 'recipeInk' })),
-    ...[0, 1, 2, 3, 4].map((i) => ({ shape: 'box', size: [0.04, 0.04, 0.04], rot: [-0.15, 0, PI4], pos: [-0.2, 0.16 - i * 0.09, onCard(0.16 - i * 0.09)], mat: 'recipeTool' })), // ticks
-    { shape: 'box', size: [0.75, 0.06, 0.4], pos: [0, -0.46, -0.05], mat: 'recipeStand' },
-    { shape: 'box', size: [0.06, 0.6, 0.04], rot: [0.3, 0, 0], pos: [0, -0.2, -0.15], mat: 'recipeStand' },
-    // A red bow on the bottom roll.
-    ...[-1, 1].map((s) => ({ shape: 'torus', size: [0.11, 0.025], rot: [PI2, 0, s * 0.6], pos: [s * 0.06, -0.36, 0.11], mat: 'recipeTool', tess: 10 })),
-    { shape: 'sphere', size: [0.05], pos: [0, -0.37, 0.12], mat: 'recipeTool', tess: 6 },
-  ];
   function recipeModel() {
     const groups = new Map();
     try {
-      for (const p of skinned ? LIST_MODEL : RECIPE_MODEL) {
+      for (const p of RECIPE_MODEL) {
         if (!groups.has(p.mat)) groups.set(p.mat, []);
         groups.get(p.mat).push(partMesh(scene, p));
       }
@@ -1595,34 +1580,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       pad.position.set(x, y + 0.03, z);
       pad.material = M.checkpoint;
       pad.parent = root;
-      // Santa's Toy Shop: a star lamp on a thin gold post, lit when used (looks only: no collider).
-      let star = null;
-      if (skinned) {
-        const post = MeshBuilder.CreateCylinder('starLampPost', { diameter: 0.08, height: 1.3, tessellation: 8 }, scene);
-        post.position.set(x, y + 0.65, z);
-        post.material = M.wallTrim; // (the merge pass has already run: parent it to the level)
-        post.isPickable = false;
-        post.parent = root;
-        const tri = (a) => {
-          const m = MeshBuilder.CreateCylinder('starLamp', { diameter: 0.55, height: 0.08, tessellation: 3 }, scene);
-          m.rotation.set(Math.PI / 2, 0, a);
-          m.bakeCurrentTransformIntoVertices();
-          m.material = M.checkpoint; // (before merging, so no default material gets made)
-          return m;
-        };
-        star = Mesh.MergeMeshes([tri(0), tri(Math.PI / 3)], true);
-        star.name = 'starLamp';
-        star.position.set(x, y + 1.45, z);
-        star.material = M.checkpoint;
-        star.isPickable = false;
-        star.parent = root;
-      }
       return {
         id: t.id,
         pos: [x, y, z],
         setActive(on) {
           pad.material = on ? M.checkpointOn : M.checkpoint;
-          if (star) star.material = pad.material;
         },
       };
     });
