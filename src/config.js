@@ -169,6 +169,17 @@ export const CONFIG = {
       slow: 0.3, // share of speed left while slowed (you and enemies)
       slowTime: 1.5, // seconds the slow lasts after the puff touches you
     },
+    // Step 25: cocoa spouts '|' erupt on a timer: bubbles and steam first, then
+    // a scalding column. Each spout starts at its own point in the timer.
+    spout: {
+      quiet: 4, // seconds of nothing between eruptions
+      warning: 1, // bubbling, steam and a ring on the floor this long first
+      burst: 0.6, // the scalding column lasts this long
+      waveSteps: 4, // spouts next to each other erupt this many steps apart
+      damage: 25, // once per eruption, to anyone in the column (you and enemies)
+      radius: 0.8, // the column's reach from the spout's middle
+      height: 2, // the column's height (your jump clears it)
+    },
     // Step 25 (Santa's Bakery): snow drifts '_' slow anyone walking in them
     // (not flyers). Slows never stack: the strongest one wins.
     snow: {
@@ -207,7 +218,7 @@ export const CONFIG = {
     { name: 'The Kitchen', levels: ['level1.txt', 'level2.txt', 'level3.txt'] },
     { name: 'The Walk-in Freezer', levels: ['level4.txt', 'level5.txt', 'level6.txt'] },
     // Step 25: Santa's Bakery (Levels 8 and 9 come in later parts of the step).
-    { name: "Santa's Bakery", levels: ['level7.txt'] },
+    { name: "Santa's Bakery", levels: ['level7.txt', 'level8.txt'] },
   ],
 
   // Level themes (a map's `theme:` line). Colors are 0–1 RGB.
@@ -340,6 +351,7 @@ export const CONFIG = {
     maxBosses: 1,
     minBossPlatform: 6, // a boss platform must be at least this many cells wide and deep
     maxVents: 40, // frost vents ('V') per level
+    maxSpouts: 30, // cocoa spouts ('|') per level
     maxIcicles: 40, // icicles ('I') per level
     maxLayers: 3, // shelves and layers with no board together ('layer:' blocks) per level
   },

@@ -183,11 +183,12 @@ ${grid('#####', '##D##', '.....')}`,
   },
   {
     id: 'winter',
-    title: 'Snow and conveyor belts',
+    title: 'Snow, belts and cocoa spouts',
     html: `
 <p><b>Snow drifts</b> <code>_</code> slow you (and walking enemies) to ${Math.round(HZ.snow.slow * 100)}% while you're in them. Slows never add up: the strongest one wins. Keep snow ${HZ.snow.clearance} cells away from ledges, ladders, ramps, stairs and toaster pads, so no jump needs a run-up through it.</p>
 <p><b>Conveyor belts</b> push anyone standing on them ${HZ.belt.push} m/s: <code>&gt;</code> right, <code>&lt;</code> left, <code>{</code> toward the top of the map, <code>}</code> toward the bottom. You walk ${CONFIG.move.walkSpeed} m/s, so you can always walk off against one, and the push stops the moment you step or jump off. Point every belt at floor or a wall, never off a drop or the map. Belts can't be next to ladders, ramps, stairs, toaster pads, mixers, frost vents, snow, cold floor, ice or grease, and nothing can sit on one. Belts also carry dropped pickups.</p>
-<p>Neither goes on floating shelves or a boss's platform. The <b>Conveyor loop</b> template is a ready-made belt room.</p>`,
+<p><b>Cocoa spouts</b> <code>|</code> erupt every ${HZ.spout.quiet + HZ.spout.warning + HZ.spout.burst} s. For ${HZ.spout.warning} s first they bubble and steam with an orange ring on the floor, then a ${HZ.spout.height} m column of hot cocoa shoots up for ${HZ.spout.burst} s: ${HZ.spout.damage} damage to anyone in it, enemies too. Your jump clears it. Each spout keeps its own timer, so neighbors don't go off together. Keep spouts off belts' neighbors and away from the start.</p>
+<p>None of these go on floating shelves or a boss's platform. The <b>Conveyor loop</b> template is a ready-made belt room.</p>`,
   },
   {
     id: 'themes',

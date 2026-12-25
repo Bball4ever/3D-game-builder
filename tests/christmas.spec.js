@@ -27,11 +27,12 @@ async function finishLevel(p, index) {
   }, index);
 }
 
-test('World 3 is after World 2, with Level 7', async ({ game: p }) => {
+test('World 3 is after World 2, starting with Level 7', async ({ game: p }) => {
   expect(L7).toBe(6);
   expect(LV7).toMatchObject({ name: 'The Gingerbread Street', theme: 'christmas', par: { seconds: 200, bonus: 30 } });
   const worlds = await p.evaluate(() => window.game.worlds.map((w) => [w.number, w.name, w.levels]));
-  expect(worlds[2]).toEqual([3, "Santa's Bakery", [L7]]);
+  expect(worlds[2].slice(0, 2)).toEqual([3, "Santa's Bakery"]);
+  expect(worlds[2][2][0]).toBe(L7);
 });
 
 test('beating World 2 opens World 3 (Next World goes there); its last level shows You Win', async ({ game: p }) => {
@@ -40,7 +41,7 @@ test('beating World 2 opens World 3 (Next World goes there); its last level show
   await expect(p.locator('#worldDonePanel')).toContainText("World 3: Santa's Bakery");
   await menuClick(p, '#nextWorldBtn');
   await expect.poll(() => p.evaluate(() => window.game.lvl.index)).toBe(L7);
-  await finishLevel(p, L7);
+  await finishLevel(p, lastOf(2));
   await expect(p.locator('#winPanel')).toBeVisible();
 });
 

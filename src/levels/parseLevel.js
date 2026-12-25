@@ -59,6 +59,7 @@ export const SYMBOLS = {
   '{': { cell: 'floor', floor: 'belt', belt: 'up' },
   '}': { cell: 'floor', floor: 'belt', belt: 'down' },
   V: { cell: 'floor', thing: 'vent' },
+  '|': { cell: 'floor', thing: 'spout' },
   I: { cell: 'floor', thing: 'icicle' },
   // Custom enemies (Step 23 part 3): each symbol's 'enemy' line above the map says what it is.
   ...Object.fromEntries(ENEMY_SYMBOLS.map((ch) => [ch, { cell: 'floor', thing: 'customEnemy', custom: true }])),
@@ -116,6 +117,7 @@ export const PIECES = [
   { sym: 'X', group: 'Hazards', name: 'Mixer', tip: 'Spinning blades hurt and knock you back. Jump over them.' },
   { sym: 'U', group: 'Hazards', name: 'Pressure cooker', tip: 'Shoot it and it blows up, hurting everyone nearby.' },
   { sym: 'V', group: 'Hazards', name: 'Frost vent', tip: 'Puffs freezing air on a timer (hiss and mist first). Anyone in the puff slows right down for a moment.' },
+  { sym: '|', group: 'Christmas', name: 'Cocoa spout', tip: 'Bubbles and steams for 1 s with a ring on the floor, then shoots a 2 m column of hot cocoa (25 damage to anyone in it, enemies too). Each spout keeps its own timer. Jump it or wait for the gap. Not on shelves or a boss platform.' },
   { sym: '_', group: 'Christmas', name: 'Snow drift', tip: 'Soft snow: you (and walking enemies) slow to 60% while in it. Keep it 2 cells from ledges, ladders, ramps, stairs and toaster pads. Not on shelves.' },
   { sym: '>', group: 'Christmas', name: 'Belt (pushes right)', tip: "A conveyor belt that pushes anyone standing on it to the right (3 m/s, slower than you walk). Point it at floor or a wall, never off a drop. Not next to ladders, ramps, stairs, toasters, mixers, vents, snow, cold floor, ice or grease." },
   { sym: '<', group: 'Christmas', name: 'Belt (pushes left)', tip: 'A conveyor belt that pushes to the left. Same rules as the other belts.' },
@@ -1042,7 +1044,7 @@ export function checkLevel(level, limits, moves = {}) {
   const allHeld = open.held;
 
   for (const t of level.things) {
-    if (t.type === 'start' || t.type === 'vent' || t.type === 'icicle' || t.type === 'switch' || t.type === 'stash') continue; // checked below
+    if (t.type === 'start' || t.type === 'vent' || t.type === 'spout' || t.type === 'icicle' || t.type === 'switch' || t.type === 'stash') continue; // checked below
     if (!reach.has(at(t))) {
       if (t.type === 'key') {
         problems.push(
@@ -1203,7 +1205,7 @@ export function checkLevel(level, limits, moves = {}) {
   if (donuts > limits.maxDonuts) {
     problems.push(`${level.file}: ${donuts} placed donuts; the limit is ${limits.maxDonuts} per level.`);
   }
-  for (const [type, sym, max] of [['vent', 'V', limits.maxVents], ['icicle', 'I', limits.maxIcicles]]) {
+  for (const [type, sym, max] of [['vent', 'V', limits.maxVents], ['icicle', 'I', limits.maxIcicles], ['spout', '|', limits.maxSpouts]]) {
     const n = level.things.filter((t) => t.type === type).length;
     if (max !== undefined && n > max) problems.push(`${level.file}: ${n} ${thingName(type)}s ('${sym}'); the limit is ${max} per level.`);
   }
@@ -1285,6 +1287,17 @@ export function checkLevel(level, limits, moves = {}) {
     // Nothing sits on a belt (a 'layer: things' block could put something there).
     const on = level.things.find((t) => t.col === b.col && t.row === b.row && (t.layer ?? 0) === 0);
     if (on) problems.push(`${here}: nothing can sit on a conveyor belt (${on.type}).`);
+  }
+  // Cocoa spouts: on the floor, off a boss platform, away from belts (a belt
+  // could carry you into a column) and not right by the start.
+  const beltCells = new Set((level.belts ?? []).map((b) => b.row * W + b.col));
+  for (const t of level.things.filter((x) => x.type === 'spout')) {
+    const here = whereT(t);
+    if (t.layer) problems.push(`${here}: cocoa spouts go on the floor, not on a shelf or layer.`);
+    if (bossCells.has(t.row * W + t.col)) problems.push(`${here}: no cocoa spouts on a boss's platform.`);
+    const belt = near8(t.col, t.row).find(([cc, rr]) => beltCells.has(rr * W + cc));
+    if (belt) problems.push(`${here}: a cocoa spout can't be next to a conveyor belt (${level.where(belt[1], belt[0])}).`);
+    if (level.start && Math.max(Math.abs(level.start.col - t.col), Math.abs(level.start.row - t.row)) <= 1) problems.push(`${here}: a cocoa spout can't be right next to the start.`);
   }
   return problems;
 }

@@ -77,7 +77,7 @@ for (const file of files) {
       }));
       console.log(
         `    hazards: ${burners} burners, ${ovens} ovens, ${lookCount('cold')} fridge floor cells, ${lookCount('grease')} grease, ` +
-          `${count('mixer')} mixers, ${count('cooker')} pressure cookers, ${lookCount('ice')} ice, ${n('vent', 'frost vent')}, ${n('icicle', 'icicle')}, ${lookCount('snow')} snow, ${(level.belts ?? []).length} belt cells; ` +
+          `${count('mixer')} mixers, ${count('cooker')} pressure cookers, ${lookCount('ice')} ice, ${n('vent', 'frost vent')}, ${n('icicle', 'icicle')}, ${lookCount('snow')} snow, ${n('spout', 'cocoa spout')}, ${(level.belts ?? []).length} belt cells; ` +
           `${level.theme} theme; par ${level.par.seconds} s for ${level.par.bonus} coins`,
       );
       const boss = level.things.find((t) => t.type === 'boss');

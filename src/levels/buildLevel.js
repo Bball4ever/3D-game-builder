@@ -263,6 +263,29 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
   return mesh;
 }
 
+/** Cocoa spout materials (Step 25), made once per scene and shared. */
+const spoutByScene = new WeakMap();
+function spoutMaterials(scene) {
+  if (spoutByScene.has(scene)) return spoutByScene.get(scene);
+  const m = (name, d, e, alpha = 1) => {
+    const mat = new StandardMaterial(name, scene);
+    mat.diffuseColor = new Color3(...d);
+    mat.emissiveColor = new Color3(...e);
+    mat.specularColor = new Color3(0.15, 0.15, 0.15);
+    mat.alpha = alpha;
+    return mat;
+  };
+  const W = {
+    cup: m('spoutCupMat', [0.92, 0.9, 0.86], [0.2, 0.2, 0.19]),
+    cocoa: m('spoutCocoaMat', [0.42, 0.24, 0.13], [0.22, 0.11, 0.05]),
+    ring: m('spoutRingMat', [1, 0.45, 0.2], [0.95, 0.35, 0.1]),
+    steam: m('spoutSteamMat', [1, 1, 1], [0.7, 0.7, 0.7], 0.45),
+  };
+  spoutByScene.set(scene, W);
+  scene.onDisposeObservable.addOnce(() => spoutByScene.delete(scene));
+  return W;
+}
+
 /** Snow and belt materials (Step 25), made once per scene and shared. */
 const winterByScene = new WeakMap();
 function winterMaterials(scene) {
@@ -633,6 +656,66 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const w = warning ? 0.5 : 0.6 + 0.4 * k;
         v.mist.scaling.set(w, h, w);
         v.mist.position.y = y + h / 2;
+      };
+    }
+  }
+
+  // Cocoa spouts (Step 25): a mug-rim cup in the floor; a warning ring and
+  // steam, then a column of hot cocoa. Shared meshes, instanced per spout.
+  const spouts = level.things
+    .filter((t) => t.type === 'spout')
+    .map((t) => {
+      const [x, , z] = cellCenter(t.col, t.row);
+      return { col: t.col, row: t.row, pos: [x, cellHeight(t.col, t.row), z] };
+    });
+  if (spouts.length) {
+    const S = HZ.spout;
+    const W = spoutMaterials(scene);
+    const make = (mesh, mat) => {
+      mesh.material = mat;
+      mesh.parent = root;
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+      return mesh;
+    };
+    const columnSrc = make(MeshBuilder.CreateCylinder('spoutColumn', { diameterTop: S.radius * 1.6, diameterBottom: S.radius * 2, height: 1, tessellation: 12 }, scene), W.cocoa);
+    const ringSrc = make(MeshBuilder.CreateTorus('spoutRing', { diameter: S.radius * 2.2, thickness: 0.12, tessellation: 20 }, scene), W.ring);
+    const steamSrc = make(MeshBuilder.CreateCylinder('spoutSteam', { diameterTop: 1.1, diameterBottom: 0.5, height: 1, tessellation: 10, cap: Mesh.NO_CAP }, scene), W.steam);
+    for (const sp of spouts) {
+      const [x, y, z] = sp.pos;
+      const cup = MeshBuilder.CreateCylinder('spoutCup', { diameterTop: 1.2, diameterBottom: 1.3, height: 0.16, tessellation: 16 }, scene);
+      cup.position.set(x, y + 0.08, z);
+      merge(cup, W.cup);
+      const pool = MeshBuilder.CreateDisc('spoutPool', { radius: 0.48, tessellation: 16 }, scene);
+      pool.rotation.x = Math.PI / 2;
+      pool.position.set(x, y + 0.165, z);
+      merge(pool, W.cocoa);
+      const inst = (src, name) => {
+        const m = src.createInstance(name);
+        m.parent = root;
+        m.position.set(x, y, z);
+        m.setEnabled(false);
+        return m;
+      };
+      sp.column = inst(columnSrc, 'spoutColumn');
+      sp.ring = inst(ringSrc, 'spoutRing');
+      sp.ring.position.y = y + 0.04;
+      sp.steam = inst(steamSrc, 'spoutSteam');
+      /** state: 'quiet', 'warning' (k 0..1) or 'burst' (k 0..1). */
+      sp.show = (state, k, t) => {
+        sp.ring.setEnabled(state === 'warning');
+        sp.steam.setEnabled(state === 'warning');
+        sp.column.setEnabled(state === 'burst');
+        if (state === 'warning') {
+          const h = 0.5 + 0.7 * k + 0.1 * Math.sin(t * 30);
+          sp.steam.scaling.set(1, h, 1);
+          sp.steam.position.y = y + 0.15 + h / 2;
+          sp.ring.scaling.setAll(1 + 0.08 * Math.sin(t * 20));
+        } else if (state === 'burst') {
+          const h = S.height * Math.min(1, k * 6);
+          sp.column.scaling.set(1, h, 1);
+          sp.column.position.y = y + h / 2;
+        }
       };
     }
   }
@@ -1600,6 +1683,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       for (const c of secrets.find((s) => s.n === n)?.cells ?? []) (c.layer ? navLevel.layers[c.layer - 1].cells : navLevel.cells)[c.row][c.col] = 'floor';
     },
     vents,
+    spouts,
     icicles,
     /** The looks name of the cell under (x, z) if it's a floor hazard ('cold', 'grease' or 'ice') at that height, else null. */
     /** The push of the belt you'd stand on at this spot (world [x, z] in m/s), or null. */

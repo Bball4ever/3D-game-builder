@@ -199,6 +199,45 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     }
   }
 
+  // --- Cocoa spouts (Step 25) -------------------------------------------------
+  const SP = HZ.spout;
+  const spoutCycle = SP.quiet + SP.warning + SP.burst;
+  /** Where in its cycle a spout is: { state: 'quiet' | 'warning' | 'burst', k (0..1), id (which eruption) }. */
+  function spoutState(sp) {
+    // Each spout starts at its own point, so neighbors never erupt together.
+    const offset = ((((sp.col * 3 + sp.row * 5) % SP.waveSteps) + SP.waveSteps) % SP.waveSteps) * (spoutCycle / SP.waveSteps);
+    const t = time + offset;
+    const phase = t % spoutCycle;
+    const id = Math.floor(t / spoutCycle);
+    if (phase < SP.quiet) return { state: 'quiet', k: 0, id };
+    if (phase < SP.quiet + SP.warning) return { state: 'warning', k: (phase - SP.quiet) / SP.warning, id };
+    return { state: 'burst', k: (phase - SP.quiet - SP.warning) / SP.burst, id };
+  }
+  /** Is a body inside spout sp's column? (Feet above the column's top clear it.) */
+  function inColumn(sp, pos, half) {
+    const feet = pos[1] - half[1];
+    return feet > sp.pos[1] - 0.3 && feet < sp.pos[1] + SP.height && Math.hypot(pos[0] - sp.pos[0], pos[2] - sp.pos[2]) < SP.radius + half[0] * 0.5;
+  }
+  function tickSpouts(player, enemies) {
+    (built.spouts ?? []).forEach((sp, i) => {
+      const s = spoutState(sp);
+      sp.show(s.state, s.k, time);
+      if (s.state !== 'burst') return;
+      const key = `s${i}:${s.id}`; // once per eruption
+      if (inColumn(sp, player.state.position, player.half) && !you.burnKeys.has(key)) {
+        you.burnKeys.add(key);
+        hurtPlayer(SP.damage, sp.pos);
+      }
+      for (const e of [...enemies.list]) {
+        e.burnKeys ??= new Set();
+        if (inColumn(sp, e.pos, e.half) && !e.burnKeys.has(key)) {
+          e.burnKeys.add(key);
+          hurtEnemy(e, SP.damage);
+        }
+      }
+    });
+  }
+
   // --- Icicles ---------------------------------------------------------------
   const IC = HZ.icicle;
   function hangIcicle(ic) {
@@ -374,6 +413,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     if (!built) return;
     time += dt;
     tickVents(player, enemies);
+    tickSpouts(player, enemies);
     tickFloors(dt, player, enemies);
     tickIcicles(dt, player, enemies);
     tickCookers(dt);
@@ -402,6 +442,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     },
     burnerState,
     ventState,
+    spoutState,
   };
 }
 

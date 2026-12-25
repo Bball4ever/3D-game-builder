@@ -82,6 +82,7 @@ const LOOK = {
   V: { dot: '#bfe6ff', text: 'V' },
   // Step 25: snow and belts (arrows show the push).
   _: { fill: '#f4f8ff' },
+  '|': { dot: '#8a4b26', text: '|' },
   '>': { fill: '#3a3f47', text: '→', textColor: '#f2c230' },
   '<': { fill: '#3a3f47', text: '←', textColor: '#f2c230' },
   '{': { fill: '#3a3f47', text: '↑', textColor: '#f2c230' },

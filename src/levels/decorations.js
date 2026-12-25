@@ -54,6 +54,17 @@ export function decorationSpots(level) {
   const taken = new Set(level.things.filter((t) => !t.layer).map((t) => `${t.col},${t.row}`));
   const keyPoints = [level.start, level.exit, level.recipe].filter(Boolean);
   const underShelf = (r, c) => (level.layers ?? []).some((l) => (l.cells?.[r]?.[c] ?? 'void') !== 'void');
+  // Hazards a prop must not sit beside (Step 25): spouts and vents, belts and snow.
+  const hazardCells = new Set(level.things.filter((t) => !t.layer && (t.type === 'spout' || t.type === 'vent')).map((t) => `${t.col},${t.row}`));
+  const nearHazard = (r, c) => {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const look = level.looks?.[r + dr]?.[c + dc];
+        if (hazardCells.has(`${c + dc},${r + dr}`) || look === 'belt' || look === 'snow') return true;
+      }
+    }
+    return false;
+  };
   const spots = [];
   for (let r = 0; r < level.height; r++) {
     for (let c = 0; c < level.width; c++) {
@@ -62,7 +73,7 @@ export function decorationSpots(level) {
       if ((level.looks?.[r]?.[c] ?? 'counter') !== 'counter') continue; // (not on hazard floors)
       if (keyPoints.some((p) => Math.max(Math.abs(p.col - c), Math.abs(p.row - r)) <= clearance)) continue;
       const near = SIDES.map(([dr, dc]) => at(r + dr, c + dc));
-      if (near.some((n) => KEEP_CLEAR.has(n))) continue;
+      if (near.some((n) => KEEP_CLEAR.has(n)) || nearHazard(r, c)) continue;
       const wall = SIDES.findIndex(([dr, dc]) => at(r + dr, c + dc) === 'wall');
       if (wall < 0) continue;
       // A fixed pattern: about one wall-side cell in `every`.

@@ -8,7 +8,7 @@ import { CONFIG } from '../config.js';
 
 export const EDIT_ENEMIES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard'];
 export const EDIT_BOSSES = ['boss', 'fruitcake'];
-export const EDIT_HAZARDS = ['burner', 'oven', 'fridge', 'mixer', 'grease', 'ice', 'vent', 'icicle', 'cooker', 'snow', 'belt'];
+export const EDIT_HAZARDS = ['burner', 'oven', 'fridge', 'mixer', 'grease', 'ice', 'vent', 'icicle', 'cooker', 'snow', 'belt', 'spout'];
 
 // --- The rules, by key name -------------------------------------------------
 /** Never editable anywhere: prices, coins and drops, upgrade steps, and what shapes the map or the checker. */
