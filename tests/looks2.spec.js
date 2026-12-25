@@ -272,3 +272,154 @@ test('changing your loadout, leaving the level and switching looks hands back ev
   expect(models.mats).toBe(base.mats);
   expect(again.meshes - base.meshes).toBeLessThanOrEqual(8);
 });
+
+// --- Step 22 part 2b: pickups, keys and the recipe card ---
+const KINDS = ['coin', 'donut', 'ammo', 'stashAmmo', 'bomb', 'coinPile', 'gift', 'key_red', 'key_blue', 'key_yellow'];
+
+/** Spawn one of each pickup in a row ahead of the player (placed, so they don't pop) and let them settle. */
+const spawnRow = (p, kinds = KINDS) =>
+  p.evaluate((kinds) => {
+    const g = window.game;
+    g.pickups.clear();
+    const [x, y, z] = [...g.player.state.position];
+    kinds.forEach((k, i) => g.pickups.spawn(k, [x + (i - kinds.length / 2) * 0.6, y + 0.5, z + 6], { pop: false }));
+    for (let i = 0; i < 30; i++) g.pickups.tick(0.02, [999, 0, 999], [0.3, 0.9, 0.3], () => false);
+  }, kinds);
+
+test('every pickup builds a Models look that glows like the simple one, spins, and stays the same size', async ({ game: p }) => {
+  await setup(p, 'simple');
+  const measure = () =>
+    p.evaluate(() => {
+      const g = window.game;
+      const out = {};
+      for (const q of g.pickups.live) {
+        const m = q.mesh;
+        m.computeWorldMatrix(true);
+        const r0 = m.rotation.y;
+        const { min, max } = m.getHierarchyBoundingVectors(true);
+        const meshes = [m, ...m.getChildMeshes()];
+        out[q.kind] = {
+          look: q.look,
+          size: Math.max(max.x - min.x, max.y - min.y, max.z - min.z),
+          glows: meshes.every((x) => {
+            const e = (x.material ?? x.sourceMesh?.material)?.emissiveColor;
+            return e && e.r + e.g + e.b > 0.15;
+          }),
+          r0,
+        };
+      }
+      g.pickups.tick(0.1, [999, 0, 999], [0.3, 0.9, 0.3], () => false);
+      for (const q of g.pickups.live) out[q.kind].spins = q.mesh.rotation.y !== out[q.kind].r0;
+      return out;
+    });
+  await spawnRow(p);
+  const simple = await measure();
+  await setLook(p, 'models');
+  const models = await measure();
+  for (const k of KINDS) {
+    expect(simple[k].look, k).toBe('simple');
+    expect(models[k].look, k).toBe('models');
+    expect(models[k].glows, k).toBe(true);
+    expect(models[k].spins, k).toBe(true);
+    // Each fits about the same space (its collect range doesn't change).
+    expect(models[k].size / simple[k].size, k).toBeGreaterThan(0.75);
+    expect(models[k].size / simple[k].size, k).toBeLessThan(1.3);
+  }
+});
+
+test('30 coins share one set of template meshes, and switching looks keeps each pickup where it was', async ({ game: p }) => {
+  await setup(p);
+  const r = await p.evaluate(() => {
+    const g = window.game;
+    g.pickups.clear();
+    const [x, y, z] = g.player.state.position;
+    for (let i = 0; i < 30; i++) g.pickups.spawn('coin', [x + (i % 6) * 0.6 - 1.5, y + 0.5, z + 4 + Math.floor(i / 6) * 0.6], { pop: false });
+    for (let i = 0; i < 20; i++) g.pickups.tick(0.02, [999, 0, 999], [0.3, 0.9, 0.3], () => false);
+    const sources = new Set();
+    for (const q of g.pickups.live) for (const m of [q.mesh, ...q.mesh.getChildMeshes()]) sources.add(m.sourceMesh?.name ?? 'not an instance');
+    const before = g.pickups.live.map((q) => [q.pos.join(), q.spin, q.time]);
+    return { sources: [...sources], templates: g.pickups.looks.templates.coin.length, before };
+  });
+  expect(r.sources).not.toContain('not an instance');
+  expect(r.sources.length).toBe(r.templates); // one template per glow material, shared by all 30
+  await setLook(p, 'simple');
+  const after = await p.evaluate(() => {
+    const g = window.game;
+    return {
+      now: g.pickups.live.map((q) => [q.pos.join(), q.spin, q.time]),
+      looks: [...new Set(g.pickups.live.map((q) => q.look))],
+      modelPool: Object.values(g.pickups.looks.pools.models).reduce((n, a) => n + a.length, 0),
+    };
+  });
+  expect(after.now).toEqual(r.before);
+  expect(after.looks).toEqual(['simple']);
+  expect(after.modelPool).toBe(0);
+});
+
+test('keys get a rolled metal edge; a pickup model that fails to build uses the simple look', async ({ game: p }) => {
+  await setup(p);
+  const r = await p.evaluate(() => {
+    const g = window.game;
+    const L = g.pickups.looks;
+    g.pickups.clear();
+    // Make the donut's model fail: drop its templates so it rebuilds, and force the rebuild to fail.
+    for (const m of L.templates.donut) m.dispose();
+    delete L.templates.donut;
+    for (const m of L.pools.models.donut) m.dispose();
+    L.pools.models.donut.length = 0;
+    L.forceFail.add('donut');
+    const warn = console.warn;
+    console.warn = () => {};
+    const [x, y, z] = g.player.state.position;
+    g.pickups.spawn('donut', [x, y + 0.5, z + 4], { pop: false });
+    g.pickups.spawn('key_blue', [x + 1, y + 0.5, z + 4], { pop: false });
+    console.warn = warn;
+    const [donut, key] = g.pickups.live;
+    return {
+      donut: donut.look,
+      key: key.look,
+      edge: key.mesh.getChildMeshes().map((m) => m.material.name),
+    };
+  });
+  expect(r.donut).toBe('simple');
+  expect(r.key).toBe('models');
+  expect(r.edge).toEqual(['keyEdgeMat']);
+});
+
+test('the recipe card sits on a stand with a whisk and spoon in Models, glows the same, and switches live', async ({ game: p }) => {
+  await setup(p);
+  const read = () =>
+    p.evaluate(() => {
+      const R = window.game.lvl.built.recipe;
+      const kids = R.node.getChildMeshes();
+      return { look: R.look, names: kids.map((m) => m.name).sort(), card: kids.find((m) => m.name === 'recipeCard')?.material.name };
+    });
+  const models = await read();
+  expect(models.look).toBe('models');
+  expect(models.card).toBe('recipeMat');
+  expect(models.names).toEqual(['recipeCard', 'recipeModel_recipeInk', 'recipeModel_recipeStand', 'recipeModel_recipeTool']);
+  await setLook(p, 'simple');
+  const simple = await read();
+  expect(simple.look).toBe('simple');
+  expect(simple.card).toBe('recipeMat');
+  expect(simple.names.filter((n) => n === 'recipeLine').length).toBe(4);
+  await setLook(p, 'models');
+  expect((await read()).look).toBe('models');
+  // A model that can't build falls back to the simple card.
+  await p.evaluate(() => window.game.lvl.built.recipe.restyle({ fail: true }));
+  expect((await read()).look).toBe('simple');
+});
+
+test('switching looks back and forth with pickups out hands back every mesh', async ({ game: p }) => {
+  await setup(p);
+  await spawnRow(p);
+  const count = () => p.evaluate(() => ({ meshes: window.game.scene.meshes.length, mats: window.game.scene.materials.length }));
+  await setLook(p, 'simple');
+  const simple = await count();
+  await setLook(p, 'models');
+  const models = await count();
+  await setLook(p, 'simple');
+  expect(await count()).toEqual(simple);
+  await setLook(p, 'models');
+  expect(await count()).toEqual(models);
+});

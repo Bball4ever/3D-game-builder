@@ -10,6 +10,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { makeBox, makeWedge } from '../physics/collision.js';
 import { createNav } from './navigation.js';
 import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
+import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
+import { partMesh } from '../game/looks/build.js';
 
 const L = CONFIG.level;
 const HZ = CONFIG.hazards;
@@ -55,6 +57,8 @@ function getMaterials(scene, theme = 'kitchen') {
     recipe: mat('recipeMat', [1, 0.95, 0.75], [0.8, 0.7, 0.35]),
     dome: mat('recipeDomeMat', [0.75, 0.9, 1], [0.15, 0.2, 0.25]),
     recipeInk: mat('recipeInkMat', [0.5, 0.2, 0.1], [0.3, 0.1, 0.05]),
+    recipeStand: mat('recipeStandMat', [0.7, 0.48, 0.28], [0.3, 0.18, 0.08]), // Models: the card's wooden stand
+    recipeTool: mat('recipeToolMat', [0.85, 0.87, 0.9], [0.35, 0.35, 0.38]), // Models: the whisk and spoon beside it
     // Giant kitchen (you're bread roll sized).
     cabinet: mat('cabinetMat', [0.62, 0.42, 0.26]),
     cabinetDoor: mat('cabinetDoorMat', [0.7, 0.5, 0.32]),
@@ -1203,15 +1207,87 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const recipe = new TransformNode('recipe', scene);
   recipe.parent = root;
   recipe.position.set(rx, recipeY + 1.2, rz);
-  const card = MeshBuilder.CreateBox('recipeCard', { width: 0.6, height: 0.8, depth: 0.03 }, scene);
-  card.material = M.recipe;
-  card.parent = recipe;
-  for (let i = 0; i < 4; i++) {
-    const line = MeshBuilder.CreateBox('recipeLine', { width: 0.4 - (i % 2) * 0.1, height: 0.04, depth: 0.04 }, scene);
-    line.position.set(-(i % 2) * 0.05, 0.22 - i * 0.14, 0);
-    line.material = M.recipeInk;
-    line.parent = recipe;
+  /** The simple card: a glowing card with ink lines. */
+  function recipeSimple() {
+    const card = MeshBuilder.CreateBox('recipeCard', { width: 0.6, height: 0.8, depth: 0.03 }, scene);
+    card.material = M.recipe;
+    card.parent = recipe;
+    for (let i = 0; i < 4; i++) {
+      const line = MeshBuilder.CreateBox('recipeLine', { width: 0.4 - (i % 2) * 0.1, height: 0.04, depth: 0.04 }, scene);
+      line.position.set(-(i % 2) * 0.05, 0.22 - i * 0.14, 0);
+      line.material = M.recipeInk;
+      line.parent = recipe;
+    }
   }
+  /**
+   * Models (Step 22 part 2b): the card on a little wooden stand, with a whisk
+   * and a spoon beside it, all spinning together. Each glow material is one
+   * merged mesh, so it glows the same as the simple card.
+   */
+  const PI2 = Math.PI / 2;
+  const PI4 = Math.PI / 4;
+  const onCard = (y) => -Math.sin(0.15) * y + 0.018; // just in front of the leaning card's face at height y
+  const RECIPE_MODEL = [
+    // The card, leaning back on its stand, with a folded corner, a title and ink lines.
+    { shape: 'box', size: [0.6, 0.8, 0.03], rot: [-0.15, 0, 0], mat: 'recipe', name: 'recipeCard' },
+    { shape: 'box', size: [0.12, 0.12, 0.031], rot: [-0.15, 0, PI4], pos: [0.27, 0.36, -0.055], mat: 'recipe' },
+    { shape: 'box', size: [0.3, 0.06, 0.04], rot: [-0.15, 0, 0], pos: [0, 0.3, onCard(0.3)], mat: 'recipeInk' },
+    ...[0, 1, 2, 3].map((i) => ({ shape: 'box', size: [0.4 - (i % 2) * 0.1, 0.03, 0.04], rot: [-0.15, 0, 0], pos: [-(i % 2) * 0.05, 0.17 - i * 0.12, onCard(0.17 - i * 0.12)], mat: 'recipeInk' })),
+    // The stand: a base board and a back strut.
+    { shape: 'box', size: [0.75, 0.06, 0.4], pos: [0, -0.46, -0.05], mat: 'recipeStand' },
+    { shape: 'box', size: [0.06, 0.6, 0.04], rot: [0.3, 0, 0], pos: [0, -0.2, -0.15], mat: 'recipeStand' }, // (behind the card, holding it up)
+    { shape: 'box', size: [0.7, 0.05, 0.05], pos: [0, -0.41, 0.06], mat: 'recipeStand' }, // the lip the card rests on
+    // A whisk lying on the base, and a spoon.
+    { shape: 'cylinder', size: [0.035, 0.18, 0.035], rot: [0, 0, PI2], pos: [-0.18, -0.4, 0.08], mat: 'recipeTool', tess: 8 },
+    ...[0, 1, 2].map((i) => ({ shape: 'torus', size: [0.1, 0.008], rot: [i * 1.05, 0, PI2], scale: [1, 1.5, 1], pos: [-0.04, -0.4, 0.08], mat: 'recipeTool', tess: 10 })),
+    { shape: 'cylinder', size: [0.02, 0.2, 0.02], rot: [0, 0.4, PI2], pos: [0.18, -0.42, 0.09], mat: 'recipeTool', tess: 6 },
+    { shape: 'sphere', size: [0.08, 0.025, 0.06], rot: [0, 0.4, 0], pos: [0.3, -0.42, 0.04], mat: 'recipeTool', tess: 8 },
+  ];
+  function recipeModel() {
+    const groups = new Map();
+    try {
+      for (const p of RECIPE_MODEL) {
+        if (!groups.has(p.mat)) groups.set(p.mat, []);
+        groups.get(p.mat).push(partMesh(scene, p));
+      }
+      for (const [mat, parts] of groups) {
+        const m = Mesh.MergeMeshes(parts, true, true);
+        m.name = mat === 'recipe' ? 'recipeCard' : `recipeModel_${mat}`;
+        m.material = M[mat];
+        m.isPickable = false;
+        m.parent = recipe;
+      }
+    } catch (err) {
+      for (const ps of groups.values()) for (const m of ps) if (!m.isDisposed()) m.dispose();
+      throw err;
+    }
+  }
+  let recipeLook = 'simple';
+  let recipeFails = false; // its model wouldn't build: Simple from then on
+  /** Build the card in the current Graphics look (Models falls back to Simple if it can't build). */
+  function dressRecipe() {
+    for (const c of recipe.getChildren()) c.dispose();
+    if (getGraphics() === 'models' && !recipeFails) {
+      try {
+        recipeModel();
+        recipeLook = 'models';
+        return;
+      } catch (err) {
+        for (const c of recipe.getChildren()) c.dispose();
+        recipeFails = true;
+        console.warn("Doughm: the recipe card's model didn't build, so it uses the simple look.", err);
+      }
+    }
+    recipeSimple();
+    recipeLook = 'simple';
+  }
+  dressRecipe();
+  let lastGraphics = getGraphics();
+  const stopRecipeLook = onSettingsChange(() => {
+    if (getGraphics() === lastGraphics) return;
+    lastGraphics = getGraphics();
+    dressRecipe();
+  });
 
   // A glass dome over the recipe when a boss guards it: it lifts when the boss dies.
   let dome = null;
@@ -1302,6 +1378,22 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     },
     recipe: {
       pos: [rx, recipeY, rz],
+      /** Which look the card is in ('models' or 'simple'), and its node (tests). */
+      get look() {
+        return recipeLook;
+      },
+      node: recipe,
+      /** Rebuild the card's look (tests: `fail` makes its model fail to build). */
+      restyle({ fail = false } = {}) {
+        if (fail) recipeFails = true;
+        const warn = console.warn;
+        if (fail) console.warn = () => {};
+        try {
+          dressRecipe();
+        } finally {
+          console.warn = warn;
+        }
+      },
       setTaken(taken) {
         recipe.setEnabled(!taken);
       },
@@ -1334,6 +1426,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       }
     },
     dispose() {
+      stopRecipeLook();
       root.dispose(false, false); // keep shared materials
     },
   };

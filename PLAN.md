@@ -102,6 +102,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20 part 3: pick any 2 guns at each level start (kept through deaths), the rolling pin smack (always ready, with its own upgrade) and the new ammo rules; then the retune: the gun bench and fight bot carry 2 guns and smack like a person, and with no number changes every goal is met (each gun with the pistol still meets part 2's goals, no pair is fastest in more than 2 of 6 setups, smack only is never best, and Levels 1 to 6 stay within 30% of before).
 - Step 20-1: ladder controls: grab a ladder only from the floor at its foot, forward climbs up and back climbs down (slows slow it), no key holds you still, side keys do nothing, step off the top the way you face, back at the foot walks off, and a jump or dash lets go (pointing at the ladder you just drop; a dash always uses your air dash). Guns and the smack work on a ladder; melee enemies and shockwaves still reach you low on one, and enemies and bosses see your eyes peeking over an edge. The level checker counts jumping off a ladder across a gap (up to 1.43 m over its top), and the bots hold forward while climbing.
 - Step 22 part 1: a Graphics setting (Models, the default, or Simple) and a Show FPS counter; every enemy and both bosses are built from simple shapes in code with cartoon eyes, angry brows and a frown, merged into instanced meshes (Level 6's enemies need about a sixth as many draw calls as Simple), with hops, squishes, a stretch during each existing warning and a splat on death; looks only (hit boxes and attacks don't change), and switching looks keeps every warning going.
+- Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
 
 ## Steps
 
@@ -354,7 +355,7 @@ Rules for all parts:
 - Movement is squash, stretch and bounce done in code: hops when they walk, a squish when they get hit, a wind up before attacks, and a splat when they die. No real animations.
 - Boss warnings and attack tells stay as easy to see as they are now.
 
-### Step 22 part 2: Guns, hands and pickups
+### Step 22 part 2: Guns, hands and pickups (done)
 - Guns are toy blasters built in code with bakery parts, like a baguette barrel or a sprinkle tank. All 12 guns have to look different from each other.
 - Oven mitt hands hold the gun.
 - The rolling pin smack gets a real rolling pin.

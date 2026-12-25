@@ -41,7 +41,7 @@ const H = `
   const still = (t, col, row) => { const e = g.enemies.spawn(t, cc(col, row), {}); e.sightTimer = 1e9; return e; };
   const step = (n = 1) => { for (let i = 0; i < n; i++) { for (const e of g.enemies.list) if (!e.awake) e.sightTimer = 1e9; g.update(1 / 60); } };
   // (Pickups that pop out of kills go back to a pool that keeps its meshes for reuse: not counted.)
-  const pooled = (m) => ['coin', 'donut', 'ammo', 'bomb', 'stashAmmo'].includes(m.name) && !m.isEnabled();
+  const pooled = (m) => (['coin', 'donut', 'ammo', 'bomb', 'stashAmmo', 'coinPile', 'gift'].includes(m.name) || m.name.startsWith('key_')) && !m.isEnabled();
   const counts = () => ({ meshes: g.scene.meshes.filter((m) => !pooled(m)).length, materials: g.scene.materials.length, textures: g.scene.textures.length, nodes: g.scene.transformNodes.length });
 `;
 
