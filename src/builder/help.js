@@ -216,7 +216,7 @@ ${grid('#####', '##D##', '.....')}`,
     html: `
 <p>The <b>Checks</b> list runs the same checks as the real levels while you build. Each problem is outlined on the grid; click it to jump there.</p>
 <p><b>Test Play</b> plays the level right away with your shop gear. The 3D view next to the grid shows the level as the game builds it.</p>
-<p>Levels you build give no coins, so they can't be used to farm them.</p>`,
+<p>Levels you build give no coins, so they can't be used to farm them. (Zane's Levels do pay, like a main level.)</p>`,
   },
   {
     id: 'saving',

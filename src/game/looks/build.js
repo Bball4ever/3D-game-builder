@@ -91,8 +91,8 @@ export function faceParts({ node = 'body', at, s, mouth = 'frown', mouthDrop = 0
 export const FACE_COLORS = { eye: [1, 1, 1], pupil: [0.08, 0.05, 0.04], brow: [0.25, 0.13, 0.06], mouth: [0.3, 0.08, 0.06] };
 
 /**
- * Build one type's templates from its recipe and a color table (a holiday
- * skin passes a different table). Returns { nodes, templates, own, face, hat, dispose }.
+ * Build one type's templates from its recipe and a color table (variants,
+ * like the Sprinkle Swarm's colors, pass their own). Returns { nodes, templates, own, face, dispose }.
  */
 export function buildTemplates(scene, name, recipe, colors, material, { glass } = {}) {
   const table = { ...FACE_COLORS, ...recipe.colors, ...colors };
@@ -147,7 +147,6 @@ export function buildTemplates(scene, name, recipe, colors, material, { glass } 
     ownColor: recipe.ownColor,
     ownColors: recipe.ownColors ?? {},
     face: { eyes: faceCount, mouth: mouthCount > 0 },
-    hat: recipe.hat,
     meshes: made,
     dispose() {
       for (const m of made) m.dispose();

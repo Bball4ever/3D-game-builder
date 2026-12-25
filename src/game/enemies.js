@@ -711,7 +711,6 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         e.crackMat = made.owns.ownCrack.mat;
       }
       e.face = set.face;
-      e.hat = set.hat;
       e.look = 'models';
     } else {
       // A custom enemy's Simple look is built at its base's size and scaled to its own.

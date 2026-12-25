@@ -288,7 +288,7 @@ button.danger:hover { background: #a8332c; }
 .b-problems { display: flex; flex-direction: column; gap: 4px; }
 .b-problem { text-align: left; font-size: 12px; padding: 6px 8px; background: #3a2226; border-color: #6b3036; }
 .b-problem:hover { background: #4a2a2f; }
-.b-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+.b-modal { position: absolute; inset: 0; z-index: 5; /* above the layer buttons (z-index 1), so nothing covers Help */ display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
 .b-modal textarea { font: 12px ui-monospace, monospace; color: #fff; background: #11151c; border: 1px solid #3a4150; border-radius: 6px; padding: 6px; resize: vertical; }
 
 /* Publisher Key (Settings) and Publish */

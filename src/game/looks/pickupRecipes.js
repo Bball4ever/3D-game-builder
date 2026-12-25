@@ -4,7 +4,7 @@
 // Each kind is merged into one template mesh per material, and every pickup of
 // the kind is an instance of those, so 30 coins cost about one draw call per
 // material. Sizes match the simple shapes (the collect ranges don't change).
-// The colors are in a table per pickup, for holiday skins.
+// The colors are in a table per pickup.
 
 const PI = Math.PI;
 const BOMB = 0.32 * 1.25; // the pickup cherry is 25% bigger than a thrown one

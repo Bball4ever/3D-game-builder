@@ -17,7 +17,8 @@ const [FW, FH] = F.size;
 // icicle drips, a frosty blue tint and angry eyes. The icing, drips and eyes
 // stay on the boss's own glowing materials, so phase 2 still lights them up.
 const FRUIT = [
-  [0.5, 0.25, 0.58], [-0.4, 0.45, 0.58], [0.3, 0.12, 0.58], // (in front: clear of its face) [-0.2, 0.2, -0.58], [0.35, 0.5, -0.58],
+  [0.5, 0.25, 0.58], [-0.4, 0.45, 0.58], [0.3, 0.12, 0.58], // (in front: clear of its face)
+  [-0.2, 0.2, -0.58], [0.35, 0.5, -0.58], // (on its back)
   [0.48, 0.3, 0.1], [0.48, 0.55, -0.3], [-0.48, 0.35, 0.25], [-0.48, 0.6, -0.15], [0.48, 0.15, -0.45],
 ];
 const FRUIT_SLOTS = ['cherry', 'green', 'orange'];

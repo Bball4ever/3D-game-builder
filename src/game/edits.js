@@ -100,7 +100,7 @@ export function setWorkshopList(key, list) {
 }
 export const getSet = (id) => state.sets.find((s) => s.id === id) ?? null;
 export const activeSet = () => getSet(state.active);
-/** Is a set with at least one edit active? (Then custom levels pay no coins.) */
+/** Is a set with at least one edit active? (Then even Zane's Levels pay no coins.) */
 export const editsOn = () => Object.keys(activeSet()?.values ?? {}).length > 0;
 
 const newId = () => `set${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

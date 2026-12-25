@@ -3,9 +3,9 @@
 // box (a test checks), so what you see is what you hit.
 //
 // A recipe: parts (shape, size, pos, rot, scale, slot, node), colors (the
-// color table that fills the slots; a holiday skin can swap it), nodes (the
-// moving parts the warnings turn, like the Stale Loaf's tilt), an "own"
-// color for parts whose color changes per enemy, and a hat spot (Step 24).
+// color table that fills the slots), nodes (the moving parts the warnings
+// turn, like the Stale Loaf's tilt) and an "own" color for parts whose color
+// changes per enemy.
 import { faceParts } from './build.js';
 
 const PI = Math.PI;
@@ -28,7 +28,6 @@ const moldyDough = {
     { shape: 'sphere', size: [0.2, 0.14, 0.2], pos: [0.3, 0.3, 0.42], slot: 'mold', tess: 8 },
     ...faceParts({ at: [0, 0.66, 0.53], s: 0.5 }),
   ],
-  hat: [0, 1.15, 0],
 };
 
 const crumbSpitter = {
@@ -44,7 +43,6 @@ const crumbSpitter = {
     { shape: 'cylinder', size: [0.2, 0.08, 0.2], pos: [0, 1.2, 0.4], rot: [PI / 2, 0, 0], slot: 'mouthIn', tess: 10 },
     ...faceParts({ at: [0, 1.38, 0.34], s: 0.42, mouth: 'o', mouthDrop: 0.43, mouthZ: 0.42 }),
   ],
-  hat: [0, 1.54, 0],
 };
 
 const yeastBomb = {
@@ -61,7 +59,6 @@ const yeastBomb = {
     { shape: 'torus', size: [0.18, 0.07], pos: [0, 0.93, 0], rot: [-0.4, 0, -0.5], slot: 'own', tess: 12 },
     ...faceParts({ at: [0, 0.48, 0.43], s: 0.44 }),
   ],
-  hat: [0, 1, 0],
 };
 
 const LOAF_Z = 0.96; // the tilt's pivot sits at its back edge (like the simple look)
@@ -83,7 +80,6 @@ const staleLoaf = {
     ].map(([x, y, z, r]) => ({ shape: 'box', size: [0.03, 0.38, 0.05], pos: [x, y, LOAF_Z + z], rot: [r, 0, 0], slot: 'crack', node: 'tilt' })),
     ...faceParts({ node: 'tilt', at: [0, 0.56, LOAF_Z + 0.76], s: 0.56 }),
   ],
-  hat: [0, 1.25, 0],
 };
 
 const SPRINKLE_COLORS = [
@@ -100,7 +96,6 @@ const sprinkle = {
     { shape: 'capsule', size: [0.17, 0.44], rot: [0, 0, PI / 2], pos: [0, 0.19, 0], slot: 'candy', tess: 10 },
     ...faceParts({ at: [0, 0.22, 0.14], s: 0.18 }),
   ],
-  hat: [0, 0.36, 0],
 };
 
 const creamPuff = {
@@ -117,7 +112,6 @@ const creamPuff = {
     { shape: 'cylinder', size: [0.55, 0.3, 0], pos: [0, 0.8, 0], slot: 'cream', tess: 10 },
     ...faceParts({ at: [0, 0.42, 0.47], s: 0.4 }),
   ],
-  hat: [0, 0.95, 0],
 };
 
 const pretzelRoller = {
@@ -143,7 +137,6 @@ const pretzelRoller = {
     // Its face stays put while the wheel spins under it.
     ...faceParts({ at: [0, 0.6, 0.55], s: 0.48 }),
   ],
-  hat: [0, 1.1, 0],
 };
 
 const SHIELD_Y = 1.18; // the shield's hinge: under the face, so its eyes peek over
@@ -169,7 +162,6 @@ const waffleGuard = {
     ...[-1.5, -0.5, 0.5, 1.5].map((i) => ({ shape: 'box', size: [0.05, 1.0, 0.18], pos: [i * 0.3, -0.5, 0], slot: 'waffleDark', node: 'shield' })),
     ...faceParts({ at: [0, 1.36, 0.5], s: 0.36 }),
   ],
-  hat: [0, 1.56, 0],
 };
 
 // --- Step 22 part 1b --------------------------------------------------------
@@ -199,7 +191,6 @@ const sourdoughStarter = {
     // Its face, on the front of the glass.
     ...faceParts({ at: [0, 0.95, 0.7], s: 0.6 }),
   ],
-  hat: [0, JAR_H, 0],
 };
 
 const POP_W = 0.6;
@@ -222,7 +213,6 @@ const popcornKernel = {
     { shape: 'sphere', size: [0.2, 0.14, 0.18], pos: [0, 0.08, 0.06], slot: 'kernel', node: 'hop', tess: 8 },
     ...faceParts({ node: 'hop', at: [0, 0.3, 0.29], s: 0.22 }),
   ],
-  hat: [0, POP_W, 0],
 };
 
 const cinnamonSwirl = {
@@ -252,7 +242,6 @@ const cinnamonSwirl = {
     ].map(([x, y, z]) => ({ shape: 'sphere', size: [0.1, 0.16, 0.1], pos: [x, y, z], slot: 'icing', node: 'coil', tess: 6 })),
     ...faceParts({ node: 'coil', at: [0, 0.58, 0.44], s: 0.38 }),
   ],
-  hat: [0, 1.1, 0],
 };
 
 const SCOOP_W = 1.1;
@@ -283,7 +272,6 @@ const iceCreamScoop = {
     { shape: 'sphere', size: [0.28], pos: [0, 0.48, 0], slot: 'scoop', node: 'arm', tess: 8 },
     ...faceParts({ at: [0, SCOOP_H * 0.72, SCOOP_W * 0.42], s: 0.42 }),
   ],
-  hat: [0, SCOOP_H, 0],
 };
 
 const JELLY_W = 1.3;
@@ -311,7 +299,6 @@ const jellyBouncer = {
     ].map(([x, y, z]) => ({ shape: 'box', size: [0.07, 0.07, 0.07], pos: [x * JELLY_W * 0.8, y * JELLY_H, z * JELLY_W * 0.8], rot: [0.6, 0.4, 0], slot: 'sugar', node: 'squish' })),
     ...faceParts({ node: 'squish', at: [0, JELLY_H * 0.56, JELLY_W * 0.47], s: 0.5 }),
   ],
-  hat: [0, JELLY_H, 0],
 };
 
 const COOKIE_H = 0.9;
@@ -333,7 +320,6 @@ const fortuneCookie = {
     // Its face stays put while it rolls.
     ...faceParts({ at: [0, COOKIE_H * 0.56, 0.42], s: 0.4 }),
   ],
-  hat: [0, COOKIE_H, 0],
 };
 
 const cookieShard = {
@@ -349,7 +335,6 @@ const cookieShard = {
     ].map(([x, y]) => ({ shape: 'sphere', size: [0.08], pos: [x, y, 0.27], slot: 'chip', tess: 6 })),
     ...faceParts({ at: [0, 0.27, 0.27], s: 0.2 }),
   ],
-  hat: [0, 0.5, 0],
 };
 
 /** Every enemy's recipe. */

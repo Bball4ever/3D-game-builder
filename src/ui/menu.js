@@ -127,7 +127,26 @@ export function createMenu(
   // --- Pointer lock -------------------------------------------------------
   let started = false;
   let justPicked = false; // Start was pressed on the gun pick, but the mouse has not locked yet
-  let leaveAsk = false; // the pause menu is asking "Leave this level?"
+  let leaveAsk = false; // the pause menu is asking "Leave this level?" (or "Restart this world?")
+  let leaveMode = 'leave'; // what Leave does: 'leave' (to the Main Menu) or 'restart' (this world from its first level)
+  let leaveFrom = null; // the panel Main Menu was pressed on (Cancel goes back to it)
+  const LEAVE_TEXT = {
+    leave: "Leave this level? You'll start it over next time.",
+    restart: "Restart this world? You'll go back to its first level.",
+  };
+  /** Show (or hide) the Cancel / Leave box, asking about leaving or restarting. */
+  function askLeave(mode, from = null) {
+    leaveMode = mode;
+    leaveFrom = from;
+    leaveAsk = true;
+    $('leaveText').textContent = LEAVE_TEXT[mode];
+  }
+  function clearLeave() {
+    leaveAsk = false;
+    leaveMode = 'leave';
+    leaveFrom = null;
+    $('leaveText').textContent = LEAVE_TEXT.leave;
+  }
 
   const showLockHints = (v) => {
     lockHint.hidden = !v;
@@ -162,7 +181,7 @@ export function createMenu(
     if (locked) {
       started = true;
       justPicked = false;
-      leaveAsk = false;
+      clearLeave();
       playBtn.textContent = 'Resume';
     } else if (screenPanels[getScreen()]) {
       showPanel(screenPanels[getScreen()]);
@@ -180,6 +199,14 @@ export function createMenu(
    * to pick, pick them first. (Resuming a paused level just plays.)
    */
   function playOrPick() {
+    // A finished screen is up (you died, or the level is over): show it, never
+    // lock into a game that can't move. (Its own buttons carry on from there.)
+    const screenPanel = started && getScreen() !== 'gift' ? screenPanels[getScreen()] : null;
+    if (screenPanel) {
+      clearLeave();
+      showPanel(screenPanel);
+      return;
+    }
     if (!started && !justPicked && needsPick() && canPickNow()) {
       showLoadout(() => onEquipLoadout(), showStart);
       return;
@@ -222,10 +249,9 @@ export function createMenu(
     if (getScreen() === 'worldDone') onNextLevel();
     play();
   });
+  // Restart this world asks first, in the same Cancel / Leave box as Main Menu.
   restartBtn.addEventListener('click', () => {
-    onRestart();
-    started = false;
-    justPicked = false;
+    askLeave('restart');
     showStart();
   });
   // Clicking the dimmed background (not a panel) on the start screen also plays.
@@ -257,7 +283,7 @@ export function createMenu(
   /** Are you in the middle of a level (paused, or dead and about to respawn)? */
   const midLevel = () => started && (getScreen() === null || getScreen() === 'dead');
   function showMain() {
-    leaveAsk = false;
+    clearLeave();
     started = false;
     justPicked = false;
     showStart();
@@ -266,7 +292,9 @@ export function createMenu(
   function goMainMenu() {
     if (getScreen() === 'gift' || !loadoutPanel.hidden) return;
     if (midLevel()) {
-      leaveAsk = true;
+      // Remember where Main Menu was pressed (like the Shop after dying), so Cancel goes back there.
+      const from = [...document.querySelectorAll('#menu .panel')].find((p) => !p.hidden && p !== startPanel) ?? null;
+      askLeave('leave', from);
       showStart();
       return;
     }
@@ -276,10 +304,20 @@ export function createMenu(
   $('pauseMainMenuBtn').addEventListener('click', goMainMenu);
   for (const b of ['settingsMainMenuBtn', 'statsMainMenuBtn', 'worldsMainMenuBtn', 'shopMainMenuBtn']) $(b).addEventListener('click', goMainMenu);
   $('leaveNoBtn').addEventListener('click', () => {
-    leaveAsk = false;
-    showStart();
+    const from = leaveFrom;
+    clearLeave();
+    if (from) showPanel(from); // back where you came from (the Shop after dying, say)
+    else showStart();
   });
   $('leaveYesBtn').addEventListener('click', () => {
+    if (leaveMode === 'restart') {
+      clearLeave();
+      onRestart();
+      started = false;
+      justPicked = false;
+      showStart();
+      return;
+    }
     onLeaveLevel();
     showMain();
   });
@@ -293,7 +331,7 @@ export function createMenu(
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
       if (getScreen() !== null) return;
-      leaveAsk = true;
+      askLeave('leave');
       document.exitPointerLock(); // the unlock shows the pause menu, with the question
       return;
     }
@@ -620,6 +658,7 @@ export function createMenu(
   $('shopBtn').addEventListener('click', openShop);
   $('completeShopBtn').addEventListener('click', openShop);
   $('worldDoneShopBtn').addEventListener('click', openShop);
+  $('winShopBtn').addEventListener('click', openShop);
   $('shopBackBtn').addEventListener('click', () => {
     renderShop(); // refreshes the screens' coin totals
     showPanel(screenPanels[getScreen()] ?? startPanel);

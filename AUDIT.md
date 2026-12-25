@@ -171,7 +171,7 @@ First come the holiday leftovers and the broken things, then the rest from the l
 
 ### Holiday leftovers
 
-**FIX 1. Leftover "holiday skin" spots** (small)
+**FIX 1. Leftover "holiday skin" spots** (done, Step 27) (small)
 - What: the removal itself was clean, and PLAN.md and the README have nothing left. What's still there is older prep code:
   - an unused `hat` spot on every enemy in `src/game/looks/recipes.js`, plus comments about holiday skins and "Step 24"
   - the code that builds those spots in `src/game/looks/build.js` and `src/game/enemies.js` (`e.hat`)
@@ -187,17 +187,17 @@ First come the holiday leftovers and the broken things, then the rest from the l
 - Why it matters: you lose health to something you can't see or reach. Moldy Dough was the top damage dealer on the bot in Level 2.
 - Fix: `reachable()` in `src/game/enemies.js` only checks that you're not too high. Add a "not too far below" limit and a clear path check, plus a test. Then rerun the fight bot, since Levels 2 and 3 will get easier.
 
-**FIX 3. Frozen game after dying** (small, proven)
+**FIX 3. Frozen game after dying** (done, Step 27) (small, proven)
 - What: die, open the Shop, press Main Menu, press Cancel, then Resume. The menu hides, but nothing moves.
 - Why it matters: it looks like a crash.
 - Fix: in `src/ui/menu.js`, Cancel should go back to the screen you came from.
 
-**FIX 4. "Restart this world" has no "are you sure?"** (small, proven)
+**FIX 4. "Restart this world" has no "are you sure?"** (done, Step 27) (small, proven)
 - What: one click on the pause menu took me from Level 3 back to Level 1.
 - Why it matters: one slip loses your place in the world.
 - Fix: use the same Cancel and Leave box the Main Menu button has.
 
-**FIX 5. Help's first topic is covered in the Level Builder** (small, proven)
+**FIX 5. Help's first topic is covered in the Level Builder** (done, Step 27) (small, proven)
 - What: the "Add shelf" button sits on top of the Help box. Clicking "Walls and floors" added a shelf to my level.
 - Why it matters: it changes your map without you meaning to.
 - Fix: put the Help box above the layer buttons in `src/style.css`.
@@ -264,7 +264,7 @@ First come the holiday leftovers and the broken things, then the rest from the l
 - What: 12 of 14 kinds show up right away, so Levels 2 to 6 have almost nothing new.
 - Fix: start with about 5 kinds and add 2 or 3 per level. Best done together with FIX 11.
 
-**FIX 20. Small clean up** (small)
+**FIX 20. Small clean up** (done, Step 27) (small)
 - The Level Builder page says custom levels don't give coins, but Zane's Levels do. The custom levels README and two code comments say the same.
 - Two of the Fruitcake's candied fruits never show, because a comment hides them (`src/game/bosses/fruitcake.js`, line 20).
 - The You Win screen has no Shop button (read, not seen).
