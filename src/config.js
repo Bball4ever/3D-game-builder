@@ -356,7 +356,10 @@ export const CONFIG = {
   // Damage, fire rate, ammo and reload speed can be upgraded (see `upgrades`).
   guns: {
     shotBuffer: 0.1, // a click this long before the gun is ready still fires
-    switchTime: 0.25, // time to swap guns
+    switchTime: 0.25, // time to swap guns (nothing fires during it)
+    // Step 29: one wheel switch per swipe. A swipe ends once the wheel has been
+    // quiet this long (s), so a touchpad's many tiny scrolls make one switch.
+    wheelSwipeGap: 0.2,
     emptySwitchDelay: 0.5, // with the magazine and reserve both empty, switch to the pistol after this long
     reloadDip: 0.3, // how far the gun dips while reloading
     flashTime: 0.06,

@@ -202,12 +202,12 @@ First come the holiday leftovers and the broken things, then the rest from the l
 - Why it matters: it changes your map without you meaning to.
 - Fix: put the Help box above the layer buttons in `src/style.css`.
 
-**FIX 6. Scrolling flips guns wildly** (small, proven)
+**FIX 6. Scrolling flips guns wildly** (done, Step 29) (small, proven)
 - What: 30 tiny scrolls in half a second made 30 gun switches. A Chromebook touchpad sends lots of tiny scrolls.
 - Why it matters: you end up with a random gun.
 - Fix: allow one switch per swipe, with a short wait.
 
-**FIX 7. A slow gun locks your other gun too** (small, proven)
+**FIX 7. A slow gun locks your other gun too** (done, Step 29) (small, proven)
 - What: after a Mortar shot, the Pistol won't fire for a full 2 seconds.
 - Why it matters: switching to save yourself is the whole point of carrying 2 guns.
 - Fix: give each gun its own wait, plus a short switch time so you can't get faster shots by swapping back and forth.
