@@ -34,10 +34,6 @@ export function loadProgress(worlds) {
     p.at[i] = int(saved.at?.[i], 0, w.levels.length - 1, 0);
     p.cleared[i] = saved.cleared?.[i] === true;
   });
-  // One world past the highest one you've beaten is always open, so a save from
-  // before a new world was added (Step 25: World 3) opens it once World 2 is beaten.
-  const beaten = p.cleared.lastIndexOf(true);
-  if (beaten >= 0) p.unlocked = Math.max(p.unlocked, Math.min(worlds.length, beaten + 2));
   p.last = int(saved.last, 0, p.unlocked - 1, 0);
   return p;
 }

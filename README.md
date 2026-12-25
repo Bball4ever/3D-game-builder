@@ -2,7 +2,7 @@
 
 A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap and [CLAUDE.md](CLAUDE.md) for how work is done, one step at a time.
 
-Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3), World 2 is The Walk-in Freezer (levels 4–6) and World 3 is Santa's Toy Shop (level 7, The Dollhouse Street, so far; levels 8 and 9 come later in Step 25), where everything is Christmas: you hunt for Santa's list instead of the recipe. Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level. At each level start you pick any **2 guns** you own to carry (the pistol is just one of the options), and you keep them for the whole level, deaths included.
+Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3) and World 2 is The Walk-in Freezer (levels 4–6). Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level. At each level start you pick any **2 guns** you own to carry (the pistol is just one of the options), and you keep them for the whole level, deaths included.
 
 Each world ends with a boss guarding the recipe on a high platform. The fight starts when you step onto the platform, and dying resets it:
 - **The Burnt Loaf** (World 1) rolls pins at you, slams the ground to send out shockwaves you jump over, and calls Moldy Dough.
@@ -50,7 +50,7 @@ Both get faster and angrier at half health.
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
-Levels are text maps in `src/levels/` (`level1.txt` to `level7.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), levels 4–6 are the walk-in freezer (World 2), and level 7 is Santa's Toy Shop (World 3). Each character is a 2 m × 2 m cell, and every file starts with a legend:
+Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), and levels 4–6 are the walk-in freezer (World 2). Each character is a 2 m × 2 m cell, and every file starts with a legend:
 
 | Symbol | Meaning | Symbol | Meaning |
 | --- | --- | --- | --- |
