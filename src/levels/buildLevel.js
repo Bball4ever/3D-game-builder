@@ -12,6 +12,7 @@ import { createNav } from './navigation.js';
 import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { partMesh } from '../game/looks/build.js';
+import { kitchenTextures, worldUV } from './textures.js';
 
 const L = CONFIG.level;
 const HZ = CONFIG.hazards;
@@ -20,8 +21,16 @@ const CS = L.cellSize;
 // Materials are shared by every level and created once per scene (the game
 // and the Level Builder's 3D view each have their own scene).
 // Each theme gets its own set, made the first time a level with it is built.
-const materialsByScene = new WeakMap(); // scene -> Map(theme -> materials)
-function getMaterials(scene, theme = 'kitchen') {
+const materialsByScene = new WeakMap(); // scene -> Map(theme (+ ':models') -> materials)
+/** Which kitchen materials get which texture in the Models look (tinted by their own color). */
+const TEXTURED = {
+  wood: ['wall', 'cabinet', 'cabinetDoor', 'shelfWood', 'board', 'island', 'butcherBlock', 'spoon', 'wallTrim', 'counter', 'shelf'],
+  steel: ['stoveFront', 'stoveTop', 'sinkMetal', 'fridge', 'oven', 'ovenFront', 'steel', 'mixerBody', 'cooker', 'toaster', 'ventGrate', 'handle'],
+  speckle: ['stone', 'counterTop', 'backsplash'],
+  frost: ['frost', 'fridgeInside'],
+};
+function getMaterials(scene, theme = 'kitchen', models = false) {
+  if (models) return modelMaterials(scene, theme);
   let byTheme = materialsByScene.get(scene);
   if (!byTheme) {
     byTheme = new Map();
@@ -127,6 +136,38 @@ function getMaterials(scene, theme = 'kitchen') {
   return materials;
 }
 
+/**
+ * The Models look's kitchen materials: a copy of the theme's set with the
+ * kitchen textures on the big surfaces. Each textured material remembers its
+ * repeat size, and the level gives those surfaces world texture coordinates.
+ */
+function modelMaterials(scene, theme) {
+  const byTheme = materialsByScene.get(scene) ?? (getMaterials(scene, theme), materialsByScene.get(scene));
+  const key = `${theme}:models`;
+  if (byTheme.has(key)) return byTheme.get(key);
+  const plain = getMaterials(scene, theme);
+  const tex = kitchenTextures(scene, theme);
+  const R = CONFIG.level.textureRepeat;
+  const out = { ...plain };
+  for (const [kind, names] of Object.entries(TEXTURED)) {
+    for (const name of names) {
+      if (!plain[name]) continue;
+      const m = plain[name].clone(`${plain[name].name}_models`);
+      m.diffuseTexture = tex[kind];
+      m.metadata = { worldUV: R[kind] };
+      out[name] = m;
+    }
+  }
+  const tile = new StandardMaterial(`tileMat_models_${theme}`, scene);
+  tile.diffuseTexture = tex.tile;
+  tile.specularColor = new Color3(0.15, 0.15, 0.15);
+  tile.metadata = { worldUV: R.tile };
+  out.tile = tile;
+  out.models = true;
+  byTheme.set(key, out);
+  return out;
+}
+
 /** The sky color and light tint for a theme (lights named 'hemi' and 'sun'). */
 function applyTheme(scene, theme) {
   const look = CONFIG.themes[theme] ?? CONFIG.themes.kitchen;
@@ -230,7 +271,19 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
  */
 export function buildLevel(scene, level, { preview = false } = {}) {
   const theme = level.theme ?? 'kitchen';
-  const M = getMaterials(scene, theme);
+  // The kitchen's look is picked when the level is built: changing Graphics
+  // mid-level changes it on the next level load (rebuilding would reset
+  // doors, secrets and hazards).
+  let models = getGraphics() === 'models';
+  let M;
+  try {
+    M = getMaterials(scene, theme, models);
+  } catch (err) {
+    // The Models kitchen couldn't be made: build this level in the simple look.
+    console.warn("Doughm: the kitchen's Models look didn't build, so this level uses the simple look.", err);
+    models = false;
+    M = getMaterials(scene, theme);
+  }
   applyTheme(scene, theme);
   const root = new TransformNode(`level:${level.name}`, scene);
   const colliders = [];
@@ -267,8 +320,10 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const floor = MeshBuilder.CreateGround('floor', { width: W, height: D }, scene);
   floor.position.set(W / 2, 0, -D / 2);
   floor.material = M.tile;
-  M.tile.diffuseTexture.uScale = W / 8;
-  M.tile.diffuseTexture.vScale = D / 8;
+  if (!models) {
+    M.tile.diffuseTexture.uScale = W / 8;
+    M.tile.diffuseTexture.vScale = D / 8;
+  }
   floor.parent = root;
   colliders.push(makeBox([0, -1, -D], [W, 0, 0]));
 
@@ -343,6 +398,28 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     return addBox('panel', size, [px, (y0 + y1) / 2, pz], material, { collide: false });
   };
 
+  /** Models: a rounded edge (a cylinder lying along a face), `d` thick, centered at height y. Looks only. */
+  const roundEdge = (col, row, dc, dr, y, d, material) => {
+    const [x, , z] = cellCenter(col, row);
+    const ux = dc;
+    const uz = -dr;
+    const edge = MeshBuilder.CreateCylinder('roundEdge', { diameter: d, height: CS, tessellation: 10 }, scene);
+    edge.rotation.set(ux !== 0 ? Math.PI / 2 : 0, 0, uz !== 0 ? Math.PI / 2 : 0);
+    edge.position.set(x + ux * (CS / 2), y, z + uz * (CS / 2));
+    edge.bakeCurrentTransformIntoVertices();
+    return merge(edge, material);
+  };
+  /**
+   * Models: the trim every cabinet wall face gets (a toe kick under the lower
+   * doors, crown trim on top of the upper ones). Secret walls call it with
+   * their own panel maker, so a shut one matches the walls around it.
+   */
+  const wallTrim = (panel, lowFloor, upperTop) => {
+    if (!models) return;
+    if (lowFloor !== null) panel(lowFloor, lowFloor + 0.25, M.wallTrim, { width: CS, out: 0.02 });
+    if (upperTop !== null) panel(upperTop, upperTop + 0.3, M.wallTrim, { width: CS, out: 0.3 });
+  };
+
   const burners = []; // { col, row, pos: [x, top, z] } one per stove cell
   const ovens = []; // { pos: heat source in front of the oven door, floor }
 
@@ -387,6 +464,11 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         if (look === 'counter' || look === 'sink' || look === 'island') {
           facePanel(col, row, dc, dr, y0, y1, M.cabinetDoor);
           facePanel(col, row, dc, dr, y1 - 1, y1 - 0.4, M.handle, { width: 0.8, out: 0.14 });
+          if (models) {
+            // A rounded countertop edge, and a dark toe kick under the doors (looks only).
+            roundEdge(col, row, dc, dr, h - 0.125, 0.25, TOPS[look]);
+            facePanel(col, row, dc, dr, Math.max(nh, 0), Math.max(nh, 0) + 0.25, M.wallTrim, { width: CS, out: 0.02 });
+          }
         } else if (look === 'stove') {
           // An oven under the stove top, facing out over the lower floor. It's hot.
           const nb = Math.max(nh, 0);
@@ -609,6 +691,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         const upper0 = Math.max(nh, counterTopY) + 3.5;
         facePanel(col, row, dc, dr, Math.max(nh, counterTopY), upper0, M.backsplash, { width: CS, out: 0.02 });
         if (upper0 + 2 < wallHeight) facePanel(col, row, dc, dr, upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), M.cabinetDoor);
+        wallTrim((a, b, m, o) => facePanel(col, row, dc, dr, a, b, m, o), nh < counterTopY - 1 ? nh : null, upper0 + 2 < wallHeight ? Math.min(upper0 + 7, wallHeight - 0.3) : null);
       }
     }
   }
@@ -646,6 +729,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           const upper0 = nh + counterTopY + 3.5;
           facePanel(col, row, dc, dr, nh + counterTopY, upper0, M.backsplash, { width: CS, out: 0.02 });
           if (upper0 + 2 < wallHeight) facePanel(col, row, dc, dr, upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), M.cabinetDoor);
+          wallTrim((a, b, m, o) => facePanel(col, row, dc, dr, a, b, m, o), nh, upper0 + 2 < wallHeight ? Math.min(upper0 + 7, wallHeight - 0.3) : null);
         }
       }
     }
@@ -847,6 +931,14 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         for (const side of [-1, 1]) {
           addBox('shelfLip', { width: len * CS, height: T + 0.06, depth: 0.08 }, [x, h - T / 2, z + side * (CS / 2 - 0.04)], M.cabinet, { collide: false });
         }
+        // Models: a bracket under each end of the board (at the very ends, out of the walkway).
+        if (models) {
+          for (const end of [-1, 1]) {
+            const bx = x + end * ((len * CS) / 2 - 0.08);
+            addBox('shelfBracket', { width: 0.1, height: 0.5, depth: 0.12 }, [bx, h - T - 0.25, z], M.handle, { collide: false });
+            addBox('shelfBracket', { width: 0.1, height: 0.1, depth: CS * 0.7 }, [bx, h - T - 0.05, z], M.handle, { collide: false });
+          }
+        }
       }
     }
   }
@@ -874,14 +966,29 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           const rx = fx + (uz !== 0 ? side : 0);
           const rz = fz + (ux !== 0 ? side : 0);
           // Wooden spoon handles for rails, with the spoon bowls on top.
-          addBox('ladderRail', { width: 0.14, height: railH, depth: 0.14 }, [rx, base + railH / 2, rz], M.spoon, { collide: false });
+          if (models) {
+            const rail = MeshBuilder.CreateCylinder('ladderRail', { diameter: 0.15, height: railH, tessellation: 10 }, scene);
+            rail.position.set(rx, base + railH / 2, rz);
+            merge(rail, M.spoon);
+          } else addBox('ladderRail', { width: 0.14, height: railH, depth: 0.14 }, [rx, base + railH / 2, rz], M.spoon, { collide: false });
           const bowl = MeshBuilder.CreateSphere('spoonBowl', { diameter: 1, segments: 8 }, scene);
           bowl.scaling.set(uz !== 0 ? 0.5 : 0.2, 0.75, ux !== 0 ? 0.5 : 0.2);
           bowl.position.set(rx, base + railH + 0.3, rz);
           merge(bowl, M.spoon);
         }
         for (let y = base + 0.3; y < top + 0.95; y += 0.35) {
-          addBox('ladderRung', { width: ux !== 0 ? 0.06 : 0.9, height: 0.05, depth: uz !== 0 ? 0.06 : 0.9 }, [fx, y, fz], M.tape, { collide: false }); // twine
+          if (models) {
+            // Twine rungs, wrapped round, with a knot at each rail.
+            const rung = MeshBuilder.CreateCylinder('ladderRung', { diameter: 0.06, height: 0.9, tessellation: 6 }, scene);
+            rung.rotation.set(ux !== 0 ? Math.PI / 2 : 0, 0, uz !== 0 ? Math.PI / 2 : 0);
+            rung.position.set(fx, y, fz);
+            merge(rung, M.tape);
+            for (const side of [-0.42, 0.42]) {
+              const knot = MeshBuilder.CreateSphere('ladderKnot', { diameter: 0.11, segments: 4 }, scene);
+              knot.position.set(fx + (uz !== 0 ? side : 0), y, fz + (ux !== 0 ? side : 0));
+              merge(knot, M.tape);
+            }
+          } else addBox('ladderRung', { width: ux !== 0 ? 0.06 : 0.9, height: 0.05, depth: uz !== 0 ? 0.06 : 0.9 }, [fx, y, fz], M.tape, { collide: false }); // twine
         }
         // Where you can grab it: the half of the low cell next to the face.
         const faceX = x + ux * (CS / 2);
@@ -1008,6 +1115,13 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], h / 2 - 0.4, off[2]], trim);
       part('doorTrim', { ...flat(CS - 0.3, 0.12), height: 0.25 }, [off[0], -h / 2 + 0.4, off[2]], trim);
       part('doorHandle', { ...flat(1.1, 0.2), height: 0.22 }, [off[0] * 1.5, -h / 2 + 1.3, off[2] * 1.5], M.handle);
+      if (models) {
+        // Raised side rails, so it reads as a framed cabinet door.
+        for (const e of [-1, 1]) {
+          const along2 = (CS / 2 - 0.25) * e;
+          part('doorTrim', { ...flat(0.2, 0.12), height: h - 1 }, [off[0] + (axis === 'x' ? along2 : 0), 0, off[2] + (axis === 'z' ? along2 : 0)], trim);
+        }
+      }
       if (lock) {
         const stamp = makeCutter(scene, lock, `doorLock_${lock}`, { size: Math.min(CONFIG.keys.doorSize, CS - 0.4), strip: 0.14, depth: 0.12 });
         stamp.parent = node;
@@ -1102,6 +1216,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           const up0 = nh + counterTopY + 3.5;
           panel(nh + counterTopY, up0, secretMats.backsplash, { width: CS, out: 0.02 });
           if (up0 + 2 < wallHeight) panel(up0 + 0.2, Math.min(up0 + 7, wallHeight - 0.3), secretMats.door);
+          wallTrim(panel, nh, up0 + 2 < wallHeight ? Math.min(up0 + 7, wallHeight - 0.3) : null);
         } else if (nh < counterTopY - 1) {
           panel(nh + 0.3, counterTopY - 0.4, secretMats.door);
           panel(counterTopY - 1.2, counterTopY - 0.7, M.handle, { width: 0.8, out: 0.14 });
@@ -1111,6 +1226,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
           const upper0 = Math.max(nh, counterTopY) + 3.5;
           panel(Math.max(nh, counterTopY), upper0, secretMats.backsplash, { width: CS, out: 0.02 });
           if (upper0 + 2 < wallHeight) panel(upper0 + 0.2, Math.min(upper0 + 7, wallHeight - 0.3), secretMats.door);
+          wallTrim(panel, nh < counterTopY - 1 ? nh : null, upper0 + 2 < wallHeight ? Math.min(upper0 + 7, wallHeight - 0.3) : null);
         }
         // The crack: three thin dark zigzag strokes near the floor, just proud of the face.
         const stroke = (a, y, len, tilt) => {
@@ -1321,6 +1437,16 @@ export function buildLevel(scene, level, { preview = false } = {}) {
       };
     });
 
+  // Models: give every textured surface world texture coordinates, so the
+  // textures repeat by size and line up across neighbors (a shut secret wall
+  // matches the walls around it). Instances share their source's, so skip them.
+  if (models) {
+    for (const m of root.getChildMeshes(false)) {
+      const size = m.material?.metadata?.worldUV;
+      if (size && !m.sourceMesh && m.getTotalVertices() > 0) worldUV(m, size);
+    }
+  }
+
   // Who can move between which cells (enemy pathfinding uses this).
   // (The builder's 3D view has no enemies walking around, so it skips this.)
   // (Its own copy of the cells, so an opened secret wall can become floor for this run.)
@@ -1334,6 +1460,8 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   let time = 0;
   return {
     level,
+    /** The look the kitchen was built in ('models' or 'simple'): it changes on the next level load. */
+    look: models ? 'models' : 'simple',
     colliders,
     nav,
     ladders,

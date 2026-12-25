@@ -40,6 +40,10 @@ export const CONFIG = {
 
   level: {
     cellSize: 2, // each map character is a cellSize × cellSize square
+    // Models look (Step 22 part 3a): the kitchen's textures, drawn in code once per theme.
+    textureSize: 128, // px, at most
+    // m of surface per texture repeat (they repeat by size, so big walls don't look stretched)
+    textureRepeat: { tile: 8, wood: 4, steel: 3, speckle: 3, frost: 4 },
     wallHeight: 3.5, // the lowest walls get; taller levels get taller walls
     counterHeight: 1, // '=' jump onto it
     flourHeight: 0.7, // 'f' jump onto it
