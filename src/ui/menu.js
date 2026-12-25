@@ -17,6 +17,8 @@ import {
   setGraphics,
   getShowFps,
   setShowFps,
+  getShadows,
+  setShadows,
   onChange,
   rebind,
   resetDefaults,
@@ -855,11 +857,19 @@ export function createMenu(
     $('showStats').checked = getShowStats();
     $('graphicsMode').value = getGraphics();
     $('showFps').checked = getShowFps();
+    $('shadows').checked = getShadows();
+    // Simple has no shadows: the box greys out but keeps its saved value.
+    $('shadows').disabled = getGraphics() !== 'models';
+    $('shadowsRow').classList.toggle('off', getGraphics() !== 'models');
   }
   $('scopeMode').addEventListener('change', (e) => setScopeMode(e.target.value));
   $('showStats').addEventListener('change', (e) => setShowStats(e.target.checked));
-  $('graphicsMode').addEventListener('change', (e) => setGraphics(e.target.value));
+  $('graphicsMode').addEventListener('change', (e) => {
+    setGraphics(e.target.value);
+    renderSensitivity(); // greys out Shadows in Simple
+  });
   $('showFps').addEventListener('change', (e) => setShowFps(e.target.checked));
+  $('shadows').addEventListener('change', (e) => setShadows(e.target.checked));
 
   $('resetBtn').addEventListener('click', () => {
     resetDefaults();

@@ -24,6 +24,7 @@ import { createMortars } from './mortars.js';
 import { createPickups } from './pickups.js';
 import { createHazards } from './hazards.js';
 import { createBoss } from './boss.js';
+import { createShadows } from './shadows.js';
 import { createSecrets } from './secrets.js';
 import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
@@ -902,11 +903,26 @@ export function createGame({ scene, input, hud, menu }) {
     startLevel(placeIn(progress.last));
   }
 
+  // Shadows (Models with Shadows on): enemies, the boss and pickups cast; the level's floors, shelves and counters get them.
+  const shadows = createShadows(scene, {
+    casters: () => {
+      const out = [];
+      for (const e of enemies.list) if (e.root?.isEnabled()) out.push(...e.root.getChildMeshes(false));
+      const b = boss.boss;
+      if (b?.look?.root?.isEnabled()) out.push(...b.look.root.getChildMeshes(false));
+      for (const p of pickups.live) if (p.mesh) out.push(p.mesh, ...p.mesh.getChildMeshes(false));
+      return out;
+    },
+    receivers: () => lvl.built?.shadowReceivers() ?? [],
+    center: () => player.state.position,
+  });
+
   function setupLevel() {
     statsOverlay.clear();
     lvl.built?.dispose();
     const built = buildLevel(scene, level());
     lvl.built = built;
+    shadows.levelBuilt();
     lvl.flowCosts = {
       cellSize: CONFIG.level.cellSize,
       climbSpeed: CONFIG.enemies.climbSpeed,
@@ -1465,6 +1481,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.screen) return;
     hazards.tick(dt, player, enemies);
     if (run.screen) return;
+    shadows.tick(dt);
     // Scoop puddles add to grease spills (they never wipe one out; ice is still slicker).
     if (puddles.tick(dt, player)) player.state.onGrease = true;
     // A Cinnamon Swirl's sticky slow (slows never stack: the strongest wins).
@@ -1665,6 +1682,7 @@ export function createGame({ scene, input, hud, menu }) {
     scope,
     resetProgress,
     kitchenTest, // (tests: make the Models kitchen fail to build)
+    shadows, // (tests: on, generator)
     run,
     lvl,
     levels: LEVELS,

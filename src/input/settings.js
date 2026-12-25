@@ -19,6 +19,7 @@ function defaults() {
     showStats: false, // health bars and damage numbers
     graphics: 'models', // 'models' (built-in-code models) or 'simple' (plain shapes)
     showFps: false,
+    shadows: false, // shadows from the main light (only with Graphics on Models)
   };
 }
 
@@ -48,6 +49,7 @@ function load() {
       if (typeof saved.showStats === 'boolean') state.showStats = saved.showStats;
       if (GRAPHICS_MODES.includes(saved.graphics)) state.graphics = saved.graphics;
       if (typeof saved.showFps === 'boolean') state.showFps = saved.showFps;
+      if (typeof saved.shadows === 'boolean') state.shadows = saved.shadows;
     }
   } catch {
     // Corrupt or unavailable storage: fall back to defaults.
@@ -131,6 +133,16 @@ export function getShowFps() {
 
 export function setShowFps(on) {
   state.showFps = !!on;
+  save();
+}
+
+/** Shadows: on or off (off to start). They only show with Graphics on Models; Simple keeps the saved choice. */
+export function getShadows() {
+  return state.shadows;
+}
+
+export function setShadows(on) {
+  state.shadows = !!on;
   save();
 }
 
