@@ -13,7 +13,6 @@ import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.crea
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { partMesh } from '../game/looks/build.js';
 import { kitchenTextures, worldUV } from './textures.js';
-import { buildDecorations } from './decorations.js';
 
 const L = CONFIG.level;
 const HZ = CONFIG.hazards;
@@ -1090,9 +1089,6 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     }
   }
 
-  // Step 25: a theme's looks-only props (Santa's Toy Shop), merged with the rest.
-  const decorations = (CONFIG.themes[theme] ?? {}).decorations && !preview ? buildDecorations(scene, level, { merge, cellHeight, cellSize: CS }) : [];
-
   // Merge static meshes that share a material: fewer draw calls on slow devices.
   for (const [material, meshes] of toMerge) {
     const merged = Mesh.MergeMeshes(meshes, true, true);
@@ -1519,8 +1515,6 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   let time = 0;
   return {
     level,
-    /** Where the theme's looks-only props went: [{ col, row, kind, side }]. */
-    decorations,
     /** The look the kitchen was built in ('models' or 'simple'): it changes on the next level load. */
     look: models ? 'models' : 'simple',
     /** The level's meshes that can get shadows: floors, shelves, counters and walls (never glows, flames or warnings). */
