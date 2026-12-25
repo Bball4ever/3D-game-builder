@@ -194,6 +194,8 @@ export const CONFIG = {
   worlds: [
     { name: 'The Kitchen', levels: ['level1.txt', 'level2.txt', 'level3.txt'] },
     { name: 'The Walk-in Freezer', levels: ['level4.txt', 'level5.txt', 'level6.txt'] },
+    // Step 25: Santa's Toy Shop (Levels 8 and 9 come in later parts of the step).
+    { name: "Santa's Toy Shop", levels: ['level7.txt'] },
   ],
 
   // Level themes (a map's `theme:` line). Colors are 0–1 RGB.
@@ -230,7 +232,41 @@ export const CONFIG = {
         ceilingLight: [0.85, 0.95, 1],
       },
     },
+    // Step 25: Santa's Toy Shop. A night sky through the windows, warm string
+    // lights, green-and-cream play-mat tiles, and red-painted wooden toy
+    // shelves with gold trim and snowy tops.
+    christmas: {
+      sky: [0.08, 0.12, 0.28], // deep night blue
+      hemiGround: [0.45, 0.32, 0.28],
+      sun: [1, 0.86, 0.7], // warm lamplight
+      tiles: ['#f4eee6', '#2f7d46'], // play-mat checks
+      colors: {
+        cabinet: [0.62, 0.14, 0.14], // red-painted toy shelves
+        cabinetDoor: [0.72, 0.2, 0.18],
+        handle: [0.95, 0.76, 0.25], // gold knobs
+        stone: [0.95, 0.96, 0.98], // snowy counter tops
+        backsplash: [0.92, 0.9, 0.86],
+        island: [0.2, 0.45, 0.28], // evergreen
+        butcherBlock: [0.7, 0.44, 0.22],
+        shelfWood: [0.6, 0.36, 0.18],
+        box: [0.75, 0.2, 0.22], // wrapped boxes
+        wall: [0.62, 0.14, 0.14],
+        wallTrim: [0.95, 0.76, 0.25],
+        counter: [0.62, 0.14, 0.14],
+        counterTop: [0.95, 0.96, 0.98],
+        shelf: [0.62, 0.14, 0.14],
+      },
+      emissive: {
+        ceiling: [0.12, 0.14, 0.26],
+        ceilingLight: [1, 0.78, 0.45], // warm string lights
+      },
+      // Looks-only props along the walls (src/levels/decorations.js).
+      decorations: true,
+    },
   },
+  // Step 25: Christmas props. One spot in `every` wall-side floor cells gets one,
+  // at most `max` in a level. They have no colliders and stay out of walkways.
+  decorations: { every: 5, max: 48, clearance: 2, scale: 1.6 }, // scale: their size (a tree is about 2.5 m)
 
   // Checked by `npm run check-levels`.
   // Level Builder (Settings → Level Builder).
