@@ -158,7 +158,7 @@ looks:
                 ss
 ```
 
-**Slows don't stack.** The fridge, frost vents and anything else that slows you each count on their own, and only the strongest one applies.
+**Slows don't stack.** The fridge, frost vents, snow, Frosting Thrower hits and anything else that slows you or an enemy each count on their own, and only the strongest one applies.
 
 **Keys and locked doors.** A locked door (`J` red heart, `N` blue star, `Q` yellow gingerbread man) is placed like a `D` and has its cookie-cutter shape on both faces. Until you pick up the matching key (`j`, `n` or `q`, a spinning cookie cutter), it stays shut for everyone and a banner tells you which cutter to find; after that it works like a normal door, opening for you while enemies only get through while it's open. One key opens every door of its color, and keys only last for the level. If you die, keys you held at your last checkpoint stay yours; ones picked up since then go back to their spots and their doors lock again. The Keys box under the par timer shows the cutters you hold. The checker works out what you can reach one key at a time: it fails a key that's behind its own door (or behind doors whose keys you can't get), a locked door with no key of its color, a key with no door, and any trap at each key stage, such as a pit you can drop into before you have a key whose only way out is that key's door. Settings are in the `keys` section of `src/config.js`.
 
