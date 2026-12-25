@@ -10,6 +10,7 @@ import { applyKnock } from './hazards.js';
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { buildTemplates, lookMaterial, placeModel } from './looks/build.js';
 import { RECIPES } from './looks/recipes.js';
+import { recipesFor } from './looks/xmasRecipes.js';
 import { COLORS, customEnemyCfg } from './enemyRecipe.js';
 import { enemyInfo } from './enemyInfo.js';
 import { NO_SPLAT, motionState, squish, stepMotion, stepSplat } from './looks/motion.js';
@@ -588,6 +589,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (next === skin) return;
     skin = next;
     skinColors = CONFIG.themes[next]?.enemyColors ?? {};
+    // Models: the skin's recipes; the old skin's templates are thrown away (the level's are built next).
+    recipes = recipesFor(next);
+    disposeLooks();
+    failed.clear();
     const alphas = CONFIG.themes[next]?.enemyAlpha ?? {};
     for (const m of sharedMats) {
       const b = baseOf.get(m);
@@ -632,6 +637,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   lookGlass.alpha = 0.55;
   const looks = new Map(); // typeId -> [template set per color variant]
   const failed = new Set(); // types whose model wouldn't build: they use Simple
+  let recipes = RECIPES; // the models for the level's skin (Santa's Toy Shop: xmasRecipes.js)
   const forceFail = new Set(); // (tests: make a type's model fail to build)
   let lookTypes = []; // the types this level needs models for
   const splatting = []; // dying models playing their splat: { node, t, mat, tall, wide }
@@ -641,18 +647,29 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Build the model templates for these types (skipping ones already built). */
   function buildLooks(typeIds) {
     for (const id of typeIds) {
-      if (looks.has(id) || failed.has(id) || !RECIPES[id]) continue;
-      const recipe = RECIPES[id];
+      if (looks.has(id) || failed.has(id) || !recipes[id]) continue;
+      const recipe = recipes[id];
       try {
         if (forceFail.has(id)) throw new Error('forced to fail (test)');
         const variants = recipe.variants ?? [{}];
-        looks.set(id, variants.map((colors, i) => buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat, { glass: lookGlass })));
+        looks.set(id, variants.map((colors, i) => outlineSet(buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat, { glass: lookGlass }), recipe)));
       } catch (err) {
         // Fall back to the simple look for this type, and say so once.
         failed.add(id);
         console.warn(`Doughm: the ${id} model didn't build, so it uses the simple look.`, err);
       }
     }
+  }
+
+  /** A skin's pale models get a dark outline (on the templates: their instances draw it too). */
+  function outlineSet(set, recipe) {
+    if (!recipe.outline) return set;
+    for (const m of [...Object.values(set.templates), ...Object.values(set.own).map((o) => o.mesh)]) {
+      m.renderOutline = true;
+      m.outlineColor = new Color3(...recipe.outline);
+      m.outlineWidth = 0.025;
+    }
+    return set;
   }
 
   function disposeLooks() {
@@ -675,7 +692,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function customLooks(typeId, color) {
     const key = `${typeId}|${color}`;
     if (looks.has(key)) return looks.get(key);
-    const recipe = RECIPES[typeId];
+    const recipe = recipes[typeId];
     if (!recipe || failed.has(typeId)) return null;
     try {
       if (!lookTints.has(color)) {
@@ -743,7 +760,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Put an enemy's look (Models or Simple) under its motion node. */
   function dress(e) {
     const type = types[e.type];
-    if (wantModels() && RECIPES[e.type] && !failed.has(e.type)) buildLooks([e.type]);
+    if (wantModels() && recipes[e.type] && !failed.has(e.type)) buildLooks([e.type]);
     const sets = !wantModels() ? null : e.custom ? customLooks(e.type, e.custom.color) : looks.get(e.type);
     if (sets) {
       const set = sets[e.variant % sets.length];
@@ -2067,6 +2084,15 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       return skin;
     },
     // (For tests: the model templates, the splats playing, and making a type's model fail.)
-    looks: { templates: looks, splatting, forceFail, failed, recipes: RECIPES, buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, RECIPES[id], colors, lookMat, { glass: lookGlass }) },
+    looks: {
+      templates: looks,
+      splatting,
+      forceFail,
+      failed,
+      get recipes() {
+        return recipes;
+      },
+      buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, recipes[id], colors, lookMat, { glass: lookGlass }),
+    },
   };
 }
