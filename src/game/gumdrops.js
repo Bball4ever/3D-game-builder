@@ -1,3 +1,6 @@
+import { CONFIG } from '../config.js';
+// The look is built at the normal size; an edited size (number editor) scales it.
+const NORMAL_SIZE = CONFIG.guns.gumdrop.size;
 import { GUM_COLORS } from './effectLooks.js';
 
 /**
@@ -29,7 +32,7 @@ export function createGumdrops(looks, { wallHit, bodyHit, alive, triggered, onPo
     if (g.mesh) looks[`shot_${g.color}${g.lit ? 'Lit' : ''}`].give(g.mesh);
     g.lit = lit;
     g.mesh = looks[`shot_${g.color}${lit ? 'Lit' : ''}`].take();
-    g.mesh.scaling.setAll(1);
+    g.mesh.scaling.setAll(g.stats.size / NORMAL_SIZE);
     place(g);
   }
 

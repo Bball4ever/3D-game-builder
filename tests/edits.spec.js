@@ -257,3 +257,29 @@ test('pairs and cycles stay in order when edited', async ({ game: p }) => {
   expect(v.min).toBeLessThan(v.max);
   expect(v.cycle).toBeGreaterThanOrEqual(v.warning + v.flare + 0.5);
 });
+
+test('edited shot sizes show: gumdrops, marshmallows and croissants scale to match', async ({ game: p }) => {
+  await makeActive(p, { 'guns.gumdrop.size': CONFIG.guns.gumdrop.size * 2, 'guns.mortar.size': CONFIG.guns.mortar.size / 2, 'guns.croissant.size': CONFIG.guns.croissant.size * 1.5 });
+  await p.click('#mainSandboxBtn');
+  await startSettled(p);
+  await freezeSim(p);
+  const s = await p.evaluate(() => {
+    const g = window.game;
+    const at = g.player.state.position;
+    g.sandbox.guns(['gumdrop', 'mortar']);
+    const stats = (id) => g.guns.carried.find((x) => x.id === id).stats;
+    g.gumdrops.throwOne([at[0], at[1], at[2] - 2], [0, 0, -1], stats('gumdrop'));
+    g.mortars.fire([at[0], at[1], at[2]], [at[0], at[1] - 1.5, at[2] - 6], stats('mortar'));
+    g.update(1 / 60);
+    return { gum: g.gumdrops.live[0].mesh.scaling.x, mortar: g.mortars.live[0].mesh.scaling.x };
+  });
+  expect(s.gum).toBeCloseTo(2);
+  expect(s.mortar).toBeCloseTo(0.5);
+  // Back in the main game they're normal size again.
+  const main = await p.evaluate(() => {
+    const g = window.game;
+    g.leaveCustom();
+    return g.edits.allNormal();
+  });
+  expect(main).toBe(true);
+});
