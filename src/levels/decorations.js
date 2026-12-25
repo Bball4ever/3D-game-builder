@@ -1,6 +1,6 @@
 // Step 25: Christmas props for a theme with `decorations: true` (Santa's
-// Bakery). Presents, candy canes, little trees with lights, and stockings on
-// the walls. They're looks only: no colliders, never pickable, and merged into
+// Toy Shop). Presents, toy soldiers, little trees with lights, and stacks of
+// toy blocks. They're looks only: no colliders, never pickable, and merged into
 // the level's per-material meshes, so they cost a few draw calls in all.
 //
 // Where they go: floor cells on the main floor that touch a wall, picked by a
@@ -13,7 +13,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CONFIG } from '../config.js';
 
-const KINDS = ['present', 'candyCane', 'tree', 'present', 'stocking'];
+const KINDS = ['present', 'soldier', 'tree', 'present', 'blocks'];
 /** Cells next to which nothing is placed (you walk through, climb or open them). */
 const KEEP_CLEAR = new Set(['door', 'ladder', 'ramp', 'stairs', 'toaster', 'secret', 'mixer', 'cooker']);
 const SIDES = [
@@ -40,6 +40,9 @@ function materials(scene) {
     white: mat('white', [0.97, 0.96, 0.94]),
     trunk: mat('trunk', [0.42, 0.26, 0.14]),
     lights: mat('lights', [1, 0.85, 0.4], [0.95, 0.75, 0.35]),
+    blue: mat('blue', [0.16, 0.3, 0.72]),
+    black: mat('black', [0.08, 0.08, 0.1]),
+    face: mat('face', [0.96, 0.8, 0.66]),
   };
   byScene.set(scene, M);
   scene.onDisposeObservable.addOnce(() => byScene.delete(scene));
@@ -100,13 +103,21 @@ export function buildDecorations(scene, level, { merge, cellHeight, cellSize }) 
       add(MeshBuilder.CreateBox(n, { width: w, height: w * 0.8, depth: w }, scene), (s.col + s.row) % 2 ? M.red : M.green, x, y + w * 0.4, z);
       add(MeshBuilder.CreateBox(`${n}_ribbon`, { width: w + 0.02, height: w * 0.82, depth: 0.08 }, scene), M.gold, x, y + w * 0.4, z);
       add(MeshBuilder.CreateBox(`${n}_ribbon2`, { width: 0.08, height: w * 0.82, depth: w + 0.02 }, scene), M.gold, x, y + w * 0.4, z);
-    } else if (s.kind === 'candyCane') {
-      for (let i = 0; i < 5; i++) {
-        add(MeshBuilder.CreateCylinder(`${n}_${i}`, { diameter: 0.14, height: 0.24, tessellation: 8 }, scene), i % 2 ? M.white : M.red, x, y + 0.12 + i * 0.24, z);
+    } else if (s.kind === 'soldier') {
+      // A wooden toy soldier: blue legs, red jacket with a gold belt, a face and a tall black hat.
+      for (const side of [-1, 1]) add(MeshBuilder.CreateCylinder(`${n}_leg${side}`, { diameter: 0.12, height: 0.42, tessellation: 8 }, scene), M.blue, x + side * 0.08, y + 0.21, z);
+      add(MeshBuilder.CreateCylinder(`${n}_body`, { diameter: 0.32, height: 0.42, tessellation: 10 }, scene), M.red, x, y + 0.63, z);
+      add(MeshBuilder.CreateCylinder(`${n}_belt`, { diameter: 0.33, height: 0.06, tessellation: 10 }, scene), M.gold, x, y + 0.48, z);
+      add(MeshBuilder.CreateSphere(`${n}_head`, { diameter: 0.24, segments: 6 }, scene), M.face, x, y + 0.96, z);
+      add(MeshBuilder.CreateCylinder(`${n}_hat`, { diameter: 0.24, height: 0.3, tessellation: 10 }, scene), M.black, x, y + 1.18, z);
+    } else if (s.kind === 'blocks') {
+      // A little stack of wooden toy blocks, each turned a bit.
+      const mats = [M.red, M.blue, M.green, M.gold];
+      for (let i = 0; i < 3; i++) {
+        const b = MeshBuilder.CreateBox(`${n}_${i}`, { size: 0.36 - i * 0.04 }, scene);
+        b.rotation.y = ((s.col * 7 + s.row * 3 + i * 5) % 9) * 0.17;
+        add(b, mats[(s.col + s.row + i) % 4], x, y + 0.18 + i * 0.34, z);
       }
-      const hook = MeshBuilder.CreateTorus(`${n}_hook`, { diameter: 0.3, thickness: 0.12, tessellation: 12 }, scene);
-      hook.rotation.x = Math.PI / 2;
-      add(hook, M.red, x + 0.15, y + 1.2, z);
     } else if (s.kind === 'tree') {
       add(MeshBuilder.CreateCylinder(`${n}_trunk`, { diameter: 0.18, height: 0.3, tessellation: 8 }, scene), M.trunk, x, y + 0.15, z);
       add(MeshBuilder.CreateCylinder(`${n}_low`, { diameterTop: 0.3, diameterBottom: 0.95, height: 0.7, tessellation: 10 }, scene), M.green, x, y + 0.6, z);
@@ -117,17 +128,6 @@ export function buildDecorations(scene, level, { merge, cellHeight, cellSize }) 
         add(MeshBuilder.CreateSphere(`${n}_light${i}`, { diameter: 0.09, segments: 4 }, scene), M.lights, x + Math.cos(a) * rr, y + (i % 2 ? 0.55 : 1.05), z + Math.sin(a) * rr);
       }
       add(MeshBuilder.CreateSphere(`${n}_star`, { diameter: 0.18, segments: 4 }, scene), M.gold, x, y + 1.5, z);
-    } else {
-      // A stocking hung on the wall, 2 m up.
-      const wx = (s.col + 0.5) * cellSize + s.side[1] * (cellSize * 0.5 - 0.08);
-      const wz = -(s.row + 0.5) * cellSize - s.side[0] * (cellSize * 0.5 - 0.08);
-      const hang = (mesh, mat, py) => {
-        mesh.position.set(wx, py, wz);
-        mesh.scaling.scaleInPlace(k);
-        merge(mesh, mat);
-      };
-      hang(MeshBuilder.CreateBox(`${n}_leg`, { width: 0.3, height: 0.55, depth: 0.12 }, scene), M.red, y + 2.5);
-      hang(MeshBuilder.CreateBox(`${n}_cuff`, { width: 0.34, height: 0.14, depth: 0.14 }, scene), M.white, y + 2.5 + 0.32 * k);
     }
   }
   return spots;

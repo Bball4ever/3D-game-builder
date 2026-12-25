@@ -42,7 +42,7 @@
 //      life, plus coins and a free upgrade you can take once ever (main levels only).
 // par: seconds to beat for bonus coins, e.g. 'par: 150, bonus 10'. Every map needs one.
 // doors: optional, custom levels only, e.g. 'doors: open 4, close 3' (meters, seconds).
-// theme: optional, 'theme: freezer' for the freezer look, 'theme: christmas' for Santa's Bakery (kitchen is the default).
+// theme: optional, 'theme: freezer' for the freezer look, 'theme: christmas' for Santa's Toy Shop (kitchen is the default).
 // secret: optional, gives a secret wall a switch too (a bottle cap to step on; column,row from 1),
 //   e.g. 'secret 2: switch 12,5'.
 // heights: an optional second grid after the map, the same size. Each digit is how high that
@@ -59,7 +59,7 @@
 //   @ % & + ? ^ ~ !  custom enemies (made in the Enemy Workshop; custom levels only). Each one used needs
 //      a line above the map saying what it is, like 'enemy @: Spicy Loaf; base staleLoaf; color red; health 300'.
 
-name: The Gingerbread Street
+name: The Dollhouse Street
 par: 200, bonus 30
 theme: christmas
 
