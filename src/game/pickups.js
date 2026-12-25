@@ -8,7 +8,7 @@ import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.crea
 import { makeCutter } from './cutters.js';
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { partMesh, paint } from './looks/build.js';
-import { PICKUP_RECIPES, PICKUP_MATS } from './looks/pickupRecipes.js';
+import { PICKUP_RECIPES, PICKUP_MATS, XMAS_PICKUP_RECIPES, XMAS_PICKUP_MATS } from './looks/pickupRecipes.js';
 
 const HALF = [0.2, 0.2, 0.2]; // pickup collision box, for bouncing off the level
 const GRAVITY = 20;
@@ -155,7 +155,10 @@ export function createPickups(scene) {
   // Each kind's recipe is merged into one hidden template mesh per glow
   // material; a pickup is an instance of each (its parts hang off the first).
   const mats = { gold, frosting, tin, lid, cherry, stem, ribbon, wrap };
-  for (const [name, [d, e]] of Object.entries(PICKUP_MATS)) {
+  // The simple look's colors, so a skin can tint them and the kitchen get them back.
+  const simpleMats = Object.values(mats);
+  const baseColors = new Map(simpleMats.map((m) => [m, [m.diffuseColor.asArray(), m.emissiveColor.asArray()]]));
+  for (const [name, [d, e]] of Object.entries({ ...PICKUP_MATS, ...XMAS_PICKUP_MATS })) {
     const m = new StandardMaterial(`pickup_${name}`, scene);
     m.diffuseColor = new Color3(...d);
     m.emissiveColor = new Color3(...e);
@@ -170,11 +173,13 @@ export function createPickups(scene) {
   keyEdge.specularColor = new Color3(1, 1, 1);
   keyEdge.backFaceCulling = false;
 
+  let skin = 'kitchen'; // the world skin pickups wear (Santa's Toy Shop: 'christmas')
+  let recipes = PICKUP_RECIPES;
   const templates = {}; // kind -> its template meshes
   const failed = new Set(); // kinds whose model wouldn't build: they use the simple look
   const forceFail = new Set(); // (tests: make a kind's model fail to build)
   function buildTemplates(kind) {
-    const r = PICKUP_RECIPES[kind];
+    const r = recipes[kind];
     const groups = new Map();
     const made = [];
     try {
@@ -218,6 +223,15 @@ export function createPickups(scene) {
       edge.position.z = z;
       edge.parent = body;
     }
+    if (skin === 'christmas') {
+      // Santa's Toy Shop: an ornament key, with a gold hanging loop on top.
+      const loop = MeshBuilder.CreateTorus(`key_${color}`, { diameter: size * 0.25, thickness: 0.03, tessellation: 10 }, scene);
+      loop.rotation.x = Math.PI / 2;
+      loop.position.y = size * 0.55;
+      loop.material = gold;
+      loop.isPickable = false;
+      loop.parent = body;
+    }
     return body;
   }
   const isKey = (kind) => kind.startsWith('key_');
@@ -227,7 +241,7 @@ export function createPickups(scene) {
       if (forceFail.has(kind) || failed.has(kind)) return failed.add(kind), null;
       return makeKeyModel(kind.slice(4));
     }
-    if (!PICKUP_RECIPES[kind] || failed.has(kind)) return null;
+    if (!recipes[kind] || failed.has(kind)) return null;
     if (!templates[kind]) buildTemplates(kind);
     const t = templates[kind];
     if (!t) return null;
@@ -247,7 +261,7 @@ export function createPickups(scene) {
   /** Build every Models template up front (so pickups appearing later don't add meshes). */
   function warm() {
     if (!wantModels()) return;
-    for (const kind of Object.keys(PICKUP_RECIPES)) if (!templates[kind] && !failed.has(kind)) buildTemplates(kind);
+    for (const kind of Object.keys(recipes)) if (!templates[kind] && !failed.has(kind)) buildTemplates(kind);
   }
   warm();
 
@@ -366,6 +380,46 @@ export function createPickups(scene) {
     while (live.length) free(live.length - 1);
   }
 
+  /**
+   * Wear a level's world skin (Santa's Toy Shop: chocolate coins, gingerbread
+   * cookies, stockings, bauble bombs, present stacks, ornament keys). Same
+   * sizes and collect ranges. The old skin's models are thrown away, and any
+   * live pickup swaps its mesh on the spot.
+   */
+  function setTheme(theme) {
+    const next = CONFIG.themes[theme]?.skinned ? theme : 'kitchen';
+    if (next === skin) return;
+    skin = next;
+    recipes = next === 'christmas' ? XMAS_PICKUP_RECIPES : PICKUP_RECIPES;
+    const tint = CONFIG.themes[next]?.pickupColors ?? {};
+    for (const m of simpleMats) {
+      const [d, e] = tint[m.name] ?? baseColors.get(m);
+      m.diffuseColor.set(...d);
+      m.emissiveColor.set(...e);
+    }
+    for (const p of live) {
+      if (p.look !== 'models') continue;
+      p.mesh.dispose();
+      p.mesh = null;
+    }
+    for (const pool of Object.values(pools.models)) while (pool.length) pool.pop().dispose();
+    for (const kind of Object.keys(templates)) {
+      for (const m of templates[kind]) m.dispose();
+      delete templates[kind];
+    }
+    failed.clear();
+    warm();
+    for (const p of live) {
+      if (p.mesh) continue;
+      const [mesh, look] = take(p.kind);
+      p.mesh = mesh;
+      p.look = look;
+      mesh.isPickable = false;
+      mesh.setEnabled(true);
+      place(p);
+    }
+  }
+
   return {
     live,
     spawn,
@@ -375,6 +429,11 @@ export function createPickups(scene) {
       colliders = c;
     },
     restyle,
+    setTheme,
+    /** The skin pickups wear now (for tests). */
+    get skin() {
+      return skin;
+    },
     /** The Models look's parts (for tests). */
     looks: { templates, failed, forceFail, pools },
     stopListening,

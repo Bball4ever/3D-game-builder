@@ -46,11 +46,16 @@ const GLOW = { spark: 1, zap: 1, flame: 0.9, gumRedLit: 1, gumGreenLit: 1, gumYe
 
 function mat(scene, name, color, glow = 0.35) {
   const m = new StandardMaterial(`fx_${name}`, scene);
-  m.diffuseColor = new Color3(...color);
-  m.emissiveColor = new Color3(...color.map((c) => c * glow));
+  tint(m, color, glow);
   m.specularColor = new Color3(0.1, 0.1, 0.1);
   m.zOffset = -2; // draw splats over the surface they lie on
   return m;
+}
+
+/** Color a look's material (its glow follows its color). */
+function tint(m, color, glow = 0.35) {
+  m.diffuseColor = new Color3(...color);
+  m.emissiveColor = new Color3(...color.map((c) => c * glow));
 }
 
 /**
@@ -186,6 +191,17 @@ export function createLooks(scene) {
   add('bit_marsh', MeshBuilder.CreateSphere('s', { diameter: 0.3, segments: 5 }, scene), 'marsh');
   add('bit_butter', MeshBuilder.CreateBox('s', { width: 0.14, height: 0.05, depth: 0.1 }, scene), 'butter');
   for (const c of SPRINKLE_COLORS) add(`bit_${c}`, MeshBuilder.CreateBox('s', { width: 0.05, height: 0.05, depth: 0.2 }, scene), c);
+
+  // A world skin recolors the looks (Santa's Toy Shop: snow puffs, pine
+  // needles, glitter...): `fxColors` in the theme. Same shapes, so nothing
+  // new is built. (Not enumerable: code walks the pools by name.)
+  Object.defineProperty(pools, 'setSkin', {
+    value(theme) {
+      const colors = CONFIG.themes[theme]?.skinned ? CONFIG.themes[theme].fxColors ?? {} : {};
+      for (const [name, m] of Object.entries(mats)) tint(m, colors[name] ?? COLORS[name], GLOW[name]);
+    },
+  });
+  Object.defineProperty(pools, 'colorOf', { value: (name) => mats[name]?.diffuseColor.asArray() }); // (tests)
 
   return pools;
 }
