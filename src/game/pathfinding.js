@@ -57,6 +57,7 @@ export function createFlowField(nav, { climbs = {}, speed = 3, wait = [4, 10] } 
   const beltSpeed = Math.min(beltPush, 0.5 * speed);
   function groundWalkTime(c, r, nc, nr) {
     if (r >= rows || nr >= rows) return walkTime;
+    if (!(speed > 0)) return walkTime; // a still enemy (speed 0): Infinity, never NaN (NaN would break the search)
     const len = Math.hypot(nc - c, nr - r) || 1;
     let t = 0;
     for (const [cc, rr] of [[c, r], [nc, nr]]) {
