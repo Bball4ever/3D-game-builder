@@ -4,10 +4,69 @@ import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.crea
 import { CONFIG } from '../../config.js';
 import { raycast } from '../../physics/collision.js';
 import { bossMat } from './bossMat.js';
+import { buildBossModel, bossFace } from './bossModel.js';
+import { lookMaterial } from '../looks/build.js';
+import { getGraphics } from '../../input/settings.js';
 
 const F = CONFIG.fruitcake;
 const MIST_PUFFS = 6;
 const GRAVITY = 20; // m/s² for the thrown chunks (just how the arc looks)
+const [FW, FH] = F.size;
+
+// The Models look: a fruitcake block with candied fruit, an icing top with
+// icicle drips, a frosty blue tint and angry eyes. The icing, drips and eyes
+// stay on the boss's own glowing materials, so phase 2 still lights them up.
+const FRUIT = [
+  [0.5, 0.25, 0.58], [-0.4, 0.45, 0.58], [0.3, 0.12, 0.58], // (in front: clear of its face) [-0.2, 0.2, -0.58], [0.35, 0.5, -0.58],
+  [0.48, 0.3, 0.1], [0.48, 0.55, -0.3], [-0.48, 0.35, 0.25], [-0.48, 0.6, -0.15], [0.48, 0.15, -0.45],
+];
+const FRUIT_SLOTS = ['cherry', 'green', 'orange'];
+const DRIPS = Array.from({ length: 10 }, (_, k) => {
+  const side = k % 4;
+  const t = (Math.floor(k / 4) + 0.5) / 3 - 0.5;
+  const x = side < 2 ? (side ? 1 : -1) * FW * 0.5 : t * FW * 0.9;
+  const z = side < 2 ? t * FW * 1.1 : (side === 2 ? 1 : -1) * FW * 0.6;
+  return [x, z, 0.4 + (k % 3) * 0.2];
+});
+const MODEL = {
+  colors: {
+    cake: [0.3, 0.17, 0.12],
+    crumb: [0.42, 0.26, 0.17],
+    frost: [0.72, 0.86, 0.98],
+    cherry: [0.85, 0.12, 0.15],
+    green: [0.25, 0.75, 0.25],
+    orange: [1, 0.65, 0.1],
+    brow: [0.12, 0.2, 0.36],
+    mouth: [0.1, 0.12, 0.25],
+  },
+  nodes: { arm: { pos: [FW * 0.55, FH * 0.5, 0.4] } },
+  parts: [
+    // A big dark block of fruitcake (the same size as the simple look)...
+    { shape: 'box', size: [FW * 0.95, FH * 0.72, FW * 1.15], pos: [0, FH * 0.36, 0], slot: 'cake' },
+    // ...with crumbly edges and a frosty blue tint creeping up its sides...
+    ...[1, -1].map((side) => ({ shape: 'box', size: [0.06, FH * 0.3, FW * 1.1], pos: [side * FW * 0.48, FH * 0.15, 0], slot: 'frost' })),
+    ...[1, -1].map((side) => ({ shape: 'box', size: [FW * 0.9, FH * 0.3, 0.06], pos: [0, FH * 0.15, side * FW * 0.58], slot: 'frost' })),
+    ...[
+      [0.48, 0.42, 0.3],
+      [-0.48, 0.2, -0.35],
+      [0.48, 0.12, -0.15],
+    ].map(([x, y, z]) => ({ shape: 'sphere', size: [0.12, 0.3, 0.3], pos: [x * FW, y * FH, z * FW], slot: 'crumb', tess: 6 })),
+    // ...studded with candied fruit on every side...
+    ...FRUIT.map(([x, y, z], i) => ({ shape: 'box', size: [0.42, 0.42, 0.42], pos: [x * FW * 0.98, y * FH, z * FW * 1.17], rot: [(i + 1) * 0.7, (i + 1) * 1.1, 0], slot: FRUIT_SLOTS[i % 3] })),
+    // ...a thick frozen icing top that runs over the edges...
+    { shape: 'box', size: [FW * 1.02, FH * 0.16, FW * 1.22], pos: [0, FH * 0.78, 0], mat: 'icing' },
+    ...DRIPS.map(([x, z]) => ({ shape: 'sphere', size: [0.42, 0.36, 0.42], pos: [x, FH * 0.7, z], mat: 'icing', tess: 8 })),
+    // ...dripping icicles (each its own mesh: phase 2 makes them longer).
+    ...DRIPS.map(([x, z, len]) => ({ shape: 'cylinder', size: [0, len, 0.26], pos: [x, FH * 0.68 - len / 2, z], mat: 'ice', alone: 'drips', tess: 6 })),
+    // Angry icy eyes and a frown.
+    ...[-0.62, 0.62].map((x) => ({ shape: 'sphere', size: [0.52, 0.46, 0.2], pos: [x, FH * 0.55, FW * 0.58], mat: 'eye', tess: 10 })),
+    ...bossFace({ at: [0, FH * 0.55, FW * 0.585], s: 1.0 }),
+    // The arm it throws with: a chunk of cake that pulls back and up.
+    { shape: 'box', size: [0.9, 0.9, 1.3], slot: 'cake', node: 'arm' },
+    { shape: 'box', size: [0.3, 0.3, 0.3], pos: [0.3, 0.3, 0.55], rot: [0.5, 0.6, 0], slot: 'cherry', node: 'arm' },
+    { shape: 'box', size: [0.94, 0.14, 1.34], pos: [0, 0.45, 0], slot: 'frost', node: 'arm' },
+  ],
+};
 
 /**
  * The Frozen Fruitcake ('K'), World 2's boss. Heavy and slow. Every attack
@@ -39,6 +98,7 @@ export function createFruitcake(scene, core) {
     patch: bossMat(scene, 'cakePatch', [0.2, 0.55, 0.95], [0.05, 0.3, 0.7]),
     mist: bossMat(scene, 'cakeMist', [0.9, 0.96, 1], [0.5, 0.6, 0.7]),
   };
+  M.look = lookMaterial(scene); // the Models look's colors are baked in under this
   M.marker.alpha = 0.7;
   M.ring.alpha = 0.85;
   M.patch.alpha = 0.8;
@@ -63,7 +123,44 @@ export function createFruitcake(scene, core) {
   const patches = []; // { x, y, z, life, mesh }
   let ring = null; // the slam's warning ring
 
+  /** The look for the Graphics setting: Models, or the simple shapes if Simple (or a model fails). */
   function buildLook() {
+    if (getGraphics() === 'models') {
+      try {
+        return buildModel();
+      } catch (err) {
+        console.warn("Doughm: the Frozen Fruitcake's model didn't build, so it uses the simple look.", err);
+      }
+    }
+    return buildSimple();
+  }
+
+  function addMist() {
+    const mist = [];
+    for (let k = 0; k < MIST_PUFFS; k++) {
+      const s = mistSrc.createInstance('cakeMist');
+      s.isPickable = false;
+      mist.push({ mesh: s, t: k / MIST_PUFFS });
+    }
+    return mist;
+  }
+
+  function buildModel() {
+    const root = new TransformNode('frozenFruitcake', scene);
+    const body = new TransformNode('fruitcakeBody', scene);
+    body.parent = root;
+    let made;
+    try {
+      made = buildBossModel(scene, 'fruitcake', MODEL, body, M);
+    } catch (err) {
+      root.dispose();
+      throw err;
+    }
+    const mist = addMist();
+    return { look: 'models', root, body, arm: made.nodes.arm, drips: made.alone.drips, mist, meshes: made.meshes, dispose: () => mist.forEach((s) => s.mesh.dispose()) };
+  }
+
+  function buildSimple() {
     const root = new TransformNode('frozenFruitcake', scene);
     const [w, h] = F.size;
     const body = new TransformNode('fruitcakeBody', scene);
@@ -110,13 +207,8 @@ export function createFruitcake(scene, core) {
     // The arm it throws with: a chunk of cake that pulls back and up.
     const arm = add(MeshBuilder.CreateBox('fruitcakeArm', { width: 0.9, height: 0.9, depth: 1.3 }, scene), M.cake);
     arm.position.set(w * 0.55, h * 0.5, 0.4);
-    const mist = [];
-    for (let k = 0; k < MIST_PUFFS; k++) {
-      const s = mistSrc.createInstance('cakeMist');
-      s.isPickable = false;
-      mist.push({ mesh: s, t: k / MIST_PUFFS });
-    }
-    return { root, body, arm, drips, mist, meshes, dispose: () => mist.forEach((s) => s.mesh.dispose()) };
+    const mist = addMist();
+    return { look: 'simple', root, body, arm, drips, mist, meshes, dispose: () => mist.forEach((s) => s.mesh.dispose()) };
   }
 
   function clearShots() {

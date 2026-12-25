@@ -101,6 +101,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 20 (2b): the gun bench (`npm run gun-bench`: all 12 guns, 9 setups, unupgraded and fully upgraded, with `goals.js` to check the retune goals) and the retune, which meets every goal: the Croissant (22 a hit, slower catch, +5% throw speed a level) is no better than 3rd in crowds and the long fight and below the median gun on bosses; the Sniper, Cookie Cutter and Mortar win their own setups but not close fights; the Chili is stronger and the Whisk and Shotgun a little weaker. Part 3 (pick any 2 guns) is next.
 - Step 20 part 3: pick any 2 guns at each level start (kept through deaths), the rolling pin smack (always ready, with its own upgrade) and the new ammo rules; then the retune: the gun bench and fight bot carry 2 guns and smack like a person, and with no number changes every goal is met (each gun with the pistol still meets part 2's goals, no pair is fastest in more than 2 of 6 setups, smack only is never best, and Levels 1 to 6 stay within 30% of before).
 - Step 20-1: ladder controls: grab a ladder only from the floor at its foot, forward climbs up and back climbs down (slows slow it), no key holds you still, side keys do nothing, step off the top the way you face, back at the foot walks off, and a jump or dash lets go (pointing at the ladder you just drop; a dash always uses your air dash). Guns and the smack work on a ladder; melee enemies and shockwaves still reach you low on one, and enemies and bosses see your eyes peeking over an edge. The level checker counts jumping off a ladder across a gap (up to 1.43 m over its top), and the bots hold forward while climbing.
+- Step 22 part 1: a Graphics setting (Models, the default, or Simple) and a Show FPS counter; every enemy and both bosses are built from simple shapes in code with cartoon eyes, angry brows and a frown, merged into instanced meshes (Level 6's enemies need about a sixth as many draw calls as Simple), with hops, squishes, a stretch during each existing warning and a splat on death; looks only (hit boxes and attacks don't change), and switching looks keeps every warning going.
 
 ## Steps
 
@@ -347,7 +348,7 @@ Rules for all parts:
 - Add an FPS counter I can turn on in Settings. The try this checklist for each part has me check the FPS on the biggest levels on my Chromebook.
 - Use instances for repeated models and keep everything Chromebook friendly.
 
-### Step 22 part 1: Enemies and bosses
+### Step 22 part 1: Enemies and bosses (done)
 - First, make a list of every enemy and boss and how its shape will be built, like a burnt looking loaf for the Burnt Loaf or a frosty cake for the Frozen Fruitcake. Show me the list in the plan, and a screenshot of each one in the checks.
 - Every enemy gets cartoon eyes and an angry mouth, made in code.
 - Movement is squash, stretch and bounce done in code: hops when they walk, a squish when they get hit, a wind up before attacks, and a splat when they die. No real animations.

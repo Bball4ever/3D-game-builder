@@ -573,6 +573,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   // Models: each type's templates (built from its recipe), made at level load
   // for the types in the level. Simple: the plain shapes in makeTypes.
   const lookMat = lookMaterial(scene);
+  const lookGlass = lookMaterial(scene); // the Sourdough jar's see-through glass
+  lookGlass.name = 'lookGlass';
+  lookGlass.diffuseColor.set(0.85, 0.9, 0.92);
+  lookGlass.alpha = 0.55;
   const looks = new Map(); // typeId -> [template set per color variant]
   const failed = new Set(); // types whose model wouldn't build: they use Simple
   const forceFail = new Set(); // (tests: make a type's model fail to build)
@@ -589,7 +593,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       try {
         if (forceFail.has(id)) throw new Error('forced to fail (test)');
         const variants = recipe.variants ?? [{}];
-        looks.set(id, variants.map((colors, i) => buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat)));
+        looks.set(id, variants.map((colors, i) => buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat, { glass: lookGlass })));
       } catch (err) {
         // Fall back to the simple look for this type, and say so once.
         failed.add(id);
@@ -628,6 +632,11 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       e.body = made.body;
       e.tints = made.tints;
       e.ownMat = made.ownMat;
+      if (made.owns.ownCrack) {
+        // The Fortune Cookie's crack: its own material, dark until it cracks.
+        e.crack = made.owns.ownCrack.mesh;
+        e.crackMat = made.owns.ownCrack.mat;
+      }
       e.face = set.face;
       e.hat = set.hat;
       e.look = 'models';
@@ -659,6 +668,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     for (const child of e.motion.getChildren()) child.dispose();
     e.ownMat?.dispose();
     e.ownMat = null;
+    e.crackMat?.dispose();
+    e.crackMat = null;
     dress(e);
     for (const [k, v] of Object.entries(pose)) {
       if (!e[k]?.position) continue;
@@ -1485,6 +1496,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const canMake = e.doughs.length < cfg.maxAlive && e.made < cfg.maxTotal;
     e.lid.rotation.z = 0;
     e.lid.position.y = cfg.size[1] * 0.86;
+    e.rattling = false;
     if (!canMake || c.dist > cfg.range) {
       // Waits with the warning still ahead: the next dough always rattles first.
       e.spawnTimer = Math.max(e.spawnTimer, cfg.rattleTime);
@@ -1492,6 +1504,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     e.spawnTimer -= c.dt;
     if (e.spawnTimer <= cfg.rattleTime) {
+      e.rattling = true; // (the Models look stretches during it too)
       e.lid.rotation.z = Math.sin(e.spawnTimer * 50) * 0.12;
       e.lid.position.y = cfg.size[1] * 0.86 + Math.abs(Math.sin(e.spawnTimer * 37)) * 0.08;
     }
@@ -1911,6 +1924,6 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     prepareLooks,
     restyle,
     // (For tests: the model templates, the splats playing, and making a type's model fail.)
-    looks: { templates: looks, splatting, forceFail, failed, recipes: RECIPES, buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, RECIPES[id], colors, lookMat) },
+    looks: { templates: looks, splatting, forceFail, failed, recipes: RECIPES, buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, RECIPES[id], colors, lookMat, { glass: lookGlass }) },
   };
 }
