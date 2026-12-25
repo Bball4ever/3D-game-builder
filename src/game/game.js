@@ -644,7 +644,7 @@ export function createGame({ scene, input, hud, menu }) {
     }
     statsWereOn = true;
     const targets = enemies.list.map((e) => {
-      const info = (e.statsInfo ??= enemyInfo(e.type, level()?.theme)); // (in the level's skin: "Coal Lump")
+      const info = (e.statsInfo ??= enemyInfo(e.type));
       return { ref: e, pos: e.pos, half: e.half, health: e.health, maxHealth: e.cfg.health, name: info.name, attack: info.attack, alive: !e.dead };
     });
     const b = boss.boss;
@@ -1062,7 +1062,6 @@ export function createGame({ scene, input, hud, menu }) {
     // The level's world skin (Santa's Toy Shop) for pickups, effects, puddles and the HUD icons.
     const theme = level().theme;
     pickups.setTheme(theme);
-    enemies.setTheme(theme);
     looks.setSkin(theme);
     puddles.setTheme(theme);
     document.body.classList.toggle('skin-christmas', theme === 'christmas' && !!CONFIG.themes.christmas?.skinned);
