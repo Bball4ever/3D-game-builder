@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
 import { createPlayer } from '../player/playerController.js';
 import { raycast, raycastBox, raycastHit } from '../physics/collision.js';
-import { LEVELS, WORLDS, worldOf } from '../levels/index.js';
+import { LEVELS, SANDBOX_LEVEL, WORLDS, worldOf } from '../levels/index.js';
 import { buildLevel, cellCenter } from '../levels/buildLevel.js';
 import { ENEMY_TYPES, KEY_COLORS } from '../levels/parseLevel.js';
 import { createFlowField, createFlowFields } from './pathfinding.js';
@@ -30,6 +30,7 @@ import { addCoins, getCoins, resetCoins } from './wallet.js';
 import { loadProgress, newProgress, saveProgress } from './progress.js';
 import { claimSecret, enterWorld, freeUpgrade, freeUpgradeItems, getBombs, getLoadout, playerStats, resetShop, secretClaimed, setBombs, smackStats } from './shop.js';
 import { getBinding, getScopeMode, getShowStats } from '../input/settings.js';
+import { bindingLabel } from '../input/actions.js';
 import { createStatsOverlay } from '../ui/stats.js';
 import { enemyInfo } from './enemyInfo.js';
 import { kitchenTest } from '../levels/textures.js';
@@ -102,7 +103,8 @@ export function createGame({ scene, input, hud, menu }) {
   // Per-level state
   const lvl = {
     index: 0,
-    custom: null, // { level, source: 'mine' | 'zane', id } while playing a custom level
+    custom: null, // { level, source: 'mine' | 'zane' | 'sandbox', id } while playing a custom level
+    sandbox: null, // { cantDie } while in the Sandbox (its test kitchen runs as a custom level)
     built: null,
     flow: null,
     hasRecipe: false,
@@ -695,6 +697,11 @@ export function createGame({ scene, input, hud, menu }) {
   /** Hurt the player. Armor takes its share first, until it runs out. */
   function damagePlayer(amount, from = null) {
     if (run.screen) return;
+    if (lvl.sandbox?.cantDie) {
+      hud.hurt(from); // Can't die (Sandbox): you see the hit, your health stays full
+      run.health = run.maxHealth;
+      return;
+    }
     const absorbed = Math.min(run.armor, amount * CONFIG.armor.absorb);
     run.armor -= absorbed;
     run.health = Math.max(0, run.health - (amount - absorbed));
@@ -702,7 +709,7 @@ export function createGame({ scene, input, hud, menu }) {
     if (run.health === 0) {
       run.screen = 'dead';
       guns.setVisible(false);
-      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), custom: Boolean(lvl.custom), coins: paysCoins() });
+      menu.showDeath({ levelName: level().name, levelCoins: lvl.coins, totalCoins: getCoins(), custom: Boolean(lvl.custom), coins: paysCoins(), sandbox: !!lvl.sandbox });
       if (document.pointerLockElement) document.exitPointerLock();
     }
   }
@@ -820,7 +827,7 @@ export function createGame({ scene, input, hud, menu }) {
     burns.clear();
     splats.clear();
     particles.clear();
-    guns.equip(lvl.loadout);
+    guns.equip(lvl.loadout, { upgrades: !lvl.sandbox }); // Sandbox guns have no upgrades
     lvl.ammoRegrow.clear(); // every map ammo is back (placeThings), so no timer may add a second one
     smack.wait = smack.hitIn = 0;
     unscope();
@@ -855,6 +862,7 @@ export function createGame({ scene, input, hud, menu }) {
   /** Load level `index` fresh: no recipe, no checkpoints, everyone alive. */
   function startLevel(index) {
     lvl.custom = null;
+    lvl.sandbox = null; // leaving the Sandbox resets Can't die and its gun pick
     lvl.index = index;
     const { world, place } = worldOf(index);
     progress.last = world;
@@ -897,10 +905,106 @@ export function createGame({ scene, input, hud, menu }) {
     menu.setLevelInfo({ custom: true, name: customLevel.name });
   }
 
+  // --- Sandbox: the test kitchen ------------------------------------------------
+  // It runs as a custom level with source 'sandbox' (customCoins.sandbox is false),
+  // so it never gives coins, progress, gifts or Secret Stash coins.
+  function startSandbox() {
+    lvl.sandbox = { cantDie: false, guns: null };
+    startCustom(SANDBOX_LEVEL, { source: 'sandbox', id: 'sandbox' });
+    menu.setLevelInfo({ custom: true, sandbox: true, name: 'Sandbox (test kitchen)' });
+    hud.showBanner(`Sandbox: press ${bindingLabel(getBinding('sandboxMenu'))} for the Sandbox menu`);
+  }
+
+  /** The nearest open floor cell to world point [x, z] (spiraling out), as its center and floor height. */
+  function openFloorNear(x, z) {
+    const L = level();
+    const CS = CONFIG.level.cellSize;
+    const c0 = Math.floor(x / CS);
+    const r0 = Math.floor(-z / CS);
+    const ok = (c, r) => r >= 0 && r < L.height && c >= 0 && c < L.width && L.cells[r][c] === 'floor' && !L.things.some((t) => t.col === c && t.row === r && !t.layer);
+    for (let d = 0; d < Math.max(L.width, L.height); d++) {
+      for (let dr = -d; dr <= d; dr++) {
+        for (let dc = -d; dc <= d; dc++) {
+          if (Math.max(Math.abs(dc), Math.abs(dr)) !== d || !ok(c0 + dc, r0 + dr)) continue;
+          const [cx, , cz] = cellCenter(c0 + dc, r0 + dr);
+          return [cx, lvl.built.cellHeight(c0 + dc, r0 + dr), cz];
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Sandbox: `count` (1-10) enemies of `type`, 6 m in front of you on open floor, awake or asleep. */
+  function sandboxSpawn(type, count = 1, awake = true) {
+    if (!lvl.sandbox || !ENEMY_TYPES.includes(type)) return 0;
+    const n = Math.max(1, Math.min(CONFIG.sandbox.maxSpawn, Math.round(count)));
+    const p = player.state.position;
+    const yaw = player.state.yaw;
+    const d = CONFIG.sandbox.spawnDistance;
+    let made = 0;
+    for (let k = 0; k < n; k++) {
+      // Side by side across your view, 1.5 m apart.
+      const side = (k - (n - 1) / 2) * 1.5;
+      const at = openFloorNear(p[0] + Math.sin(yaw) * d + Math.cos(yaw) * side, p[2] + Math.cos(yaw) * d - Math.sin(yaw) * side);
+      if (!at) break;
+      lvl.sandboxIds = (lvl.sandboxIds ?? 0) + 1;
+      const id = `sandbox:${lvl.sandboxIds}`;
+      if (type === 'sprinkleSwarm') {
+        const g = CONFIG.sprinkle.groupSize;
+        for (let j = 0; j < g; j++) {
+          const a = (j / g) * Math.PI * 2;
+          enemies.spawn('sprinkle', [at[0] + Math.cos(a) * 0.6, at[1], at[2] + Math.sin(a) * 0.6], { id: `${id}:${j + 1}`, awake });
+        }
+      } else {
+        enemies.spawn(type, at, { id, awake });
+      }
+      made++;
+    }
+    return made;
+  }
+
+  /** Sandbox: put a boss ('burntLoaf' or 'fruitcake') on the boss platform (one at a time; its fight starts when you step on). */
+  function sandboxBoss(kind) {
+    const spot = level().bossSpot;
+    if (!lvl.sandbox || !spot || !['burntLoaf', 'fruitcake'].includes(kind)) return false;
+    const withBoss = { ...level(), things: [...level().things, { type: 'boss', boss: kind, col: spot.col, row: spot.row, id: 'sandboxBoss' }] };
+    boss.setLevel(withBoss, lvl.built); // replaces any boss that's there
+    return true;
+  }
+
+  /** Sandbox: every enemy and the boss gone (and their shots). */
+  function sandboxClear() {
+    if (!lvl.sandbox) return;
+    enemies.clear();
+    boss.clear();
+    crumbs.clear();
+    puddles.clear();
+  }
+
+  /** Sandbox: full health, full ammo in both guns and 3 Cherry Bombs. */
+  function sandboxRefill() {
+    if (!lvl.sandbox) return;
+    run.health = run.maxHealth;
+    run.armor = run.maxArmor;
+    guns.equip(lvl.loadout, { upgrades: false });
+    setBombCount(CONFIG.sandbox.refillBombs); // the Sandbox's own count, never your saved one
+  }
+
+  /** Sandbox: carry any 2 guns, owned or not, with no upgrades (your owned guns and main-game pick don't change). */
+  function sandboxGuns(list) {
+    if (!lvl.sandbox) return false;
+    const ids = list.filter((id) => CONFIG.guns[id]).slice(0, 2);
+    if (!ids.length) return false;
+    lvl.sandbox.guns = lvl.loadout = ids;
+    guns.equip(ids, { upgrades: false });
+    unscope();
+    return true;
+  }
+
   /** Back from a custom level to your place in the main game. */
   function leaveCustom() {
     if (!lvl.custom) return;
-    startLevel(placeIn(progress.last));
+    startLevel(placeIn(progress.last)); // (also ends the Sandbox)
   }
 
   // Shadows (Models with Shadows on): enemies, the boss and pickups cast; the level's floors, shelves and counters get them.
@@ -960,7 +1064,7 @@ export function createGame({ scene, input, hud, menu }) {
     lvl.deadIds.clear();
     lvl.takenIds.clear();
     lvl.bombRegrow.clear();
-    lvl.loadout = getLoadout();
+    lvl.loadout = lvl.sandbox?.guns ?? getLoadout();
     lvl.keys.clear();
     lvl.secretsOpen.clear();
     secrets.setLevel(built, lvl.secretsOpen);
@@ -1590,8 +1694,8 @@ export function createGame({ scene, input, hud, menu }) {
       maxArmor: run.maxArmor,
       gun: guns.active,
       out: guns.carried[guns.active.slot]?.stats.lobbed === 'gumdrop' ? { count: gumdrops.live.length, max: guns.carried[guns.active.slot].stats.maxOut } : null,
-      coins: paysCoins() ? getCoins() : 'Custom level',
-      goal: `${lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
+      coins: paysCoins() ? getCoins() : lvl.sandbox ? 'Sandbox' : 'Custom level',
+      goal: `${lvl.sandbox ? 'Sandbox' : lvl.custom ? 'Custom' : where()} · ${lvl.hasRecipe ? 'Escape!' : 'Find the recipe'}`,
       time: lvl.time,
       par: level().par.seconds,
       escaping: lvl.hasRecipe,
@@ -1631,6 +1735,23 @@ export function createGame({ scene, input, hud, menu }) {
     equipLoadout,
     startLevel,
     startCustom,
+    startSandbox,
+    sandbox: {
+      spawn: sandboxSpawn,
+      boss: sandboxBoss,
+      clear: sandboxClear,
+      refill: sandboxRefill,
+      guns: sandboxGuns,
+      setCantDie: (on) => {
+        if (lvl.sandbox) lvl.sandbox.cantDie = !!on;
+      },
+      get on() {
+        return !!lvl.sandbox;
+      },
+      get cantDie() {
+        return !!lvl.sandbox?.cantDie;
+      },
+    },
     leaveCustom,
     /** After Level Complete or World Cleared: where your progress says you are now. */
     nextLevel: () => startLevel(placeIn(progress.last)),

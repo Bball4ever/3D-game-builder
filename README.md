@@ -14,6 +14,7 @@ Both get faster and angrier at half health.
 
 ## Controls
 - Click to play (locks the mouse), Esc to pause
+- B (rebindable) opens the Sandbox menu while you're in the Sandbox.
 - M (rebindable) or the Main Menu button goes to the Main Menu from the pause menu, Shop, Settings, Stats, World Select and the Level Builder. Leaving a level in the middle asks first, then starts it over next time (coins you picked up stay yours, nothing is unlocked).
 - WASD to move, Space to jump, mouse to look, left click to shoot (hold it with the Whisk Blaster and Frosting Thrower)
 - Left Shift to scope: every gun zooms in (the Piping Bag Sniper the most, with a round scope view). Settings lets you rebind it and pick **Hold to zoom** or **Press to switch on and off**. Switching guns, dying or pausing drops you out of the scope.
@@ -237,6 +238,16 @@ You can also make levels in the game: **Main Menu → Level Builder**.
   - It's saved only in your browser and only sent to `api.github.com`. Forget Key removes it.
   - The deploy runs `npm run check-levels` first, so a broken level never goes live: the site keeps the last good version until it's fixed.
 
+## Sandbox
+
+**Main Menu → Sandbox** opens the test kitchen (`src/levels/sandbox.txt`, not in any world): a big open floor, a counter with a ladder and stairs, a door, a locked closet with its key, a stove, mixer, pressure cooker, frost vent, icicle, toaster pad, fridge floor, grease and ice, and a raised boss platform. It runs as a custom level that never pays (`customCoins.sandbox` is false), so there are no coins, progress, gifts or Secret Stash coins there. Press **B** (rebindable: "Sandbox menu") to pause and open the Sandbox menu:
+- **Spawn** any of the 14 enemies (a Sprinkle Swarm is its whole group), 1 to 10 at a time, awake or asleep. They appear side by side about 6 m in front of you, on the nearest open floor.
+- **Boss:** put the Burnt Loaf or the Frozen Fruitcake on the boss platform (one at a time; a new one replaces the old). Its fight starts when you step onto the platform. The platform's spot comes from a `boss spot:` line that only the Sandbox's own map may have.
+- **Clear enemies**, **Refill** (health, ammo and 3 Cherry Bombs; the Sandbox has its own bomb count) and **Can't die** (hits show, but your health stays full).
+- **Guns:** carry any 2 of the 12, owned or not, with no upgrades. Your owned guns and your main-game pick don't change, and dying keeps the Sandbox pick.
+
+Leaving (Main Menu) clears everything and turns Can't die and the gun pick off. The numbers are in `CONFIG.sandbox`.
+
 ## Develop
 ```bash
 npm install
@@ -264,6 +275,7 @@ After `npm run build`, `npm test` runs the whole Playwright suite in `tests/`, a
 | `src/game/doors.js` | Doors: opening when you come close, closing after a delay (never on someone in the doorway), and telling pathfinding when they change. |
 | `src/game/hazards.js` | Hazards: stove burners, ovens, walk-in fridges, mixers, grease, pressure cookers, ice, frost vents and icicles. |
 | `src/levels/navigation.js` | Which cells you and enemies can move between (walk, ramps, drops, jumps, ladders, toaster pads). Shared with the level checker. |
+| `src/levels/sandbox.txt` | The Sandbox's test kitchen (Main Menu → Sandbox); the only map that may have a `boss spot:` line. |
 | `src/game/progress.js` | Saves your progress: unlocked worlds, your level in each, and the world you played last (older saves move over to World 1). |
 | `src/game/guns.js` | The 2 guns you carry: view models, fire timing, magazines, spare ammo and reloading, switching, muzzle flash, sliding to the middle while scoped, and the rolling pin's swing. |
 | `src/game/rockets.js` | Baguette Launcher shots and their blasts. |

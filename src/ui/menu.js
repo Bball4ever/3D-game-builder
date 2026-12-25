@@ -88,6 +88,8 @@ export function createMenu(
     onEquipLoadout = () => false,
     getCarried = () => getLoadout(),
     canPickNow = () => false,
+    onStartSandbox = () => {},
+    getSandbox = () => null, // the game's Sandbox controls (null outside the game)
   } = {},
 ) {
   const menu = $('menu');
@@ -103,6 +105,8 @@ export function createMenu(
   const worldDonePanel = $('worldDonePanel');
   const worldsPanel = $('worldsPanel');
   const statsPanel = $('statsPanel');
+  const sandboxPanel = $('sandboxPanel');
+  let sandboxOpen = false; // the next mouse release shows the Sandbox menu, not the pause menu
   const screenPanels = { dead: deathPanel, complete: completePanel, win: winPanel, customDone: customDonePanel, worldDone: worldDonePanel, gift: shopPanel };
   const lockHints = [...document.querySelectorAll('.lock-hint')];
   const playBtn = $('playBtn');
@@ -147,6 +151,8 @@ export function createMenu(
       playBtn.textContent = 'Resume';
     } else if (screenPanels[getScreen()]) {
       showPanel(screenPanels[getScreen()]);
+    } else if (sandboxOpen) {
+      showSandbox();
     } else {
       showStart();
     }
@@ -215,7 +221,7 @@ export function createMenu(
   // --- Panels -------------------------------------------------------------
   function showPanel(panel) {
     stopListening();
-    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel, worldDonePanel, worldsPanel, statsPanel];
+    const all = [startPanel, settingsPanel, deathPanel, completePanel, winPanel, shopPanel, loadoutPanel, customDonePanel, worldDonePanel, worldsPanel, statsPanel, sandboxPanel];
     for (const p of all) p.hidden = p !== panel;
   }
   function showStart() {
@@ -224,6 +230,7 @@ export function createMenu(
     // Paused in a level: Main Menu. On the Main Menu itself: the Level Builder.
     $('pauseMainMenuBtn').hidden = !started;
     $('mainBuilderBtn').hidden = started;
+    $('mainSandboxBtn').hidden = started;
     $('leaveConfirm').hidden = !leaveAsk;
     renderControlsHint();
   }
@@ -288,6 +295,79 @@ export function createMenu(
     $('resetMessage').textContent = '';
   }
   $('settingsBtn').addEventListener('click', showSettings);
+  // --- Sandbox (Step 23 part 1a) --------------------------------------------
+  // Main Menu → Sandbox opens the test kitchen; in it, the Sandbox menu key
+  // (B to start) pauses and opens the Sandbox menu.
+  $('mainSandboxBtn').addEventListener('click', () => {
+    onStartSandbox();
+    showStart();
+    play();
+  });
+  const fillSelect = (sel, items) => {
+    sel.replaceChildren(...items.map(([value, text]) => Object.assign(document.createElement('option'), { value, textContent: text })));
+  };
+  // The 14 map enemies (a Sprinkle Swarm is its whole group), by their Stats page names.
+  const SPAWNABLE = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkleSwarm', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie'];
+  fillSelect($('sbEnemy'), SPAWNABLE.map((t) => [t, t === 'sprinkleSwarm' ? `Sprinkle Swarm (${CONFIG.sprinkle.groupSize})` : enemyInfo(t).name]));
+  const gunList = Object.keys(CONFIG.guns).map((id) => [id, CONFIG.guns[id].name]);
+  fillSelect($('sbGun1'), gunList);
+  fillSelect($('sbGun2'), gunList);
+  const sbSay = (text) => ($('sbMessage').textContent = text);
+  function showSandbox() {
+    sandboxOpen = false;
+    const sb = getSandbox();
+    if (!sb?.on) {
+      showStart();
+      return;
+    }
+    showPanel(sandboxPanel);
+    $('sbCantDie').checked = sb.cantDie;
+    const carried = getCarried();
+    $('sbGun1').value = carried[0] ?? 'pistol';
+    $('sbGun2').value = carried[1] ?? carried[0] ?? 'pistol';
+    sbSay('');
+  }
+  $('sbSpawnBtn').addEventListener('click', () => {
+    const n = getSandbox()?.spawn($('sbEnemy').value, Number($('sbCount').value) || 1, $('sbAwake').checked) ?? 0;
+    sbSay(n ? `Spawned ${$('sbEnemy').selectedOptions[0].textContent}${n > 1 ? ` × ${n}` : ''}.` : 'No open floor in front of you. Turn around and try again.');
+  });
+  $('sbBurntBtn').addEventListener('click', () => getSandbox()?.boss('burntLoaf') && sbSay('The Burnt Loaf is on the platform.'));
+  $('sbFruitBtn').addEventListener('click', () => getSandbox()?.boss('fruitcake') && sbSay('The Frozen Fruitcake is on the platform.'));
+  $('sbClearBtn').addEventListener('click', () => {
+    getSandbox()?.clear();
+    sbSay('Every enemy is gone.');
+  });
+  $('sbRefillBtn').addEventListener('click', () => {
+    getSandbox()?.refill();
+    sbSay('Health, ammo and bombs refilled.');
+  });
+  $('sbCantDie').addEventListener('change', (e) => getSandbox()?.setCantDie(e.target.checked));
+  $('sbGunsBtn').addEventListener('click', () => {
+    const ok = getSandbox()?.guns([$('sbGun1').value, $('sbGun2').value]);
+    if (ok) sbSay(`Carrying ${$('sbGun1').selectedOptions[0].textContent} and ${$('sbGun2').selectedOptions[0].textContent}.`);
+  });
+  $('sbResumeBtn').addEventListener('click', play);
+  $('sbMainMenuBtn').addEventListener('click', () => {
+    onLeaveLevel();
+    showMain();
+  });
+  // The Sandbox menu key: opens the menu while you play in the Sandbox, and closes it again.
+  window.addEventListener('keydown', (e) => {
+    if (listeningFor || e.code !== getBinding('sandboxMenu') || !getSandbox()?.on) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (!$('builder').hidden) return;
+    if (document.pointerLockElement === canvas) {
+      if (getScreen() !== null) return;
+      e.preventDefault();
+      sandboxOpen = true;
+      document.exitPointerLock(); // the unlock shows the Sandbox menu
+    } else if (!sandboxPanel.hidden) {
+      e.preventDefault();
+      play();
+    }
+  });
+
   // Level Builder (custom levels).
   $('mainBuilderBtn').addEventListener('click', () => onOpenBuilder());
   for (const b of ['quitCustomBtn', 'deathBuilderBtn', 'customBackBtn']) $(b).addEventListener('click', () => onBackToBuilder());
@@ -886,15 +966,15 @@ export function createMenu(
 
   return {
     /** Current level, shown on the start screen. */
-    setLevelInfo({ world = 1, number, name, custom = false }) {
-      $('levelInfo').textContent = custom ? `Custom level: ${name}` : `World ${world} · Level ${number}: ${name}`;
+    setLevelInfo({ world = 1, number, name, custom = false, sandbox = false }) {
+      $('levelInfo').textContent = sandbox ? name : custom ? `Custom level: ${name}` : `World ${world} · Level ${number}: ${name}`;
       restartBtn.hidden = custom || number === 1;
-      $('quitCustomBtn').hidden = !custom;
+      $('quitCustomBtn').hidden = !custom || sandbox;
     },
     /** Start a custom level: pick your guns first if you own 3 or more, then play. */
-    startCustom(start) {
+    startCustom(start, { pick = true } = {}) {
       menu.classList.remove('hidden');
-      if (needsPick()) {
+      if (pick && needsPick()) {
         showLoadout(start);
         return;
       }
@@ -903,6 +983,8 @@ export function createMenu(
       play();
     },
     showSettings,
+    /** The Sandbox menu (tests; in play it opens with its key). */
+    showSandbox,
     /** Back to the Main Menu (from the Level Builder). */
     showMain,
     /** Main Menu from the Level Builder's key (the builder has already asked, if it needed to). */
@@ -926,11 +1008,11 @@ export function createMenu(
       showPanel(customDonePanel);
       menu.classList.remove('hidden');
     },
-    showDeath({ levelName, levelCoins, totalCoins, custom = false, coins = !custom }) {
+    showDeath({ levelName, levelCoins, totalCoins, custom = false, coins = !custom, sandbox = false }) {
       // Custom levels: no shop, and a way back to the builder. Coins only show if the level pays them.
       for (const el of deathPanel.querySelectorAll('.main-only')) el.hidden = !coins;
       $('shopBtn').hidden = custom;
-      $('deathBuilderBtn').hidden = !custom;
+      $('deathBuilderBtn').hidden = !custom || sandbox; // (the Sandbox isn't from the builder)
       $('deathLevel').textContent = levelName;
       $('deathLevelCoins').textContent = String(levelCoins);
       $('deathTotalCoins').textContent = String(totalCoins);

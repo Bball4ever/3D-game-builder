@@ -209,12 +209,13 @@ export function bossPlatform(level, col, row) {
  * steepest ramp and stairs allowed (degrees).
  * Throws LevelError with the file, line and column of the first problem.
  */
-export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40, doorLimits = null } = {}) {
+export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2, maxRampSlope = 30, maxStairSlope = 40, doorLimits = null, allowBossSpot = false } = {}) {
   const lines = text.replace(/\r/g, '').split('\n');
   let name = file;
   let par = null; // { seconds, bonus }
   let doorTiming = null; // { openDistance, closeDelay } from an optional 'doors:' line
   let theme = 'kitchen'; // from an optional 'theme:' line
+  let bossSpot = null; // { col, row } from a 'boss spot:' line (the Sandbox's map only)
   const secretLines = new Map(); // secret number -> { ways: Set, switch: { col, row } | null, lineNo } from 'secret N:' lines
   const gridLines = []; // { text, lineNo }
   let heightLines = null; // lines after 'heights:', if any
@@ -263,6 +264,14 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
           throw new LevelError(`${file}, line ${i + 1}: doors close after ${doorTiming.closeDelay} s; pick ${c0} to ${c1} s.`);
         }
       }
+      return;
+    }
+    if (/^boss spot:/.test(trimmed) && gridLines.length === 0) {
+      // Sandbox only: where a boss spawned from the Sandbox menu stands (column,row from 1).
+      if (!allowBossSpot) throw new LevelError(`${file}, line ${i + 1}: 'boss spot:' lines are only for the Sandbox's own map. Place a boss with 'G' or 'K'.`);
+      const m = /^boss spot:\s*(\d+)\s*,\s*(\d+)\s*$/.exec(trimmed);
+      if (!m) throw new LevelError(`${file}, line ${i + 1}: write the boss spot line like 'boss spot: 24,18' (column,row from 1).`);
+      bossSpot = { col: Number(m[1]) - 1, row: Number(m[2]) - 1 };
       return;
     }
     if (/^secret\b/.test(trimmed) && gridLines.length === 0) {
@@ -881,7 +890,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   }
 
   const blocks = layerBlocks.map((b) => ({ kind: b.kind, ...(b.kind === 'shelf' && { shelf: shelfBlocks.indexOf(b) + 1 }) }));
-  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets };
+  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot };
 }
 
 /** Cells you can stand on. */

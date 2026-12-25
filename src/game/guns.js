@@ -553,17 +553,19 @@ export function createGuns(scene, camera) {
     light.intensity = 0;
   }
 
+  let withUpgrades = true;
   return {
     /**
      * Start a life with these guns (slot 1 first), all with full ammo. A single
      * gun id is short for [pistol, that gun] (tests and tools use it).
      */
-    equip(list) {
+    equip(list, { upgrades = true } = {}) {
       if (typeof list === 'string') list = list === 'pistol' ? ['pistol'] : ['pistol', list];
+      withUpgrades = upgrades; // the Sandbox carries guns with no upgrades
       carried = (list?.length ? list : ['pistol'])
         .slice(0, 2)
         .map((id) => {
-          const stats = gunStats(id);
+          const stats = gunStats(id, { upgrades });
           return { id, stats, mag: stats.mag, reserve: stats.reserve, reloadLeft: 0, catching: [] };
         });
       activeIndex = 0;
@@ -573,7 +575,7 @@ export function createGuns(scene, camera) {
     /** After a free upgrade mid-level: new numbers for the guns you carry (a bigger magazine tops up by the difference). */
     refreshStats() {
       for (const g of carried) {
-        const stats = gunStats(g.id);
+        const stats = gunStats(g.id, { upgrades: withUpgrades });
         g.mag += Math.max(0, stats.mag - g.stats.mag);
         g.stats = stats;
       }

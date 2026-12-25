@@ -15,7 +15,8 @@ let failed = false;
 
 for (const file of files) {
   try {
-    const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, PARSE_OPTIONS);
+    // The Sandbox's test kitchen (sandbox.txt) may have a 'boss spot:' line; no other map can.
+    const level = parseLevel(readFileSync(join(dir, file), 'utf8'), file, { ...PARSE_OPTIONS, allowBossSpot: file === 'sandbox.txt' });
     const problems = checkLevel(level, CONFIG.levelLimits, NAV_OPTIONS);
     const layers = level.layers ?? [];
     const allCells = [...level.cells.flat(), ...layers.flatMap((l) => l.cells.flat())];

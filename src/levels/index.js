@@ -7,6 +7,7 @@ import level3 from './level3.txt?raw';
 import level4 from './level4.txt?raw';
 import level5 from './level5.txt?raw';
 import level6 from './level6.txt?raw';
+import sandbox from './sandbox.txt?raw';
 import { checkLevel, parseLevel } from './parseLevel.js';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../config.js';
 
@@ -20,6 +21,9 @@ const SOURCES = [
 ];
 
 export const LEVELS = SOURCES.map(([file, text]) => parseLevel(text, file, PARSE_OPTIONS));
+
+/** The Sandbox's test kitchen (Main Menu → Sandbox). It isn't in any world; only it may have a 'boss spot:' line. */
+export const SANDBOX_LEVEL = parseLevel(sandbox, 'sandbox.txt', { ...PARSE_OPTIONS, allowBossSpot: true });
 
 /**
  * Worlds, in order: { number, name, levels: [indexes into LEVELS] }.
