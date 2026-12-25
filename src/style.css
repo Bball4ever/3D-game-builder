@@ -405,13 +405,3 @@ label.check.off { opacity: 0.45; cursor: default; }
 .gw-swatch { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff3; }
 .workshop-screen .e-things button .gw-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 #loadoutList button.custom-gun { border-style: dashed; }
-
-/* Santa's Toy Shop skin (Step 25 redo): a level with theme: christmas puts
-   skin-christmas on the body. The HUD's bomb is a bauble, its coin a
-   chocolate coin, and words in two spans swap. */
-.xmas-word { display: none; }
-body.skin-christmas .xmas-word { display: inline; }
-body.skin-christmas .kitchen-word { display: none; }
-body.skin-christmas .cherry-icon { background: radial-gradient(circle at 35% 35%, #ff8a94, #c0142a 60%, #7a0a16); }
-body.skin-christmas .cherry-icon::after { left: 5px; top: -4px; width: 6px; height: 4px; background: #f2c240; transform: none; border-radius: 1px; }
-body.skin-christmas .coin-icon { background: radial-gradient(circle, #7a4520 0 32%, #ffe680 34%, #e0a800); }

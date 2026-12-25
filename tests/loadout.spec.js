@@ -53,7 +53,7 @@ test('the pick shows at every level start, and the guns you pick are the ones yo
   await pick(p, 'sniper', 'pistol');
   expect(await carried(p)).toEqual(['sniper', 'pistol']);
   // Play Again after the last level.
-  await p.evaluate(() => window.game.startLevel(window.game.worlds.at(-1).levels.at(-1))); // (the last level of the last world)
+  await p.evaluate(() => window.game.startLevel(5)); // (the last level)
   await finish(p);
   await expect(p.locator('#winPanel')).toBeVisible();
   await menuClick(p, '#playAgainBtn');

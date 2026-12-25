@@ -3,14 +3,12 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.createInstance
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import '@babylonjs/core/Rendering/outlineRenderer'; // side effect: mesh.renderOutline (pale Toy Shop enemies)
 import { CONFIG } from '../config.js';
 import { moveAxis, moveWithStep, raycast, raycastBox, slideOff, snapDown } from '../physics/collision.js';
 import { applyKnock } from './hazards.js';
 import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 import { buildTemplates, lookMaterial, placeModel } from './looks/build.js';
 import { RECIPES } from './looks/recipes.js';
-import { recipesFor } from './looks/xmasRecipes.js';
 import { COLORS, customEnemyCfg } from './enemyRecipe.js';
 import { enemyInfo } from './enemyInfo.js';
 import { NO_SPLAT, motionState, squish, stepMotion, stepSplat } from './looks/motion.js';
@@ -26,11 +24,6 @@ const PRETZEL_GLOW = [1, 0.45, 0.05]; // the Pretzel Roller's glow as it coils
 const POPCORN_YELLOW = [1, 0.86, 0.35];
 const POPCORN_WHITE = [1, 1, 0.96];
 const SHIELD_LIFT = 1.2; // radians the Waffle Guard's shield swings up before a swing
-
-// A world skin's colors for the simple look (Santa's Toy Shop), by material
-// name; the warnings' own colors (yeastSwell, popcornPuff) too. Empty in the kitchen.
-let skinColors = {};
-const col = (name, base) => skinColors[name] ?? base;
 
 function mat(scene, name, color) {
   const m = new StandardMaterial(name, scene);
@@ -186,7 +179,7 @@ function makeTypes(scene) {
       build(root, e) {
         const [w] = CONFIG.yeastBomb.size;
         // Its own material, so it can turn pink as it swells.
-        e.ownMat = mat(scene, 'yeastMat', col('yeastMat', YEAST_PALE));
+        e.ownMat = mat(scene, 'yeastMat', YEAST_PALE);
         const body = MeshBuilder.CreateSphere('yeast', { diameter: w, segments: 10 }, scene);
         body.position.y = w / 2;
         body.scaling.y = 0.92;
@@ -278,7 +271,7 @@ function makeTypes(scene) {
       build(root, e) {
         const [w, h] = CONFIG.pretzelRoller.size;
         // Its own material, so it can glow orange as it coils.
-        e.ownMat = mat(scene, 'pretzelMat', col('pretzelMat', [0.62, 0.33, 0.1]));
+        e.ownMat = mat(scene, 'pretzelMat', [0.62, 0.33, 0.1]);
         // A wheel standing on its edge that spins forward as it rolls.
         const wheel = new TransformNode('pretzelWheel', scene);
         wheel.parent = root;
@@ -374,7 +367,7 @@ function makeTypes(scene) {
       build(root, e) {
         const [w] = CONFIG.popcornKernel.size;
         // Its own material, so it can turn white as it puffs up.
-        e.ownMat = mat(scene, 'popcornMat', col('popcornMat', POPCORN_YELLOW));
+        e.ownMat = mat(scene, 'popcornMat', POPCORN_YELLOW);
         const hop = new TransformNode('popcornHop', scene);
         hop.parent = root;
         e.hop = hop;
@@ -506,7 +499,7 @@ function makeTypes(scene) {
       build(root, e) {
         const [w, h] = CONFIG.fortuneCookie.size;
         // Its own material, so the crack can glow gold.
-        e.ownMat = mat(scene, 'fortuneMat', col('fortuneMat', [0.93, 0.72, 0.38]));
+        e.ownMat = mat(scene, 'fortuneMat', [0.93, 0.72, 0.38]);
         const roll = new TransformNode('cookieRoll', scene);
         roll.parent = root;
         roll.position.y = h / 2;
@@ -567,52 +560,7 @@ function makeTypes(scene) {
  *   onSplit(e)                           a Fortune Cookie splits: the game makes its shards
  */
 export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {} }) {
-  const before = new Set(scene.materials);
   const types = makeTypes(scene);
-  // The simple look's shared materials and their kitchen colors, so a skin can
-  // tint them and the kitchen get them back (glows keep their share of the color).
-  const sharedMats = scene.materials.filter((m) => !before.has(m));
-  const baseOf = new Map(sharedMats.map((m) => {
-    const d = m.diffuseColor.asArray();
-    const e = m.emissiveColor.asArray();
-    const top = Math.max(...d) || 1;
-    return [m, { d, glow: Math.max(...e) / top, alpha: m.alpha }];
-  }));
-  let skin = 'kitchen';
-  /**
-   * Wear a level's world skin in the simple look (Santa's Toy Shop: Coal Lumps,
-   * Nutcracker Shooters...): `enemyColors` in the theme, by material name. Same
-   * shapes, sizes, warnings and numbers. Call it before the level's enemies spawn.
-   */
-  function setTheme(theme) {
-    const next = CONFIG.themes[theme]?.skinned ? theme : 'kitchen';
-    if (next === skin) return;
-    skin = next;
-    skinColors = CONFIG.themes[next]?.enemyColors ?? {};
-    // Models: the skin's recipes; the old skin's templates are thrown away (the level's are built next).
-    recipes = recipesFor(next);
-    disposeLooks();
-    failed.clear();
-    const alphas = CONFIG.themes[next]?.enemyAlpha ?? {};
-    for (const m of sharedMats) {
-      const b = baseOf.get(m);
-      const d = skinColors[m.name] ?? b.d;
-      m.diffuseColor.set(...d);
-      if (b.glow > 0) m.emissiveColor.set(...d.map((v) => v * b.glow));
-      m.alpha = alphas[m.name] ?? b.alpha;
-    }
-  }
-  /** Dark outlines on pale skinned enemies (Snow Puff Bomber, Snow Angel), so they show on snow. */
-  function outline(e) {
-    const c = CONFIG.themes[skin]?.enemyOutline?.[e.type];
-    if (!c) return;
-    for (const m of e.root.getChildMeshes(false)) {
-      if (m.isAnInstance || !m.isVisible) continue;
-      m.renderOutline = true;
-      m.outlineColor = new Color3(...c);
-      m.outlineWidth = 0.025;
-    }
-  }
   const list = [];
   let colliders = [];
   let flows = null; // flow fields, one per kind of climbing (pathfinding.js)
@@ -637,7 +585,6 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   lookGlass.alpha = 0.55;
   const looks = new Map(); // typeId -> [template set per color variant]
   const failed = new Set(); // types whose model wouldn't build: they use Simple
-  let recipes = RECIPES; // the models for the level's skin (Santa's Toy Shop: xmasRecipes.js)
   const forceFail = new Set(); // (tests: make a type's model fail to build)
   let lookTypes = []; // the types this level needs models for
   const splatting = []; // dying models playing their splat: { node, t, mat, tall, wide }
@@ -647,29 +594,18 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Build the model templates for these types (skipping ones already built). */
   function buildLooks(typeIds) {
     for (const id of typeIds) {
-      if (looks.has(id) || failed.has(id) || !recipes[id]) continue;
-      const recipe = recipes[id];
+      if (looks.has(id) || failed.has(id) || !RECIPES[id]) continue;
+      const recipe = RECIPES[id];
       try {
         if (forceFail.has(id)) throw new Error('forced to fail (test)');
         const variants = recipe.variants ?? [{}];
-        looks.set(id, variants.map((colors, i) => outlineSet(buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat, { glass: lookGlass }), recipe)));
+        looks.set(id, variants.map((colors, i) => buildTemplates(scene, `${id}${i}`, recipe, colors, lookMat, { glass: lookGlass })));
       } catch (err) {
         // Fall back to the simple look for this type, and say so once.
         failed.add(id);
         console.warn(`Doughm: the ${id} model didn't build, so it uses the simple look.`, err);
       }
     }
-  }
-
-  /** A skin's pale models get a dark outline (on the templates: their instances draw it too). */
-  function outlineSet(set, recipe) {
-    if (!recipe.outline) return set;
-    for (const m of [...Object.values(set.templates), ...Object.values(set.own).map((o) => o.mesh)]) {
-      m.renderOutline = true;
-      m.outlineColor = new Color3(...recipe.outline);
-      m.outlineWidth = 0.025;
-    }
-    return set;
   }
 
   function disposeLooks() {
@@ -692,7 +628,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   function customLooks(typeId, color) {
     const key = `${typeId}|${color}`;
     if (looks.has(key)) return looks.get(key);
-    const recipe = recipes[typeId];
+    const recipe = RECIPES[typeId];
     if (!recipe || failed.has(typeId)) return null;
     try {
       if (!lookTints.has(color)) {
@@ -760,7 +696,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
   /** Put an enemy's look (Models or Simple) under its motion node. */
   function dress(e) {
     const type = types[e.type];
-    if (wantModels() && recipes[e.type] && !failed.has(e.type)) buildLooks([e.type]);
+    if (wantModels() && RECIPES[e.type] && !failed.has(e.type)) buildLooks([e.type]);
     const sets = !wantModels() ? null : e.custom ? customLooks(e.type, e.custom.color) : looks.get(e.type);
     if (sets) {
       const set = sets[e.variant % sets.length];
@@ -782,7 +718,6 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       const parent = e.custom ? sizerFor(e, type.cfg.size) : e.motion;
       e.body = type.build(parent, e);
       if (e.custom) tintSimple(e, parent);
-      else outline(e);
       e.tints = [];
       e.face = null;
       e.look = 'simple';
@@ -1421,9 +1356,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     e.fuse += c.dt;
     const k = Math.min(1, e.fuse / cfg.fuseTime);
     e.root.scaling.setAll(1 + (cfg.swellScale - 1) * k);
-    const pale = col('yeastMat', YEAST_PALE);
-    const pink = col('yeastSwell', YEAST_PINK);
-    e.ownMat.diffuseColor.set(...pale.map((v, i) => v + (pink[i] - v) * k));
+    e.ownMat.diffuseColor.set(...YEAST_PALE.map((v, i) => v + (YEAST_PINK[i] - v) * k));
     // Flashes faster and faster.
     e.body.renderOverlay = Math.floor(e.fuse * (4 + 14 * k)) % 2 === 0;
     if (e.fuse >= cfg.fuseTime) popNow(e);
@@ -1696,9 +1629,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const k = Math.min(1, e.fuse / cfg.puffTime);
     e.root.scaling.setAll(1 + (cfg.puffScale - 1) * k);
     e.root.rotation.z = Math.sin(e.fuse * 60) * 0.15 * k;
-    const corn = col('popcornMat', POPCORN_YELLOW);
-    const puff = col('popcornPuff', POPCORN_WHITE);
-    e.ownMat.diffuseColor.set(...corn.map((v, i) => v + (puff[i] - v) * k));
+    e.ownMat.diffuseColor.set(...POPCORN_YELLOW.map((v, i) => v + (POPCORN_WHITE[i] - v) * k));
     e.body.renderOverlay = Math.floor(e.fuse * (5 + 16 * k)) % 2 === 0;
     if (e.fuse >= cfg.puffTime) {
       onKilled(e, { drops: false });
@@ -2078,21 +2009,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     shieldBlocks,
     prepareLooks,
     restyle,
-    setTheme,
-    /** The skin enemies wear now (for tests). */
-    get skin() {
-      return skin;
-    },
     // (For tests: the model templates, the splats playing, and making a type's model fail.)
-    looks: {
-      templates: looks,
-      splatting,
-      forceFail,
-      failed,
-      get recipes() {
-        return recipes;
-      },
-      buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, recipes[id], colors, lookMat, { glass: lookGlass }),
-    },
+    looks: { templates: looks, splatting, forceFail, failed, recipes: RECIPES, buildTemplates: (id, colors) => buildTemplates(scene, `${id}Test`, RECIPES[id], colors, lookMat, { glass: lookGlass }) },
   };
 }

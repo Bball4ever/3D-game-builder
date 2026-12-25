@@ -105,11 +105,6 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
 - Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
 - Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
-- Step 25 part R1 (redo): a world skin system (`src/game/skins.js`) and Santa's Toy Shop (`theme: christmas`) for the building pieces: log-cabin walls, wrapping tables, snow piles, toy drums, tall toy boxes, jack-in-the-box pads, toy carousels, firework crates, peppermint ladders, toy-block stairs, gingerbread doors, fireplaces and Christmas props, with Christmas names in the Level Builder; same sizes and colliders, and a skin's looks are thrown away when you leave it. (World 3 itself comes in R5.)
-- Step 25 part R2 (redo): in Santa's Toy Shop the pickups are Christmas things (chocolate coins, gingerbread cookies, stockings, bauble bombs, present stacks, ornament keys) at the same sizes, the recipe is Santa's list (a scroll on a gold stand), checkpoints are star lamps, effects take Christmas colors (snow puffs, pine needles, glitter, cocoa puddles), and the goal, banners and HUD icons use Christmas words.
-- Step 25 part R3 (redo): in Santa's Toy Shop the 14 enemies have Christmas names and attack words (Coal Lump, Nutcracker Shooter, Snow Puff Bomber, Toy Brick Golem, Sleigh Bell Swarm, Snow Angel, Peppermint Roller, Gift Box Knight, Elf Workshop Chimney, Pinecone Popper, Ribbon Twirler, Elf Snowball Thrower, Jelly Bean Bouncer, Christmas Cracker) and Christmas colors in the simple look, with dark outlines on the pale ones; the Stats page and Sandbox show both names. Same moves, sizes and numbers.
-- Step 25 part R4 (redo): in Santa's Toy Shop the enemies' Models are Christmas too (`src/game/looks/xmasRecipes.js`): the kitchen shapes, so the same hit boxes and warnings, in Christmas colors with small extras (a Nutcracker's beard and buttons, a brick chimney, a Snow Puff's red knot), and dark outlines on the pale ones. Only the level's skin is built; leaving throws its models away.
-- Step 25 part R5 (redo): World 3, Santa's Toy Shop, after World 2 (old saves that beat World 2 see it open; Reset Progress locks it), with Level 7, The Dollhouse Street, fully in the Christmas skin; a test checks its HUD, banners, health bars and You Win screen hold no kitchen words.
 
 ## Steps
 
@@ -351,7 +346,6 @@ Rules for all parts:
 - Textures like tile, wood, steel, sprinkles and frosting are drawn in code once, kept small, and shared.
 - Models only change the looks. Hit boxes, center hit zones, sizes, speeds and pathfinding stay the same. Each model is scaled to fit its hit box, so what I see is what I hit.
 - If a model fails to load, the simple shape shows instead.
-- Build the models so the Step 24 holiday skins can change their colors and add things like hats.
 - Graphics setting: Simple or Models, plus a separate Shadows on or off. Simple turns off models, textures and shadows.
 - Add an FPS counter I can turn on in Settings. The try this checklist for each part has me check the FPS on the biggest levels on my Chromebook.
 - Use instances for repeated models and keep everything Chromebook friendly.
@@ -382,21 +376,6 @@ Rules for all parts:
 - Custom guns and enemies only work in Sandbox and custom levels, never in the main game or the shop.
 - I can edit every number for guns, enemies, hazards and doors, including damage, speed, health, awareness (how close I have to be before an enemy notices me), how close I have to be before a door opens, and hazard damage and timing. Edits only apply in Sandbox and custom levels, never in the main game or the shop. I can save sets of edits, and there's a Reset to defaults button.
 - Ask me for any details first, with options.
-
-### Step 24: Holiday skins
-- A skin system so guns, enemies, bosses, hazards and props can have different looks without changing how they play.
-- Make Christmas and New Year's skins for all of them.
-- Ask me whether skins can also be bought in the shop or used outside the holiday worlds, with options.
-
-### Step 25: Christmas world
-- A Christmas themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern as World 2: new hazards that fit the theme, and a bit harder than World 2. It's the world after World 2, so beating World 2 unlocks it.
-- Everything in it wears the Christmas skins.
-
-### Step 26: New Year's world
-- A New Year's themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern: new hazards that fit the theme, and a bit harder than the Christmas world. Beating the Christmas world unlocks it.
-- Everything in it wears the New Year's skins.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.

@@ -83,7 +83,7 @@ test('the Sandbox menu: spawn, a boss on the platform (one at a time), clear, Ca
   await p.selectOption('#sbEnemy', 'staleLoaf');
   await p.fill('#sbCount', '3');
   await p.click('#sbSpawnBtn');
-  await expect(p.locator('#sbMessage')).toContainText('Stale Loaf / Toy Brick Golem × 3');
+  await expect(p.locator('#sbMessage')).toContainText('Stale Loaf × 3');
   expect(await p.evaluate(() => window.game.enemies.list.filter((e) => e.type === 'staleLoaf').length)).toBe(3);
   // Bosses stand on the platform at the boss spot; a second one replaces the first.
   await p.click('#sbBurntBtn');

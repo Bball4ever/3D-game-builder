@@ -201,7 +201,7 @@
 
       <div id="winPanel" class="panel" hidden>
         <h1 class="good">You Win!</h1>
-        <p class="hint"><span class="kitchen-word">You escaped with every secret recipe.</span><span class="xmas-word">You escaped with Santa's list. Every world is saved!</span></p>
+        <p class="hint">You escaped with every secret recipe.</p>
         <p class="stat">Last level time <b id="winTime"></b></p>
         <p class="stat">Par time <b id="winPar"></b></p>
         <p class="stat">Par bonus <b id="winBonus"></b></p>
@@ -233,7 +233,7 @@
 
       <div id="shopPanel" class="panel wide" hidden>
         <h2 id="shopTitle">Shop</h2>
-        <p id="giftHint" class="hint" hidden>A <span class="kitchen-word">Secret Stash</span><span class="xmas-word">present stack</span> gift! Pick any one upgrade to raise one level for free.</p>
+        <p id="giftHint" class="hint" hidden>A Secret Stash gift! Pick any one upgrade to raise one level for free.</p>
         <p class="stat">Coins <b id="shopCoins"></b></p>
         <div class="tabs" role="tablist">
           <button class="tab" data-tab="guns">Guns</button>
@@ -436,7 +436,7 @@
           <span id="bNameWarn" class="b-warn" hidden></span>
           <label>Par <input id="bPar" type="number" min="1" max="3600" /> s</label>
           <label>Bonus <input id="bBonus" type="number" min="0" max="100" /> coins</label>
-          <label>Theme <select id="bTheme"><option value="kitchen">Kitchen</option><option value="freezer">Freezer</option><option value="christmas">Santa's Toy Shop</option></select></label>
+          <label>Theme <select id="bTheme"><option value="kitchen">Kitchen</option><option value="freezer">Freezer</option></select></label>
           <label>Size <input id="bWidth" type="number" /> × <input id="bHeight" type="number" /></label>
           <button id="bResizeBtn">Resize</button>
           <span id="bDoorFields" class="b-doors" hidden title="How close you get before doors open, and how long they stay open after you leave">
