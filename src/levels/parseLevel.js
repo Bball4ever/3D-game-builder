@@ -52,6 +52,12 @@ export const SYMBOLS = {
   H: { cell: 'shelf' },
   X: { cell: 'mixer' },
   U: { cell: 'cooker' },
+  // Step 25 (Santa's Bakery): snow drifts and conveyor belts are floor with an effect.
+  _: { cell: 'floor', floor: 'snow' },
+  '<': { cell: 'floor', floor: 'belt', belt: 'left' },
+  '>': { cell: 'floor', floor: 'belt', belt: 'right' },
+  '{': { cell: 'floor', floor: 'belt', belt: 'up' },
+  '}': { cell: 'floor', floor: 'belt', belt: 'down' },
   V: { cell: 'floor', thing: 'vent' },
   I: { cell: 'floor', thing: 'icicle' },
   // Custom enemies (Step 23 part 3): each symbol's 'enemy' line above the map says what it is.
@@ -110,6 +116,11 @@ export const PIECES = [
   { sym: 'X', group: 'Hazards', name: 'Mixer', tip: 'Spinning blades hurt and knock you back. Jump over them.' },
   { sym: 'U', group: 'Hazards', name: 'Pressure cooker', tip: 'Shoot it and it blows up, hurting everyone nearby.' },
   { sym: 'V', group: 'Hazards', name: 'Frost vent', tip: 'Puffs freezing air on a timer (hiss and mist first). Anyone in the puff slows right down for a moment.' },
+  { sym: '_', group: 'Christmas', name: 'Snow drift', tip: 'Soft snow: you (and walking enemies) slow to 60% while in it. Keep it 2 cells from ledges, ladders, ramps, stairs and toaster pads. Not on shelves.' },
+  { sym: '>', group: 'Christmas', name: 'Belt (pushes right)', tip: "A conveyor belt that pushes anyone standing on it to the right (3 m/s, slower than you walk). Point it at floor or a wall, never off a drop. Not next to ladders, ramps, stairs, toasters, mixers, vents, snow, cold floor, ice or grease." },
+  { sym: '<', group: 'Christmas', name: 'Belt (pushes left)', tip: 'A conveyor belt that pushes to the left. Same rules as the other belts.' },
+  { sym: '{', group: 'Christmas', name: 'Belt (pushes up the map)', tip: 'A conveyor belt that pushes toward the top of the map. Same rules as the other belts.' },
+  { sym: '}', group: 'Christmas', name: 'Belt (pushes down the map)', tip: 'A conveyor belt that pushes toward the bottom of the map. Same rules as the other belts.' },
   { sym: 'I', group: 'Hazards', name: 'Icicle', tip: 'Hangs from the ceiling over this cell. Shakes when you come near (watch the shadow), then drops and hurts. Grows back.' },
 ];
 
@@ -146,7 +157,7 @@ export const LOOK_PIECES = [
  * them except the bosses (a boss fights on its platform on the floor). A
  * space is no shelf there.
  */
-export const LAYER_SYMBOLS = Object.keys(SYMBOLS).filter((ch) => !SYMBOLS[ch].boss);
+export const LAYER_SYMBOLS = Object.keys(SYMBOLS).filter((ch) => !SYMBOLS[ch].boss && !SYMBOLS[ch].floor); // (not snow or belts, for now)
 /** Looks a floating shelf can have (its 'looks:' grid): stove burners, walk-in fridge floor, grease and ice. */
 export const LAYER_LOOKS = ['s', 'w', 'g', 'e'];
 
@@ -395,6 +406,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   const things = [];
   const locks = new Map(); // "col,row" -> color, for locked doors
   const secretCells = new Map(); // "col,row" -> secret number
+  const floorMarks = []; // snow and belt cells: { col, row, floor, belt }
 
   for (let row = 0; row < height; row++) {
     const text = gridLines[row].text.padEnd(width, ' ');
@@ -406,6 +418,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         throw new LevelError(`${where(row, col)}: unknown symbol '${ch}'. See the legend at the top of the file.`);
       }
       rowCells.push(sym.cell);
+      if (sym.floor) floorMarks.push({ col, row, floor: sym.floor, belt: sym.belt });
       if (sym.lock) locks.set(`${col},${row}`, sym.lock);
       if (sym.secret) secretCells.set(`${col},${row}`, sym.secret);
       if (sym.thing) {
@@ -486,6 +499,19 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
         }
       }
     }
+  }
+
+  // Snow and belts (Step 25): their look comes from the map symbol, so the
+  // looks grid can't give them another one.
+  const BELT_DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }; // [dCol, dRow]
+  const belts = [];
+  for (const m of floorMarks) {
+    if (looks[m.row][m.col]) {
+      const ln = lookLines?.[m.row]?.lineNo ?? '?';
+      throw new LevelError(`${file}, line ${ln}, column ${m.col + 1}: that cell is ${m.floor === 'snow' ? "a snow drift '_'" : 'a conveyor belt'} on the map, so leave it '.' in the looks grid.`);
+    }
+    looks[m.row][m.col] = m.floor;
+    if (m.belt) belts.push({ col: m.col, row: m.row, dir: m.belt, step: BELT_DIRS[m.belt] });
   }
 
   // Floating shelves: each 'layer:' block is a grid of what's on the shelves of
@@ -934,7 +960,7 @@ export function parseLevel(text, file = 'level', { heightUnit = 1, cellSize = 2,
   }
 
   const blocks = layerBlocks.map((b) => ({ kind: b.kind, ...(b.kind === 'shelf' && { shelf: shelfBlocks.indexOf(b) + 1 }) }));
-  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot, customGuns, customEnemies };
+  return { name, file, par, theme, width, height, cells, heights, looks, layers, blocks, links, runs, things, start, exit, recipe, where, whereThing, doors, doorTiming, secrets, bossSpot, customGuns, customEnemies, belts };
 }
 
 /** Cells you can stand on. */
@@ -1220,6 +1246,46 @@ export function checkLevel(level, limits, moves = {}) {
     }
   });
   problems.push(...layerThingProblems(level));
+  // Snow drifts and conveyor belts (Step 25).
+  const looksAt = (c, r) => level.looks?.[r]?.[c] ?? null;
+  const inMap = (c, r) => c >= 0 && r >= 0 && c < W && r < H;
+  const CLIMBS = ['ladder', 'ramp', 'stairs', 'toaster'];
+  const near8 = (c, r, d = 1) => {
+    const out = [];
+    for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) if ((dr || dc) && inMap(c + dc, r + dr)) out.push([c + dc, r + dr]);
+    return out;
+  };
+  const vents = new Set(level.things.filter((t) => t.type === 'vent' && !t.layer).map((t) => t.row * W + t.col));
+  const snowGap = moves.snowClearance ?? 2;
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      if (looksAt(c, r) !== 'snow') continue;
+      const here = level.where(r, c);
+      if (bossCells.has(r * W + c)) problems.push(`${here}: no snow drifts on a boss's platform.`);
+      // Snow slows you, so it stays away from any ledge or climb you might need a run-up for.
+      const ledge = near8(c, r, snowGap).find(([cc, rr]) => CLIMBS.includes(level.cells[rr][cc]) || (SURFACES.includes(level.cells[rr][cc]) && level.heights[rr][cc] !== level.heights[r][c]));
+      if (ledge) problems.push(`${here}: a snow drift can't be within ${snowGap} cells of a ledge, ladder, ramp, stairs or toaster pad (${level.where(ledge[1], ledge[0])}).`);
+    }
+  }
+  if ((level.belts ?? []).length && (moves.beltPush ?? 0) >= (moves.walkSpeed ?? Infinity)) problems.push(`${level.file}: belts push faster than you walk; you couldn't walk off one.`);
+  for (const b of level.belts ?? []) {
+    const here = level.where(b.row, b.col);
+    if (bossCells.has(b.row * W + b.col)) problems.push(`${here}: no conveyor belts on a boss's platform.`);
+    // Where it pushes you: never off the map, into a pit or down a drop.
+    const [nc, nr] = [b.col + b.step[0], b.row + b.step[1]];
+    const next = inMap(nc, nr) ? level.cells[nr][nc] : null;
+    if (!next || next === 'void') problems.push(`${here}: this belt pushes off the map; point it at floor or a wall.`);
+    else if (SURFACES.includes(next) && level.heights[nr][nc] < level.heights[b.row][b.col]) problems.push(`${here}: this belt pushes you off a drop (${level.where(nr, nc)}); point it at floor at its own height or a wall.`);
+    for (const [cc, rr] of near8(b.col, b.row)) {
+      const cell = level.cells[rr][cc];
+      const look = looksAt(cc, rr);
+      if ([...CLIMBS, 'mixer'].includes(cell)) problems.push(`${here}: a belt can't be next to a ladder, ramp, stairs, toaster pad or mixer (${level.where(rr, cc)}).`);
+      else if (vents.has(rr * W + cc) || ['snow', 'cold', 'ice', 'grease'].includes(look)) problems.push(`${here}: a belt can't be next to a frost vent, snow, cold floor, ice or grease (${level.where(rr, cc)}).`);
+    }
+    // Nothing sits on a belt (a 'layer: things' block could put something there).
+    const on = level.things.find((t) => t.col === b.col && t.row === b.row && (t.layer ?? 0) === 0);
+    if (on) problems.push(`${here}: nothing can sit on a conveyor belt (${on.type}).`);
+  }
   return problems;
 }
 

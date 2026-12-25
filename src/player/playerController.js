@@ -37,6 +37,7 @@ export function createPlayer(scene, input, colliders = []) {
     speedScale: 1, // share of your speed left: the strongest of `slows` (they never stack)
     slows: {}, // each slow's own share of your speed, e.g. { fridge: 0.7, vent: 0.3 } (set by hazards and bosses)
     onGrease: false, // standing on a grease spill: you barely grip the floor
+    belt: null, // the push [x, z] m/s of the conveyor belt you stand on (set by hazards), or null
     onIce: false, // standing on ice: even less grip
     lookScale: 1, // mouse turns slower while scoped, so aiming feels the same
     dashTime: 0, // seconds left in the current dash burst (0 = not dashing)
@@ -260,7 +261,9 @@ export function createPlayer(scene, input, colliders = []) {
     prevPos[2] = pos[2];
     const wasGrounded = state.grounded && v[1] <= 0;
     // On the ground you step up small ledges; slopes you can walk lift you as you go.
-    const { hitX, hitZ } = moveWithStep(pos, half, v[0] * dt, v[2] * dt, colliders, footing ? LV.stepHeight : 0);
+    // A conveyor belt under you (Step 25) adds its push to this step's move, not to your speed.
+    const belt = footing && !state.climbing ? state.belt : null;
+    const { hitX, hitZ } = moveWithStep(pos, half, (v[0] + (belt?.[0] ?? 0)) * dt, (v[2] + (belt?.[1] ?? 0)) * dt, colliders, footing ? LV.stepHeight : 0);
     if (hitX) v[0] = 0;
     if (hitZ) v[2] = 0;
     const falling = v[1] < 0;
@@ -340,6 +343,7 @@ export function createPlayer(scene, input, colliders = []) {
     state.speedScale = 1;
     state.slows = {};
     state.onGrease = false;
+    state.belt = null;
     state.onIce = false;
     state.dashTime = 0;
     state.dashWait = 0;

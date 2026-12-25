@@ -1088,7 +1088,7 @@ export function createGame({ scene, input, hud, menu }) {
     rockets.setColliders(built.colliders);
     bombs.setColliders(built.colliders);
     shots.setColliders(built.colliders);
-    pickups.setColliders(built.colliders);
+    pickups.setColliders(built.colliders, built.beltAt);
     lvl.hasRecipe = false;
     lvl.usedCheckpoints.clear();
     lvl.deadIds.clear();

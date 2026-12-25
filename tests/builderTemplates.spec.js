@@ -36,7 +36,7 @@ test('every template passes the checker in all 4 turns', async ({ game: p }) => 
     }
     return { ids: TEMPLATES.map((t) => t.id), rows };
   });
-  expect(out.ids).toEqual(['fridge', 'freezer', 'toasterRecipe', 'stairs', 'lockedDoor', 'secret', 'shelf', 'boss']);
+  expect(out.ids).toEqual(['fridge', 'freezer', 'toasterRecipe', 'stairs', 'lockedDoor', 'secret', 'shelf', 'boss', 'belts']);
   for (const [id, turns, problems] of out.rows) expect(problems, `${id}, turned ${turns * 90}°`).toBe('');
 });
 
@@ -85,7 +85,7 @@ test('secrets, shelves, one recipe, and where a template can\'t go', async ({ ga
 test('ghost, R to turn, click to stamp, one Undo for the whole stamp', async ({ game: p }) => {
   await newLevel(p);
   await p.click('[data-btab=templates]');
-  await expect(p.locator('#bPaletteList .b-item')).toHaveCount(8);
+  await expect(p.locator('#bPaletteList .b-item')).toHaveCount(9);
   await expect(p.locator('#bTurnRow')).toBeVisible();
   await p.click('#bPaletteList [data-sym=fridge]');
   await expect(p.locator('#bTip')).toContainText('Walk-in fridge room');

@@ -8,15 +8,15 @@ import { CONFIG } from '../config.js';
 
 export const EDIT_ENEMIES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard', 'sourdoughStarter', 'popcornKernel', 'cinnamonSwirl', 'iceCreamScoop', 'jellyBouncer', 'fortuneCookie', 'cookieShard'];
 export const EDIT_BOSSES = ['boss', 'fruitcake'];
-export const EDIT_HAZARDS = ['burner', 'oven', 'fridge', 'mixer', 'grease', 'ice', 'vent', 'icicle', 'cooker'];
+export const EDIT_HAZARDS = ['burner', 'oven', 'fridge', 'mixer', 'grease', 'ice', 'vent', 'icicle', 'cooker', 'snow', 'belt'];
 
 // --- The rules, by key name -------------------------------------------------
 /** Never editable anywhere: prices, coins and drops, upgrade steps, and what shapes the map or the checker. */
-const NEVER = new Set(['price', 'coins', 'donutChance', 'speedStep', 'rangeStep', 'ceilingHeight', 'bladeTop', 'thickness', 'minOpenDistance', 'maxOpenDistance', 'minCloseDelay', 'maxCloseDelay', 'mouthHeight', 'scopeZoom', 'recoilKick', 'waveSteps']);
+const NEVER = new Set(['price', 'coins', 'donutChance', 'speedStep', 'rangeStep', 'ceilingHeight', 'bladeTop', 'thickness', 'minOpenDistance', 'maxOpenDistance', 'minCloseDelay', 'maxCloseDelay', 'mouthHeight', 'scopeZoom', 'recoilKick', 'waveSteps', 'clearance']);
 /** Warnings and wind-ups: 1× to 4× only (they can never get shorter). */
 const WARNINGS = new Set(['attackWindup', 'windup', 'fuseTime', 'diveWarning', 'coilTime', 'rattleTime', 'puffTime', 'crackTime', 'firstShotDelay', 'warning', 'shake']);
 /** Knock and bump: 0.25× to 1×, so nothing can throw you out of a level. */
-const KNOCKS = new Set(['knockUp', 'knockback', 'contactKnock', 'bumpUp']);
+const KNOCKS = new Set(['knockUp', 'knockback', 'contactKnock', 'bumpUp', 'push']); // (a belt's push too)
 /** Fast attacks and enemy speeds: 0.25× to 2×. */
 const FAST = new Set(['speed', 'rollSpeed', 'diveSpeed', 'kernelSpeed', 'waveSpeed', 'speedScale']);
 /** Hazard reach: 0.25× to 1.5×. */
@@ -103,6 +103,7 @@ const LABELS = {
   windup: 'Warning (s)',
   warning: 'Warning (s)',
   noticeDistance: 'Notice distance (m)',
+  push: 'Push (m/s)',
   openDistance: 'Opens when you are this close (m)',
   closeDelay: 'Closes after (s)',
   knockback: 'Knockback',

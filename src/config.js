@@ -169,6 +169,18 @@ export const CONFIG = {
       slow: 0.3, // share of speed left while slowed (you and enemies)
       slowTime: 1.5, // seconds the slow lasts after the puff touches you
     },
+    // Step 25 (Santa's Bakery): snow drifts '_' slow anyone walking in them
+    // (not flyers). Slows never stack: the strongest one wins.
+    snow: {
+      slow: 0.6, // share of speed left while you stand in snow
+      clearance: 2, // cells: no height change, ladder, ramp, stairs or toaster pad this close (the checker)
+    },
+    // Conveyor belts '<' '>' '{' '}': push anyone standing on one along it.
+    // The push is only while you stand on it: no speed carries off the end.
+    belt: {
+      push: 3, // m/s (walking is 6, so you can always walk off against it)
+      stripeSpeed: 0.75, // how fast the arrow stripes scroll (texture repeats per second)
+    },
     icicle: {
       trigger: 3, // m: it starts shaking when you're this close (flat distance)
       shake: 0.8, // seconds of shaking before it drops
@@ -1170,6 +1182,9 @@ export const NAV_OPTIONS = {
   shelfThickness: CONFIG.level.shelfThickness,
   clearance: CONFIG.move.height, // room you need over your feet to stand somewhere
   shelfGap: CONFIG.level.shelfGap * CONFIG.level.heightUnit, // m from what's under a shelf to its top
+  snowClearance: CONFIG.hazards.snow.clearance, // Step 25: cells around snow with no ledge or climb
+  walkSpeed: CONFIG.move.walkSpeed, // (belts must push slower than this, so you can always walk off)
+  beltPush: CONFIG.hazards.belt.push,
 };
 
 /** Options for parseLevel. */

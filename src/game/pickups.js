@@ -20,6 +20,7 @@ const GRAVITY = 20;
  */
 export function createPickups(scene) {
   let colliders = [];
+  let beltAt = null; // the level's belt lookup (x, z, feet) -> push or null
   const gold = new StandardMaterial('coinMat', scene);
   gold.diffuseColor = new Color3(1, 0.78, 0.15);
   gold.emissiveColor = new Color3(0.45, 0.3, 0.02);
@@ -344,6 +345,12 @@ export function createPickups(scene) {
         p.vel[1] = 0;
         p.vel[0] *= 0.8;
         p.vel[2] *= 0.8;
+        // Resting on a conveyor belt (Step 25): it carries the pickup along.
+        const push = beltAt?.(p.pos[0], p.pos[2], p.pos[1] - HALF[1]);
+        if (push) {
+          moveAxis(p.pos, HALF, 0, push[0] * dt, colliders);
+          moveAxis(p.pos, HALF, 2, push[1] * dt, colliders);
+        }
       }
       p.spin += CONFIG.coins.spinSpeed * dt;
       place(p);
@@ -371,8 +378,9 @@ export function createPickups(scene) {
     spawn,
     tick,
     clear,
-    setColliders(c) {
+    setColliders(c, belts = null) {
       colliders = c;
+      beltAt = belts;
     },
     restyle,
     /** The Models look's parts (for tests). */

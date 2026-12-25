@@ -263,6 +263,40 @@ function wedgeMesh(scene, min, max, axis, sign, y0, y1) {
   return mesh;
 }
 
+/** Snow and belt materials (Step 25), made once per scene and shared. */
+const winterByScene = new WeakMap();
+function winterMaterials(scene) {
+  if (winterByScene.has(scene)) return winterByScene.get(scene);
+  const snow = new StandardMaterial('snowMat', scene);
+  snow.diffuseColor = new Color3(0.97, 0.98, 1);
+  snow.emissiveColor = new Color3(0.14, 0.15, 0.18);
+  snow.specularColor = new Color3(0.1, 0.1, 0.12);
+  // Belt: dark rubber with bright chevrons pointing up the texture (+v).
+  const tex = new DynamicTexture('beltTex', { width: 64, height: 64 }, scene, true);
+  const ctx = tex.getContext();
+  ctx.fillStyle = '#2a2d33';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#f2c230';
+  ctx.lineWidth = 9;
+  for (const y0 of [12, 44]) {
+    ctx.beginPath();
+    ctx.moveTo(10, y0 + 14);
+    ctx.lineTo(32, y0 - 2);
+    ctx.lineTo(54, y0 + 14);
+    ctx.stroke();
+  }
+  tex.update();
+  tex.wrapU = tex.wrapV = 1; // (wrap)
+  const belt = new StandardMaterial('beltMat', scene);
+  belt.diffuseTexture = tex;
+  belt.emissiveColor = new Color3(0.2, 0.2, 0.2);
+  belt.specularColor = new Color3(0.05, 0.05, 0.05);
+  const W = { snow, belt };
+  winterByScene.set(scene, W);
+  scene.onDisposeObservable.addOnce(() => winterByScene.delete(scene));
+  return W;
+}
+
 /**
  * Build a parsed level into the scene. Returns the colliders plus handles
  * for the exit, recipe and checkpoints. Everything hangs off one root node,
@@ -338,7 +372,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
   const rawLook = (col, row) => level.looks?.[row]?.[col] ?? 'counter';
   /** The look of a cell on a layer (on a floating shelf: its own looks grid, or null). */
   const lookOn = (col, row, layer = 0) => (layer ? layers[layer - 1].looks?.[row]?.[col] ?? null : rawLook(col, row));
-  const FLOOR_LOOKS = ['cold', 'grease', 'ice'];
+  const FLOOR_LOOKS = ['cold', 'grease', 'ice', 'snow', 'belt'];
   /** What a raised block looks like (fridge floors and grease take the block's look from a neighbor). */
   const lookAt = (col, row) => {
     const look = rawLook(col, row);
@@ -748,6 +782,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
 
   const mixers = []; // { pos, spinner }
   const cookers = []; // { pos, center, half, box, node, lid }
+  const beltByCell = new Map((level.belts ?? []).map((b) => [`${b.col},${b.row}`, b]));
 
   // Walk-in fridge floors (frosty, with the fridge's own ceiling) and grease
   // spills, on the floor and on floating shelves.
@@ -761,6 +796,25 @@ export function buildLevel(scene, level, { preview = false } = {}) {
         addBox('frost', { width: CS, height: 0.03, depth: CS }, [x, y + 0.015, z], M.frost, { collide: false });
         // (A fridge door's doorway has the wall strip above its door instead.)
         if (g.cells[row][col] !== 'door') addBox('fridgeCeiling', { width: CS, height: 0.3, depth: CS }, [x, y + HZ.fridge.ceilingHeight + 0.15, z], M.fridgeInside);
+      } else if (look === 'snow') {
+        // Step 25: a soft, flat snow drift (no collider: it only slows you).
+        const W = winterMaterials(scene);
+        const mound = MeshBuilder.CreateCylinder('snow', { diameterTop: CS * 0.85, diameterBottom: CS * 1.08, height: 0.14, tessellation: 12 }, scene);
+        mound.scaling.set(1, 1, 0.9 + ((col * 5 + row * 3) % 3) * 0.07);
+        mound.position.set(x, y + 0.07, z);
+        merge(mound, W.snow);
+      } else if (look === 'belt') {
+        // Step 25: a conveyor belt; its arrow stripes scroll the way it pushes.
+        const W = winterMaterials(scene);
+        const belt = beltByCell.get(`${col},${row}`);
+        const top = MeshBuilder.CreateGround('belt', { width: CS * 0.92, height: CS }, scene);
+        top.rotation.y = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[belt.dir];
+        top.position.set(x, y + 0.035, z);
+        merge(top, W.belt);
+        for (const side of [-1, 1]) {
+          const along = belt.step[0] !== 0; // the rails run along the push
+          addBox('beltRail', along ? { width: CS, height: 0.08, depth: 0.08 } : { width: 0.08, height: 0.08, depth: CS }, along ? [x, y + 0.04, z + side * CS * 0.48] : [x + side * CS * 0.48, y + 0.04, z], M.steel, { collide: false });
+        }
       } else if (look === 'ice') {
         // A glassy sheet of ice, a little wider than the cell so patches join up.
         addBox('ice', { width: CS * 1.02, height: 0.04, depth: CS * 1.02 }, [x, y + 0.02, z], M.ice, { collide: false });
@@ -1548,6 +1602,15 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     vents,
     icicles,
     /** The looks name of the cell under (x, z) if it's a floor hazard ('cold', 'grease' or 'ice') at that height, else null. */
+    /** The push of the belt you'd stand on at this spot (world [x, z] in m/s), or null. */
+    beltAt(x, z, feet) {
+      if (!beltByCell.size) return null;
+      const [c, r] = cellOf(x, z);
+      const b = beltByCell.get(`${c},${r}`);
+      if (!b || Math.abs(feet - cellHeight(c, r)) > 0.3) return null;
+      const P = HZ.belt.push;
+      return [b.step[0] * P, -b.step[1] * P]; // (map top is +Z)
+    },
     floorLookAt(x, z, feet) {
       const [c, r] = cellOf(x, z);
       if (c < 0 || r < 0 || c >= level.width || r >= level.height) return null;
@@ -1607,6 +1670,7 @@ export function buildLevel(scene, level, { preview = false } = {}) {
     /** Per-frame animation. */
     animate(dt) {
       time += dt;
+      if (beltByCell.size) winterMaterials(scene).belt.diffuseTexture.vOffset = -((time * HZ.belt.stripeSpeed) % 1); // (stripes move toward each belt's arrow)
       recipe.rotation.y = time * 1.5;
       recipe.position.y = recipeY + 1.2 + Math.sin(time * 2.5) * 0.12;
       if (dome && domeOpen && dome.isEnabled()) {

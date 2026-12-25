@@ -145,15 +145,27 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     const slows = (player.state.slows ??= {});
     slows.fridge = speedFor(you.cold);
     slows.vent = you.ventTime > 0 ? V.slow : 1;
+    slows.snow = look === 'snow' ? HZ.snow.slow : 1; // (Step 25)
     player.state.onGrease = look === 'grease';
     player.state.onIce = look === 'ice';
+    // A belt pushes you while you stand on it (the player moves you; nothing carries off the end).
+    player.state.belt = player.state.grounded && !player.state.climbing && built.beltAt ? built.beltAt(p[0], p[2], player.feetY) : null;
     for (const e of enemies.list) {
       const under = built.floorLookAt(e.pos[0], e.pos[2], e.pos[1] - e.half[1]);
       e.cold = chill(e.cold ?? 0, under === 'cold', dt);
       e.ventTime = Math.max(0, (e.ventTime ?? 0) - dt);
-      // Enemies don't stack slows either (the Frosting Thrower is on top, in enemies.js).
-      e.speedScale = Math.min(speedFor(e.cold), e.ventTime > 0 ? V.slow : 1);
+      // Enemies don't stack slows either: the strongest wins (with the Frosting Thrower's, in enemies.js).
+      const walks = !e.cfg.hoverHeight; // (flyers skim over snow)
+      e.speedScale = Math.min(speedFor(e.cold), e.ventTime > 0 ? V.slow : 1, walks && under === 'snow' ? HZ.snow.slow : 1);
       e.onIce = under === 'ice';
+      // Belts push walking enemies that stand on them. One slower than the belt
+      // is pushed at half its own speed, so it can still walk off against it.
+      const push = walks && e.cfg.speed && e.grounded && !e.climb && !e.flight && built.beltAt ? built.beltAt(e.pos[0], e.pos[2], e.pos[1] - e.half[1]) : null;
+      if (push) {
+        const k = Math.min(1, (0.5 * e.cfg.speed) / HZ.belt.push);
+        moveAxis(e.pos, e.half, 0, push[0] * k * dt, colliders);
+        moveAxis(e.pos, e.half, 2, push[1] * k * dt, colliders);
+      }
     }
   }
 

@@ -9,6 +9,7 @@ const DASH = CONFIG.move.dash.lift;
 const DOORS = CONFIG.doors;
 const LIM = CONFIG.levelLimits;
 const B = CONFIG.builder;
+const HZ = CONFIG.hazards;
 const PR = CONFIG.pretzelRoller;
 const WG = CONFIG.waffleGuard;
 const SD = CONFIG.sourdoughStarter;
@@ -179,6 +180,14 @@ ${grid('#####', '##D##', '.....')}`,
 <p>A boss (<code>G</code> The Burnt Loaf, or <code>K</code> The Frozen Fruitcake) stays on its <b>platform</b>: the floor cells joined to it at the same height. The platform must be at least ${LIM.minBossPlatform}×${LIM.minBossPlatform}, and the recipe goes on it.</p>
 <p>The fight starts when you step on the platform. At most 1 boss a level, and no Cherry Bombs on the platform (they'd grow back during the fight).</p>
 <p>Template: <b>Boss arena</b>.</p>`,
+  },
+  {
+    id: 'winter',
+    title: 'Snow and conveyor belts',
+    html: `
+<p><b>Snow drifts</b> <code>_</code> slow you (and walking enemies) to ${Math.round(HZ.snow.slow * 100)}% while you're in them. Slows never add up: the strongest one wins. Keep snow ${HZ.snow.clearance} cells away from ledges, ladders, ramps, stairs and toaster pads, so no jump needs a run-up through it.</p>
+<p><b>Conveyor belts</b> push anyone standing on them ${HZ.belt.push} m/s: <code>&gt;</code> right, <code>&lt;</code> left, <code>{</code> toward the top of the map, <code>}</code> toward the bottom. You walk ${CONFIG.move.walkSpeed} m/s, so you can always walk off against one, and the push stops the moment you step or jump off. Point every belt at floor or a wall, never off a drop or the map. Belts can't be next to ladders, ramps, stairs, toaster pads, mixers, frost vents, snow, cold floor, ice or grease, and nothing can sit on one. Belts also carry dropped pickups.</p>
+<p>Neither goes on floating shelves or a boss's platform. The <b>Conveyor loop</b> template is a ready-made belt room.</p>`,
   },
   {
     id: 'themes',

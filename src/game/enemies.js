@@ -15,8 +15,8 @@ import { NO_SPLAT, motionState, squish, stepMotion, stepSplat } from './looks/mo
 
 const HIT_FLASH_TIME = 0.1;
 
-/** An enemy's walking speed now: fridges and Frosting Thrower hits slow it down. */
-const speedOf = (e) => e.cfg.speed * (e.speedScale ?? 1) * (e.frostTime > 0 ? CONFIG.frost.slow : 1);
+/** An enemy's walking speed now: fridges, vents, snow and Frosting Thrower hits slow it; the strongest slow wins (they never stack). */
+const speedOf = (e) => e.cfg.speed * Math.min(e.speedScale ?? 1, e.frostTime > 0 ? CONFIG.frost.slow : 1);
 const YEAST_PALE = [0.97, 0.93, 0.82];
 const YEAST_PINK = [1, 0.55, 0.55];
 const LOAF_REAR = 0.55; // radians the Stale Loaf tilts back before a slam

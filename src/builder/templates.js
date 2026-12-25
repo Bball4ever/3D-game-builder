@@ -180,17 +180,35 @@ export const TEMPLATES = [
       '........',
     ],
   },
+  {
+    id: 'belts',
+    name: 'Conveyor loop',
+    tip: 'A room with two conveyor belts running opposite ways and ammo between them. Belts push 3 m/s: walk against one to get off it.',
+    map: [
+      '#######',
+      '#>>>>.#',
+      '#.....#',
+      '#..a..#',
+      '#.....#',
+      '#.<<<<#',
+      '###D###',
+    ],
+  },
 ];
 
 const KEEP = '~';
 /** Things there's only one of in a level: stamping one moves it here. (Either boss counts as the one boss.) */
 const ONLY_ONE = { P: 'P', E: 'E', R: 'R', G: 'boss', K: 'boss' };
 
-/** Turn a grid of rows a quarter turn clockwise. */
-function turnRows(rows) {
+/** A conveyor belt's arrow after a quarter turn clockwise (right -> down -> left -> up). */
+const BELT_TURN = { '>': '}', '}': '<', '<': '{', '{': '>' };
+
+/** Turn a grid of rows a quarter turn clockwise (belt arrows turn with it in a map). */
+function turnRows(rows, isMap = false) {
   const h = rows.length;
   const w = rows[0].length;
-  return Array.from({ length: w }, (_, r) => Array.from({ length: h }, (_, c) => rows[h - 1 - c][r]).join(''));
+  const turn = (ch) => (isMap ? (BELT_TURN[ch] ?? ch) : ch);
+  return Array.from({ length: w }, (_, r) => Array.from({ length: h }, (_, c) => turn(rows[h - 1 - c][r])).join(''));
 }
 
 /**
@@ -209,10 +227,10 @@ export function turnTemplate(t, turns = 0) {
   for (let i = 0; i < ((turns % 4) + 4) % 4; i++) {
     const h = out.map.length;
     out = {
-      map: turnRows(out.map),
+      map: turnRows(out.map, true),
       heights: turnRows(out.heights),
       looks: turnRows(out.looks),
-      shelf: out.shelf && { map: turnRows(out.shelf.map), heights: turnRows(out.shelf.heights), looks: turnRows(out.shelf.looks) },
+      shelf: out.shelf && { map: turnRows(out.shelf.map, true), heights: turnRows(out.shelf.heights), looks: turnRows(out.shelf.looks) },
       switch: out.switch && [out.switch[1], h - 1 - out.switch[0]],
     };
   }

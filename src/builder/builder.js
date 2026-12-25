@@ -80,6 +80,12 @@ const LOOK = {
   U: { box: '#7b8592', text: 'U' },
   K: { dot: '#4a2a1a', text: 'K', textColor: '#8fe0ff', big: true },
   V: { dot: '#bfe6ff', text: 'V' },
+  // Step 25: snow and belts (arrows show the push).
+  _: { fill: '#f4f8ff' },
+  '>': { fill: '#3a3f47', text: '→', textColor: '#f2c230' },
+  '<': { fill: '#3a3f47', text: '←', textColor: '#f2c230' },
+  '{': { fill: '#3a3f47', text: '↑', textColor: '#f2c230' },
+  '}': { fill: '#3a3f47', text: '↓', textColor: '#f2c230' },
   I: { dot: '#e6f7ff', text: 'I', textColor: '#2a5d84' },
   // Custom enemies: drawn in their recipe's color (see lookOf), grey with no recipe.
   ...Object.fromEntries(ENEMY_SYMBOLS.map((sym) => [sym, { dot: '#9aa3ad', text: sym, textColor: '#111' }])),
@@ -1919,7 +1925,7 @@ export function createBuilder({ onPlay = () => {}, onClose = () => {}, onOpenEdi
       return { id, model, result, view, tab, picked, turns, deleting, layer, undo: undoStack.length, redo: redoStack.length };
     },
     /** For tests: the templates and what's needed to check one stamped into a new level. */
-    templates: { TEMPLATES, stampTemplate, checkModel, starterModel, blankLayer },
+    templates: { TEMPLATES, stampTemplate, turnTemplate, checkModel, starterModel, blankLayer },
     /** For tests: the live 3D view (null while it's hidden or you're not in the editor). */
     get preview() {
       return preview;
