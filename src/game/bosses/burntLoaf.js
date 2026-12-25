@@ -4,9 +4,65 @@ import '@babylonjs/core/Meshes/instancedMesh'; // side effect: enables mesh.crea
 import { CONFIG } from '../../config.js';
 import { raycast } from '../../physics/collision.js';
 import { bossMat } from './bossMat.js';
+import { buildBossModel, bossFace } from './bossModel.js';
+import { lookMaterial } from '../looks/build.js';
+import { getGraphics } from '../../input/settings.js';
 
 const B = CONFIG.boss;
 const SMOKE_PUFFS = 6;
+const PI = Math.PI;
+const [BW, BH] = B.size;
+
+// The Models look: a huge charred loaf with glowing orange cracks, big angry
+// eyes and mouth, and its arm. The cracks, eyes and mouth stay on the boss's
+// own glowing materials, so phase 2 still lights them up.
+const CRACKS = [
+  [0, -0.9, 0.4, 1.4],
+  [0.3, 0, -0.5, 1.6],
+  [-0.25, 0.8, 0.3, 1.3],
+  [0.5, 1.1, 1.2, 0.8],
+];
+const MODEL = {
+  colors: { crust: [0.24, 0.13, 0.07], char: [0.09, 0.06, 0.04], burnt: [0.13, 0.08, 0.05], brow: [0.05, 0.03, 0.02], ash: [0.35, 0.32, 0.3] },
+  nodes: { arm: { pos: [BW * 0.5, BH * 0.55, 0.6] } },
+  parts: [
+    // A huge loaf lying along its facing direction (the same size as the simple look).
+    { shape: 'capsule', size: [BW * 0.42, BW * 1.25], scale: [1, 1, (BH * 0.95) / (BW * 0.84)], rot: [PI / 2, 0, 0], pos: [0, BH * 0.47, 0], slot: 'crust', tess: 18 },
+    // A burnt top, and charred patches down its sides.
+    { shape: 'sphere', size: [BW * 0.8, BW * 0.28, BW * 1.12], pos: [0, BH * 0.86, 0], slot: 'burnt', tess: 16 },
+    ...[
+      // (only along its straight middle: z within ±0.8)
+      [1, 0.45, -0.5, 1.1],
+      [1, 0.7, 0.5, 0.8],
+      [-1, 0.5, -0.3, 1.1],
+      [-1, 0.75, 0.5, 0.7],
+      [1, 0.28, 0.4, 0.6],
+      [-1, 0.25, 0.4, 0.6],
+    ].map(([side, y, z, d]) => {
+      // On the loaf's curved side at that height (its half-height is BH * 0.475).
+      const k = (BH * y - BH * 0.47) / (BH * 0.475);
+      const x = BW * 0.41 * Math.sqrt(Math.max(0, 1 - k * k));
+      return { shape: 'sphere', size: [0.16, d * 0.8, d], pos: [side * x, BH * y, z], slot: 'char', tess: 8 };
+    }),
+    // Ash flecks on top.
+    ...[
+      [0.6, -0.4],
+      [-0.5, 0.3],
+      [0.1, 1.2],
+      [-0.2, -1.4],
+    ].map(([x, z]) => ({ shape: 'sphere', size: [0.22, 0.08, 0.22], pos: [x, BH * 0.97, z], slot: 'ash', tess: 6 })),
+    // The glowing cracks (each its own mesh: phase 2 makes them bigger).
+    ...CRACKS.map(([x, z, rot, len]) => ({ shape: 'box', size: [0.14, 0.08, len], pos: [x, BH * 0.99, z], rot: [0, rot, 0], mat: 'crack', alone: 'cracks' })),
+    // A glowing crack down each side, too.
+    ...[1, -1].map((side) => ({ shape: 'box', size: [0.06, 0.9, 0.12], pos: [side * BW * 0.41, BH * 0.5, 0.3 * side], rot: [0.5 * side, 0, 0], mat: 'crack', alone: 'cracks' })),
+    // Big angry ember eyes and a glowing mouth on its front end.
+    ...[-0.62, 0.62].map((x) => ({ shape: 'sphere', size: [0.62, 0.52, 0.3], pos: [x, BH * 0.64, 2.36], mat: 'eye', tess: 10 })),
+    ...bossFace({ at: [0, BH * 0.64, 2.42], s: 1.1, brow: 'ash', mouthMat: 'crack' }),
+    // The arm it throws with: a stubby crust lump that pulls back.
+    { shape: 'sphere', size: [0.85, 0.85, 1.25], slot: 'crust', node: 'arm', tess: 10 },
+    { shape: 'sphere', size: [0.5, 0.35, 0.6], pos: [0.2, 0.25, 0.2], slot: 'char', node: 'arm', tess: 6 },
+  ],
+};
 
 /**
  * The Burnt Loaf ('G'): rolling pins, ground slams with shockwaves you jump
@@ -25,6 +81,7 @@ export function createBurntLoaf(scene, core) {
     wave: bossMat(scene, 'bossWave', [1, 0.55, 0.2], [0.8, 0.35, 0.1]),
     smoke: bossMat(scene, 'bossSmoke', [0.25, 0.23, 0.22]),
   };
+  M.look = lookMaterial(scene); // the Models look's colors are baked in under this
   M.wave.alpha = 0.6;
   M.wave.backFaceCulling = false;
   M.smoke.alpha = 0.5;
@@ -48,7 +105,44 @@ export function createBurntLoaf(scene, core) {
   const waves = [];
   const pendingWaves = []; // phase 2: more rings after a delay
 
+  /** The look for the Graphics setting: Models, or the simple shapes if Simple (or a model fails). */
   function buildLook() {
+    if (getGraphics() === 'models') {
+      try {
+        return buildModel();
+      } catch (err) {
+        console.warn("Doughm: the Burnt Loaf's model didn't build, so it uses the simple look.", err);
+      }
+    }
+    return buildSimple();
+  }
+
+  function addSmoke() {
+    const smoke = [];
+    for (let i = 0; i < SMOKE_PUFFS; i++) {
+      const s = smokeSrc.createInstance('bossSmoke');
+      s.isPickable = false;
+      smoke.push({ mesh: s, t: i / SMOKE_PUFFS });
+    }
+    return smoke;
+  }
+
+  function buildModel() {
+    const root = new TransformNode('burntLoaf', scene);
+    const body = new TransformNode('burntLoafBody', scene);
+    body.parent = root;
+    let made;
+    try {
+      made = buildBossModel(scene, 'burntLoaf', MODEL, body, M);
+    } catch (err) {
+      root.dispose();
+      throw err;
+    }
+    const smoke = addSmoke();
+    return { look: 'models', root, body, arm: made.nodes.arm, cracks: made.alone.cracks, smoke, meshes: made.meshes, dispose: () => smoke.forEach((s) => s.mesh.dispose()) };
+  }
+
+  function buildSimple() {
     const root = new TransformNode('burntLoaf', scene);
     const [w, h] = B.size;
     const body = new TransformNode('burntLoafBody', scene);
@@ -67,12 +161,7 @@ export function createBurntLoaf(scene, core) {
     top.material = M.burnt;
     top.parent = body;
     const cracks = [];
-    for (const [x, z, rot, len] of [
-      [0, -0.9, 0.4, 1.4],
-      [0.3, 0, -0.5, 1.6],
-      [-0.25, 0.8, 0.3, 1.3],
-      [0.5, 1.1, 1.2, 0.8],
-    ]) {
+    for (const [x, z, rot, len] of CRACKS) {
       const c = MeshBuilder.CreateBox('burntLoafCrack', { width: 0.14, height: 0.08, depth: len }, scene);
       c.position.set(x, h * 0.99, z);
       c.rotation.y = rot;
@@ -93,13 +182,8 @@ export function createBurntLoaf(scene, core) {
     arm.position.set(w * 0.5, h * 0.55, 0.6);
     arm.material = M.crust;
     arm.parent = body;
-    const smoke = [];
-    for (let i = 0; i < SMOKE_PUFFS; i++) {
-      const s = smokeSrc.createInstance('bossSmoke');
-      s.isPickable = false;
-      smoke.push({ mesh: s, t: i / SMOKE_PUFFS });
-    }
-    return { root, body, arm, cracks, smoke, meshes: [loaf, top, ...cracks], dispose: () => smoke.forEach((s) => s.mesh.dispose()) };
+    const smoke = addSmoke();
+    return { look: 'simple', root, body, arm, cracks, smoke, meshes: [loaf, top, ...cracks], dispose: () => smoke.forEach((s) => s.mesh.dispose()) };
   }
 
   function clearShots() {

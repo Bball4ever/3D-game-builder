@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js';
 import { raycast, raycastBox } from '../physics/collision.js';
 import { createBurntLoaf } from './bosses/burntLoaf.js';
 import { createFruitcake } from './bosses/fruitcake.js';
+import { getGraphics, onChange as onSettingsChange } from '../input/settings.js';
 
 /**
  * The boss fight, shared by every boss. A boss sits on its platform (the
@@ -89,6 +90,35 @@ export function createBoss(scene, hooks) {
     };
     sync();
   }
+
+  /** Graphics changed in Settings: rebuild the boss's look in the same pose, even mid-attack. */
+  function restyle() {
+    if (!boss) return;
+    const old = boss.look;
+    const body = { p: old.body.position.clone(), r: old.body.rotation.clone() };
+    const enabled = old.root.isEnabled();
+    old.dispose?.();
+    old.root.dispose();
+    boss.look = kind.buildLook();
+    boss.look.body.position.copyFrom(body.p);
+    boss.look.body.rotation.copyFrom(body.r);
+    boss.look.root.setEnabled(enabled);
+    if (boss.phase === 2) kind.onPhase2(boss);
+    if (boss.attack) kind.pose(boss, boss.attack, Math.min(1, boss.attack.time / boss.attack.windup));
+    else if (boss.state === 'fight') kind.pose(boss, null, 0);
+    if (boss.state === 'dead') {
+      // (its sinking pose, as the tick sets it)
+      boss.look.body.position.copyFrom(body.p);
+      boss.look.body.rotation.copyFrom(body.r);
+    }
+    sync();
+  }
+  let lastGraphics = getGraphics();
+  onSettingsChange(() => {
+    if (getGraphics() === lastGraphics) return;
+    lastGraphics = getGraphics();
+    restyle();
+  });
 
   function clear() {
     if (boss) {
@@ -311,6 +341,7 @@ export function createBoss(scene, hooks) {
       return { name: boss.cfg.name, health: boss.health, max: boss.cfg.health, angryAt: boss.cfg.phase2.at };
     },
     alive: () => Boolean(boss && boss.state !== 'dead'),
+    restyle,
     /** Frosting Thrower hit: slows its walk for a moment (only during the fight). */
     frost(time) {
       if (boss && boss.state === 'fight') boss.frostTime = time;

@@ -17,9 +17,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 
 const OWN = 'own'; // the color slot for parts that get the enemy's own material
+const isOwn = (slot) => slot.startsWith(OWN); // 'own', or another own part like the cookie's 'ownCrack'
+const GLASS = 'glass'; // see-through parts: their own template on the see-through material
 
 /** One simple part as a mesh, placed and turned (its vertices baked). */
-function partMesh(scene, p) {
+export function partMesh(scene, p) {
   const [a, b, c] = p.size;
   const t = p.tess ?? 10; // low detail: these are small and there can be dozens
   let m;
@@ -50,7 +52,7 @@ function partMesh(scene, p) {
 }
 
 /** Paint every vertex of a mesh one color. */
-function paint(mesh, [r, g, b]) {
+export function paint(mesh, [r, g, b]) {
   const n = mesh.getTotalVertices();
   const colors = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) colors.set([r, g, b, 1], i * 4);
@@ -78,7 +80,8 @@ export function faceParts({ node = 'body', at, s, mouth = 'frown', mouthDrop = 0
     // A frown: a flat middle and two ends angled down.
     parts.push({ shape: 'box', size: [s * 0.2, s * 0.06, s * 0.06], pos: [x, my, mz], slot: 'mouth', node });
     for (const side of [-1, 1]) {
-      parts.push({ shape: 'box', size: [s * 0.13, s * 0.06, s * 0.06], pos: [x + side * s * 0.14, my - s * 0.04, mz - s * 0.01], rot: [0, 0, side * 0.6], slot: 'mouth', node });
+      // (each corner's outer end lower: a frown)
+      parts.push({ shape: 'box', size: [s * 0.13, s * 0.06, s * 0.06], pos: [x + side * s * 0.14, my - s * 0.04, mz - s * 0.01], rot: [0, 0, -side * 0.6], slot: 'mouth', node });
     }
   }
   return parts;
@@ -91,12 +94,12 @@ export const FACE_COLORS = { eye: [1, 1, 1], pupil: [0.08, 0.05, 0.04], brow: [0
  * Build one type's templates from its recipe and a color table (a holiday
  * skin passes a different table). Returns { nodes, templates, own, face, hat, dispose }.
  */
-export function buildTemplates(scene, name, recipe, colors, material) {
+export function buildTemplates(scene, name, recipe, colors, material, { glass } = {}) {
   const table = { ...FACE_COLORS, ...recipe.colors, ...colors };
   const byNode = new Map();
   for (const p of recipe.parts) {
     const node = p.node ?? 'body';
-    const key = p.slot === OWN ? `${node}:${OWN}` : node;
+    const key = isOwn(p.slot) || p.slot === GLASS ? `${node}:${p.slot}` : node;
     if (!byNode.has(key)) byNode.set(key, []);
     byNode.get(key).push(p);
   }
@@ -107,7 +110,7 @@ export function buildTemplates(scene, name, recipe, colors, material) {
     for (const [key, parts] of byNode) {
       const meshes = parts.map((p) => {
         const m = partMesh(scene, p);
-        const color = p.slot === OWN ? [1, 1, 1] : table[p.slot];
+        const color = isOwn(p.slot) || p.slot === GLASS ? [1, 1, 1] : table[p.slot];
         if (!color) throw new Error(`${name}: no color for slot ${p.slot}`);
         paint(m, color);
         return m;
@@ -116,17 +119,19 @@ export function buildTemplates(scene, name, recipe, colors, material) {
       merged.name = `look_${name}_${key}`;
       merged.isVisible = false; // only its instances (and clones) show
       merged.isPickable = false;
-      merged.material = material;
-      merged.useVertexColors = true;
+      const [node, slot] = key.split(':');
+      const see = slot === GLASS;
+      if (see && !glass) throw new Error(`${name}: no see-through material`);
+      merged.material = see ? glass : material;
+      merged.useVertexColors = !see;
       made.push(merged);
-      const [node, isOwn] = key.split(':');
-      if (isOwn) {
-        own[node] = merged;
+      if (slot && isOwn(slot)) {
+        own[key] = { node, slot, mesh: merged };
       } else {
         // Each instance gets a tint (white = as built): hit flashes and blinks.
         merged.registerInstancedBuffer(VertexBuffer.ColorInstanceKind, 4);
         merged.instancedBuffers[VertexBuffer.ColorInstanceKind] = new Color4(1, 1, 1, 1);
-        templates[node] = merged;
+        templates[see ? key : node] = merged;
       }
     }
   } catch (err) {
@@ -140,6 +145,7 @@ export function buildTemplates(scene, name, recipe, colors, material) {
     templates,
     own,
     ownColor: recipe.ownColor,
+    ownColors: recipe.ownColors ?? {},
     face: { eyes: faceCount, mouth: mouthCount > 0 },
     hat: recipe.hat,
     meshes: made,
@@ -160,7 +166,9 @@ export function lookMaterial(scene) {
 /**
  * Put one enemy's model under `parent` (its motion node): a transform node per
  * moving part (named in the recipe, like e.tilt or e.wheel) and an instance
- * of each template. Returns { body, tints, ownMesh, ownMat, nodes, holders }.
+ * of each template, and a clone (with its own material) of each own part.
+ * Returns { body, tints, ownMesh, ownMat, owns, nodes }: owns has every own
+ * part by slot ({ mesh, mat }), ownMesh and ownMat are the main ('own') one.
  */
 export function placeModel(scene, set, parent, typeName) {
   const nodes = {};
@@ -177,27 +185,29 @@ export function placeModel(scene, set, parent, typeName) {
   for (const [t, p] of holders) t.parent = node(p);
   const tints = [];
   let body = null;
-  for (const [n, tpl] of Object.entries(set.templates)) {
-    const inst = tpl.createInstance(`${typeName}_${n}`);
+  for (const [key, tpl] of Object.entries(set.templates)) {
+    const n = key.split(':')[0];
+    const inst = tpl.createInstance(`${typeName}_${key}`);
     inst.isPickable = false;
     inst.instancedBuffers[VertexBuffer.ColorInstanceKind] = new Color4(1, 1, 1, 1);
     inst.parent = node(n);
     tints.push(inst);
     if (n === (set.bodyNode ?? 'body') || !body) body = inst;
   }
-  let ownMesh = null;
-  let ownMat = null;
-  for (const [n, tpl] of Object.entries(set.own)) {
-    ownMat = new StandardMaterial(`${typeName}OwnMat`, scene);
-    ownMat.diffuseColor = new Color3(...set.ownColor);
-    ownMat.specularColor = new Color3(0.08, 0.08, 0.08);
-    ownMesh = tpl.clone(`${typeName}_${n}_own`);
-    ownMesh.isVisible = true;
-    ownMesh.isPickable = false;
-    ownMesh.material = ownMat;
-    ownMesh.useVertexColors = true;
-    ownMesh.parent = node(n);
-    body = ownMesh; // the part a flash or blink shows on, like the simple look's body
+  const owns = {};
+  for (const { node: n, slot, mesh: tpl } of Object.values(set.own)) {
+    const mat = new StandardMaterial(`${typeName}_${slot}Mat`, scene);
+    mat.diffuseColor = new Color3(...(slot === OWN ? set.ownColor : set.ownColors[slot]));
+    mat.specularColor = new Color3(0.08, 0.08, 0.08);
+    const mesh = tpl.clone(`${typeName}_${n}_${slot}`);
+    mesh.isVisible = true;
+    mesh.isPickable = false;
+    mesh.material = mat;
+    mesh.useVertexColors = true;
+    mesh.parent = node(n);
+    owns[slot] = { mesh, mat };
   }
-  return { body, tints, ownMesh, ownMat, nodes };
+  const main = owns[OWN];
+  if (main) body = main.mesh; // the part a flash or blink shows on, like the simple look's body
+  return { body, tints, ownMesh: main?.mesh ?? null, ownMat: main?.mat ?? null, owns, nodes };
 }

@@ -1,5 +1,5 @@
-// Step 22 part 1a: the Graphics setting (Models or Simple), Show FPS, and the
-// first 8 enemy models: built in code, fitting their hit boxes, with faces,
+// Step 22 part 1: the Graphics setting (Models or Simple), Show FPS, and the
+// enemy and boss models: built in code, fitting their hit boxes, with faces,
 // squash and stretch, hit flashes, and switching looks mid-level.
 import fs from 'node:fs';
 import { test, expect, freezeSim, setCustomLevels, openCustom, play } from './helpers.js';
@@ -7,7 +7,23 @@ import { CONFIG } from '../src/config.js';
 
 const ARENA = fs.readFileSync(new URL('./maps/arena.txt', import.meta.url), 'utf8');
 const L = CONFIG.looks;
-const TYPES = ['moldyDough', 'crumbSpitter', 'yeastBomb', 'staleLoaf', 'sprinkle', 'creamPuff', 'pretzelRoller', 'waffleGuard'];
+const TYPES = [
+  'moldyDough',
+  'crumbSpitter',
+  'yeastBomb',
+  'staleLoaf',
+  'sprinkle',
+  'creamPuff',
+  'pretzelRoller',
+  'waffleGuard',
+  'sourdoughStarter',
+  'popcornKernel',
+  'cinnamonSwirl',
+  'iceCreamScoop',
+  'jellyBouncer',
+  'fortuneCookie',
+  'cookieShard',
+];
 
 async function arena(p) {
   await setCustomLevels(p, [{ id: 'arena', text: ARENA }]);
@@ -69,7 +85,7 @@ test('each model fits its hit box, has a face, and switching looks swaps them li
     setup();
     const out = {};
     TYPES.forEach((t, i) => {
-      const e = still(t, 2 + (i % 4) * 4, 3 + Math.floor(i / 4) * 4);
+      const e = still(t, 2 + (i % 5) * 4, 2 + Math.floor(i / 5) * 4);
       e.yaw = 0; // (the hit box doesn't turn: measure the model facing straight)
       step();
       e.root.computeWorldMatrix(true);
@@ -344,4 +360,194 @@ test('holiday skins: a model rebuilt from another color table has those colors, 
   expect(r.red).toBeGreaterThan(100);
   expect(r.hats).toBe(true);
   expect(r.count).toBe(TYPES.length);
+});
+
+test('part 1b warnings on the models: the Swirl and Scoop stretch, the Starter stretches while its lid rattles, and poppers and splitters never splat', async ({ game: p }) => {
+  await arena(p);
+  const r = await p.evaluate(`(() => { ${H}
+    setup();
+    const out = {};
+    for (const [t, col] of [['cinnamonSwirl', 4], ['iceCreamScoop', 8]]) {
+      const e = still(t, col, 4);
+      step();
+      const rest = e.motion.scaling.y;
+      e.windup = e.cfg.windup * 0.5;
+      step();
+      out[t] = { rest, tall: e.motion.scaling.y, wide: e.motion.scaling.x, lean: e.motion.rotation.x };
+      e.windup = 0;
+    }
+    // The Starter: only while its lid rattles (the warning before each dough).
+    const s = still('sourdoughStarter', 14, 4);
+    step();
+    const calm = s.motion.scaling.y;
+    s.rattling = true;
+    step();
+    out.starter = { calm, rattle: s.motion.scaling.y, lean: s.motion.rotation.x, lid: !!s.lid && s.lid.parent?.parent?.parent === s.root };
+    s.rattling = false;
+    // A Popcorn Kernel and a Fortune Cookie die without a splat; a Jelly Bouncer splats.
+    const before = g.enemies.looks.splatting.length;
+    for (const [t, col] of [['popcornKernel', 4], ['fortuneCookie', 8]]) {
+      const e = still(t, col, 9);
+      step();
+      g.enemies.damage(e, 1e9);
+    }
+    out.noSplat = g.enemies.looks.splatting.length - before;
+    const j = still('jellyBouncer', 14, 9);
+    step();
+    g.enemies.damage(j, 1e9);
+    out.jellySplat = g.enemies.looks.splatting.length - before;
+    return out;
+  })()`);
+  for (const t of ['cinnamonSwirl', 'iceCreamScoop']) {
+    expect(r[t].rest, t).toBeCloseTo(1, 5);
+    expect(r[t].tall, t).toBeCloseTo(L.stretchTall, 5);
+    expect(r[t].wide, t).toBeCloseTo(L.stretchWide, 5);
+    expect(r[t].lean, t).toBeCloseTo((-L.stretchLean * Math.PI) / 180, 5);
+  }
+  expect(r.starter.calm).toBeCloseTo(1, 5);
+  expect(r.starter.rattle).toBeCloseTo(L.stretchTall, 5);
+  expect(r.starter.lean).toBeCloseTo(0, 5);
+  expect(r.noSplat).toBe(0);
+  expect(r.jellySplat).toBe(1);
+});
+
+test("the Popcorn's warning blink and the Fortune Cookie's crack glow show on the models, and the Starter's jar is see-through", async ({ game: p }) => {
+  await arena(p);
+  const r = await p.evaluate(`(() => { ${H}
+    setup();
+    // The Popcorn Kernel: its own material whitens and its body blinks as it puffs up.
+    const k = still('popcornKernel', 4, 4);
+    step();
+    const yellow = k.ownMat.diffuseColor.b;
+    k.awake = true;
+    k.fuse = 0;
+    let on = 0, off = 0, whiter = false;
+    for (let i = 0; i < 30; i++) { step(); if (k.dead) break; k.body.renderOverlay ? on++ : off++; whiter ||= k.ownMat.diffuseColor.b > yellow; }
+    // The Fortune Cookie: its crack is its own mesh and material, and glows as it cracks.
+    const f = still('fortuneCookie', 10, 4);
+    step();
+    const crackOwn = !!f.crack && !f.crack.isAnInstance && f.crack.material === f.crackMat && f.crack.parent === f.wheel;
+    const dark = f.crackMat.emissiveColor.r;
+    f.awake = true;
+    f.cracking = 0;
+    step(Math.floor(f.cfg.crackTime * 60 * 0.7));
+    const glow = f.crackMat?.emissiveColor.r ?? -1;
+    // Switching looks mid-crack keeps the glow.
+    setGraphics('simple');
+    const simpleGlow = f.crack.material.emissiveColor.r;
+    setGraphics('models');
+    const modelsGlow = f.crack.material.emissiveColor.r;
+    // The Sourdough jar's glass is its own see-through part.
+    const s = still('sourdoughStarter', 16, 4);
+    step();
+    const glass = s.tints.filter((t) => t.material?.alpha < 1).length;
+    return { kernelOwn: !k.body.isAnInstance, on, off, whiter, crackOwn, dark, glow, simpleGlow, modelsGlow, glass };
+  })()`);
+  expect(r.kernelOwn).toBe(true);
+  expect(r.on).toBeGreaterThan(0);
+  expect(r.off).toBeGreaterThan(0);
+  expect(r.whiter).toBe(true);
+  expect(r.crackOwn).toBe(true);
+  expect(r.glow).toBeGreaterThan(r.dark);
+  expect(r.simpleGlow).toBeCloseTo(r.glow, 5);
+  expect(r.modelsGlow).toBeCloseTo(r.glow, 5);
+  expect(r.glass).toBe(1);
+});
+
+test('bosses: both build in both looks, the phase-2 glow still lights the models, switching mid-windup keeps the attack going, and nothing is left behind', async ({ game: p }) => {
+  await play(p);
+  await freezeSim(p);
+  const r = await p.evaluate(`(() => { ${H}
+    const out = {};
+    const counts2 = () => { for (let i = 0; i < 3; i++) g.update(1 / 60); return counts(); };
+    for (const [lv, kind, glowMat] of [[2, 'burntLoaf', 'bossCrack'], [5, 'fruitcake', 'cakeIcing']]) {
+      g.run.screen = null; g.startLevel(lv); g.run.screen = null; g.enemies.clear();
+      const B = g.boss.boss;
+      const o = { kind: B.kind, models: B.look.look, meshes: B.look.meshes.length };
+      // The flash covers the whole model (once the fight is on).
+      B.state = 'fight';
+      g.player.reset([B.pos[0] + 5, B.floorY + 0.1, B.pos[2]], 0);
+      g.boss.damage(1); g.update(1 / 60);
+      o.flash = B.look.meshes.every((m) => m.renderOverlay);
+      // Phase 2: the glowing parts are on the material the glow changes.
+      const glowMeshes = B.look.meshes.filter((m) => m.material?.name === glowMat);
+      const before = glowMeshes[0]?.material.emissiveColor.clone();
+      B.state = 'fight';
+      g.boss.damage(B.health - B.cfg.health * B.cfg.phase2.at + 1);
+      o.glowParts = glowMeshes.length;
+      o.glowChanged = !!before && !before.equals(glowMeshes[0].material.emissiveColor);
+      // A windup, then switch looks in the middle of it.
+      g.player.reset([B.pos[0] + 5, B.floorY + 0.1, B.pos[2]], 0);
+      B.attack = null; B.attackTimer = 0;
+      let i = 0;
+      while (!B.attack && i++ < 300) g.update(1 / 60);
+      for (let k = 0; k < 5; k++) g.update(1 / 60);
+      const a = B.attack;
+      o.attack = a?.kind ?? null;
+      const t = a?.time ?? 0;
+      setGraphics('simple');
+      o.simple = B.look.look;
+      o.sameAttack = B.attack === a && B.attack.time === t;
+      o.armOk = !!B.look.arm && !B.look.arm.isDisposed();
+      let fired = false;
+      for (let k = 0; k < 300 && !fired; k++) { g.update(1 / 60); fired = B.attack !== a; }
+      o.fired = fired;
+      setGraphics('models');
+      o.back = B.look.look;
+      out[kind] = o;
+    }
+    // Counts go back after leaving a boss level and after switching looks.
+    g.startLevel(5); g.run.screen = null; counts2();
+    g.startLevel(2); g.run.screen = null;
+    const start = counts2();
+    g.startLevel(5); g.run.screen = null; counts2();
+    g.startLevel(2); g.run.screen = null;
+    const back = counts2();
+    setGraphics('simple'); counts2();
+    setGraphics('models');
+    const switched = counts2();
+    out.counts = { start, back, switched };
+    return out;
+  })()`);
+  for (const kind of ['burntLoaf', 'fruitcake']) {
+    const o = r[kind];
+    expect(o.kind, kind).toBe(kind);
+    expect(o.models, kind).toBe('models');
+    expect(o.flash, kind).toBe(true);
+    expect(o.glowParts, kind).toBeGreaterThan(0);
+    expect(o.glowChanged, kind).toBe(true);
+    expect(o.attack, kind).not.toBeNull();
+    expect(o.simple, kind).toBe('simple');
+    expect(o.sameAttack, kind).toBe(true);
+    expect(o.armOk, kind).toBe(true);
+    expect(o.fired, kind).toBe(true);
+    expect(o.back, kind).toBe('models');
+  }
+  expect(r.counts.back).toEqual(r.counts.start);
+  expect(r.counts.switched).toEqual(r.counts.start);
+});
+
+test('Chromebook speed: on Level 6, with every kind of enemy, Models draws far fewer meshes than Simple', async ({ game: p }) => {
+  await play(p);
+  await freezeSim(p);
+  const r = await p.evaluate(`(() => { ${H}
+    const out = {};
+    for (const mode of ['simple', 'models']) {
+      setGraphics(mode);
+      g.run.screen = null; g.startLevel(5); g.run.screen = null;
+      for (let i = 0; i < 3; i++) g.update(1 / 60);
+      // Each source mesh is about one draw call, however many instances it has.
+      const srcs = new Set();
+      for (const e of g.enemies.list) {
+        for (const m of e.root.getChildMeshes(false)) {
+          if (m.isEnabled() && (m.isVisible || m.isAnInstance)) srcs.add(m.isAnInstance ? m.sourceMesh : m);
+        }
+      }
+      out[mode] = { sources: srcs.size, types: new Set(g.enemies.list.map((e) => e.type)).size, looks: [...new Set(g.enemies.list.map((e) => e.look))] };
+    }
+    return out;
+  })()`);
+  expect(r.models.looks).toEqual(['models']);
+  expect(r.models.types).toBeGreaterThanOrEqual(13); // (Level 6 has every kind but the split-off shards)
+  expect(r.models.sources).toBeLessThan(r.simple.sources / 3);
 });

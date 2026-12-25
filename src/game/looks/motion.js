@@ -25,7 +25,11 @@ export function tellOf(e) {
     case 'staleLoaf':
       return e.windup > 0 ? { lean: 0 } : null; // it already rears back: just the stretch
     case 'waffleGuard':
+    case 'cinnamonSwirl': // its coil
+    case 'iceCreamScoop': // its arm pull
       return e.windup > 0 ? { lean: (L.stretchLean * Math.PI) / 180 } : null;
+    case 'sourdoughStarter':
+      return e.rattling ? { lean: 0 } : null; // its lid rattle (a jar doesn't lean)
     default:
       return null;
   }
