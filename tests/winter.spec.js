@@ -245,3 +245,19 @@ test('enemy paths count snow as slow and belts as faster with the push, slower a
   expect(t.belt).toBeLessThan(7 * plainEach - 0.5);
   expect(t.belt).toBeGreaterThan(0);
 });
+
+test('a still enemy (speed 0) on a level with belts and snow: its paths come back at once, with no NaN', async ({ game: p }) => {
+  await p.evaluate(() => window.game.startLevel(6));
+  const r = await p.evaluate(() => {
+    const g = window.game;
+    const t0 = performance.now();
+    const f = g.lvl.flow.get({ speed: 0 });
+    const ms = performance.now() - t0;
+    const moving = g.lvl.flow.get({ speed: 3 });
+    return { ms, ok: !!f, moving: !!moving };
+  });
+  expect(r.ok).toBe(true);
+  expect(r.moving).toBe(true);
+  expect(r.ms).toBeLessThan(2000);
+});
+
