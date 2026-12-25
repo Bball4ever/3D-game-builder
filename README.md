@@ -2,7 +2,7 @@
 
 A bakery-themed, single-player, Doom-style shooter for the browser, built with [Babylon.js](https://www.babylonjs.com/) and [Vite](https://vite.dev/). See [PLAN.md](PLAN.md) for the roadmap and [CLAUDE.md](CLAUDE.md) for how work is done, one step at a time.
 
-Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3) and World 2 is The Walk-in Freezer (levels 4–6). Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level. At each level start you pick any **2 guns** you own to carry (the pistol is just one of the options), and you keep them for the whole level, deaths included.
+Each level hides a secret recipe. Grab it (every enemy wakes up), then escape out the exit where you started. Levels come in **worlds**: World 1 is The Kitchen (levels 1–3), World 2 is The Walk-in Freezer (levels 4–6) and World 3 is Santa's Bakery (level 7 so far; more come with Step 25). Beat a world to unlock the next one (the **World Cleared!** screen), and use **Worlds** on the start screen to play any unlocked world from the level you're on there. Coins, guns and upgrades come with you. Spend your coins in the **Shop** (guns, upgrades, armor) when you die or beat a level. At each level start you pick any **2 guns** you own to carry (the pistol is just one of the options), and you keep them for the whole level, deaths included.
 
 Each world ends with a boss guarding the recipe on a high platform. The fight starts when you step onto the platform, and dying resets it:
 - **The Burnt Loaf** (World 1) rolls pins at you, slams the ground to send out shockwaves you jump over, and calls Moldy Dough.
@@ -50,7 +50,7 @@ Both get faster and angrier at half health.
 - Rebind keys (including the wheel) and change mouse sensitivity under **Settings** on the start screen. Settings, coins, purchases and level progress (which worlds are unlocked and your level in each) are saved in the browser. **Reset Progress** in Settings wipes everything except your controls, and locks the worlds again. **Restart this world** on the start screen goes back to the first level of the world you're in.
 
 ## Making levels
-Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), and levels 4–6 are the walk-in freezer (World 2). Each character is a 2 m × 2 m cell, and every file starts with a legend:
+Levels are text maps in `src/levels/` (`level1.txt` to `level7.txt`). You're the size of a bread roll: levels 1–3 are three parts of one giant kitchen (World 1), levels 4–6 are the walk-in freezer (World 2), and level 7 is Santa's Bakery (World 3). Each character is a 2 m × 2 m cell, and every file starts with a legend:
 
 | Symbol | Meaning | Symbol | Meaning |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ Levels are text maps in `src/levels/` (`level1.txt` to `level6.txt`). You're the
 | `1`–`9` | secret wall: looks exactly like the wall around it. The same digit is one secret. Placed like `D`; opens by walking into it, two shots (the first shows a crack) or a Cherry Bomb | | |
 | `V` | frost vent: puffs freezing air on a timer (a thin wisp of mist first); anyone in the puff slows to 30% for 1.5 s | `I` | icicle: hangs from the ceiling; when you come within 3 m it shakes and its shadow shows on the floor, then it drops (25 damage to anyone under it) and grows back after 10 s |
 
-**Theme.** A map can have a `theme: freezer` line under the par line for the freezer look: frosty steel shelving, pale blue tiles and a cold light. Without it a level uses the kitchen look. The theme colors are in the `themes` section of `src/config.js`, and the worlds (names and their levels) in its `worlds` section.
+**Theme.** A map can have a `theme: freezer` line under the par line for the freezer look: frosty steel shelving, pale blue tiles and a cold light. `theme: christmas` is Santa's Bakery: gingerbread cabinets with icing trim, red-and-white tiles, snowy tops and a night sky, plus looks-only props (presents, candy canes, little trees with lights, stockings) along the walls (`src/levels/decorations.js`): no colliders, never on a thing, never next to a door, ladder, ramp, stairs, toaster pad, secret wall or hazard, and never within 2 cells of the start, exit or recipe. Without a theme line a level uses the kitchen look. An old save that beat the last world before a new one was added opens the new one. The theme colors are in the `themes` section of `src/config.js`, and the worlds (names and their levels) in its `worlds` section.
 
 **Par time.** Every map needs a `par:` line above the grid, like `par: 120, bonus 10`: beat that many seconds and you get that many bonus coins. The clock only runs while you're playing (not on the death screen, in the shop, on the gun pick or paused), and it keeps going across deaths. The HUD shows your time and the par time; the Level Complete screen shows both and the bonus.
 

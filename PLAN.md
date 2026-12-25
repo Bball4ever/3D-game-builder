@@ -105,6 +105,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 22 part 2: in Models, all 12 guns are bakery toy blasters (each within 10% of its simple size) held in red-and-white oven mitts, the smack swings a real rolling pin, and every pickup, key and the recipe card (now on a stand with a whisk and spoon) has a model that keeps its glow and spin; only carried guns are built, pickups are instanced, and switching looks keeps everything where it was.
 - Step 22 part 3: in Models, the kitchen gets textures drawn in code (tile, wood, steel, speckle, frost; 128 px, once per theme, lined up across pieces so secret walls still blend in), rounded counters, trim, shelf brackets, round ladders, door rails and hazard details (stove knobs, oven window frames, fridge seams, mixer bowls above the blades, toaster rims and levers, cooker lid clamps); a Shadows setting (off to start, Models only) has enemies, the boss and pickups cast shadows from one small shadow map that follows you; colliders and the map don't change, the kitchen's look changes on the next level, and the Level Builder's 3D view shows Models with no shadows.
 - Step 23: a Sandbox (test kitchen) from the Main Menu to spawn any enemy or boss, pick any guns and refill; a number editor with saved edit sets (no coins while one is on); a Gun Workshop (12 custom guns on any base, in custom levels with `gun:` lines); and an Enemy Workshop (24 custom enemies on any base with their own name, color, size and numbers, placed with the symbols `@ % & + ? ^ ~ !` and `enemy X:` lines). Custom guns and enemies never pay coins.
+- Step 25 part 1: World 3, Santa's Bakery, after World 2 (old saves that beat World 2 open it), with a `christmas` theme (gingerbread cabinets, red-and-white tiles, a night sky) and looks-only props along the walls, and Level 7 "The Gingerbread Street"; the You Win screen moved to World 3's end.
 
 ## Steps
 
@@ -378,20 +379,28 @@ Rules for all parts:
 - I can edit every number for guns, enemies, hazards and doors, including damage, speed, health, awareness (how close I have to be before an enemy notices me), how close I have to be before a door opens, and hazard damage and timing. Edits only apply in Sandbox and custom levels, never in the main game or the shop. I can save sets of edits, and there's a Reset to defaults button.
 - Ask me for any details first, with options.
 
-### Step 24: Holiday skins
+### Step 24: Holiday skins (skipped for now: you asked for an all-new Christmas world instead)
 - A skin system so guns, enemies, bosses, hazards and props can have different looks without changing how they play.
 - Make Christmas and New Year's skins for all of them.
 - Ask me whether skins can also be bought in the shop or used outside the holiday worlds, with options.
 
-### Step 25: Christmas world
-- A Christmas themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern as World 2: new hazards that fit the theme, and a bit harder than World 2. It's the world after World 2, so beating World 2 unlocks it.
-- Everything in it wears the Christmas skins.
+### Step 25: Christmas world, "Santa's Bakery"
+World 3, unlocked by beating World 2. Everything in it is new: no skins. It comes in 9 parts (PRs), in order.
+- **25-1 World and theme:** World 3 in the world select, the unlock (old saves that beat World 2 open it), a `christmas` theme (night sky, red-and-white tiles, gingerbread cabinets, snowy tops) with presents, candy canes and little trees as looks-only props, and Level 7 "The Gingerbread Street" from existing pieces.
+- **25-2 Snow drifts and conveyor belts:** snow `_` slows to 60% (the strongest slow wins, for you and enemies); belts `<` `>` `{` `}` push 3 m/s with no speed carried off, and the checker keeps them away from drops, ledges and other hazards.
+- **25-3 Cocoa spouts `|`:** a 1 s bubbling warning and ring, then a 2 m scalding column for 25 damage; staggered timers.
+- **25-4 Gingerbread Runner `A` and Snowdough Thrower `Z`.**
+- **25-5 Candy Cane Twirler `Y` (with a safe hook pull) and Present Mimic `M`.**
+- **25-6 Snowball Cannon and Peppermint Disc Launcher; 25-7 Christmas Cracker Popper** (in the shop once World 3 is unlocked).
+- **25-8 Boss: the Flaming Figgy Pudding `F`** (2,400 health, 60 coins) in Level 9 "Santa's Oven Room", with a flame ring, plum bombs and a rolling charge, each with a clear warning, and a faster phase 2.
+- **25-9 Balance:** Level 8 "The Cookie Factory" and Level 9 finished, par times, secrets, keys, bot runs; marks Step 25 (done).
+- Every new enemy, gun, hazard and boss is added to the Sandbox and workshops. Reset Progress locks World 3 again.
 
 ### Step 26: New Year's world
-- A New Year's themed world with 3 levels and its own boss. Ask me for ideas first, with options.
-- Same pattern: new hazards that fit the theme, and a bit harder than the Christmas world. Beating the Christmas world unlocks it.
-- Everything in it wears the New Year's skins.
+World 4, unlocked by beating World 3. Made the same way as Step 25: all new, no skins.
+- A New Year's theme and 3 levels, a bit harder than World 3.
+- New hazards, enemies, guns and a boss that fit the theme, each with a clear warning.
+- Split into PRs like Step 25. The plan is written and reviewed when Step 25 is done.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.
