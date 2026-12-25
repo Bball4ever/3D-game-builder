@@ -7,7 +7,6 @@ import level3 from './level3.txt?raw';
 import level4 from './level4.txt?raw';
 import level5 from './level5.txt?raw';
 import level6 from './level6.txt?raw';
-import level7 from './level7.txt?raw';
 import sandbox from './sandbox.txt?raw';
 import { checkLevel, parseLevel } from './parseLevel.js';
 import { CONFIG, NAV_OPTIONS, PARSE_OPTIONS } from '../config.js';
@@ -19,7 +18,6 @@ const SOURCES = [
   ['level4.txt', level4],
   ['level5.txt', level5],
   ['level6.txt', level6],
-  ['level7.txt', level7],
 ];
 
 export const LEVELS = SOURCES.map(([file, text]) => parseLevel(text, file, PARSE_OPTIONS));
