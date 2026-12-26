@@ -20,6 +20,8 @@ function defaults() {
     graphics: 'models', // 'models' (built-in-code models) or 'simple' (plain shapes)
     showFps: false,
     shadows: false, // shadows from the main light (only with Graphics on Models)
+    // Step 30: sound. Volumes 0-1. (Music has its own volume later: room is left for it.)
+    sound: { master: 0.8, effects: 0.8, muted: false },
   };
 }
 
@@ -49,6 +51,7 @@ function load() {
       if (typeof saved.showStats === 'boolean') state.showStats = saved.showStats;
       if (GRAPHICS_MODES.includes(saved.graphics)) state.graphics = saved.graphics;
       if (typeof saved.showFps === 'boolean') state.showFps = saved.showFps;
+      if (saved.sound && typeof saved.sound === 'object') state.sound = cleanSound(saved.sound, state.sound);
       if (typeof saved.shadows === 'boolean') state.shadows = saved.shadows;
     }
   } catch {
@@ -123,6 +126,24 @@ export function getGraphics() {
 export function setGraphics(mode) {
   if (!GRAPHICS_MODES.includes(mode) || mode === state.graphics) return;
   state.graphics = mode;
+  save();
+}
+
+// (Function declarations: load() runs before this part of the file.)
+function vol(v, d) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d;
+}
+function cleanSound(v, d) {
+  return { master: vol(v.master, d.master), effects: vol(v.effects, d.effects), muted: typeof v.muted === 'boolean' ? v.muted : d.muted };
+}
+
+/** Sound: { master, effects (0-1), muted }. */
+export function getSound() {
+  return { ...state.sound };
+}
+
+export function setSound(changes) {
+  state.sound = cleanSound({ ...state.sound, ...changes }, state.sound);
   save();
 }
 

@@ -559,8 +559,10 @@ export function createGuns(scene, camera) {
   }
 
   /** Reload done: fill the magazine from the reserve. */
+  let reloads = 0; // how many reloads have finished (the game plays a click for each new one)
   function finishReload(gun) {
     gun.reloadLeft = 0;
+    reloads++;
     const want = gun.stats.mag - gun.mag;
     const take = gun.reserve === null ? want : Math.min(want, gun.reserve);
     gun.mag += take;
@@ -749,6 +751,10 @@ export function createGuns(scene, camera) {
         returns: !!gun.stats.returns,
         slot: activeIndex,
       };
+    },
+    /** How many reloads have finished so far. */
+    get reloads() {
+      return reloads;
     },
     get carried() {
       return carried;

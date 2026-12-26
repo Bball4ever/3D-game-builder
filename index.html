@@ -294,6 +294,20 @@
           <input id="shadows" type="checkbox" />
           <span>Shadows: enemies, the boss and pickups cast shadows (Models only; can slow a Chromebook)</span>
         </label>
+        <label class="slider">
+          <span>Master volume</span>
+          <input id="soundMaster" type="range" min="0" max="100" step="5" />
+          <output id="soundMasterValue"></output>
+        </label>
+        <label class="slider">
+          <span>Effects volume</span>
+          <input id="soundEffects" type="range" min="0" max="100" step="5" />
+          <output id="soundEffectsValue"></output>
+        </label>
+        <label class="check">
+          <input id="soundMute" type="checkbox" />
+          <span>Mute all sound</span>
+        </label>
         <p class="hint">Esc is used by the browser to release the mouse, so it can't be rebound.</p>
         <div class="row">
           <button id="resetBtn">Reset to defaults</button>
