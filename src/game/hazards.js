@@ -25,7 +25,8 @@ const HZ = CONFIG.hazards;
  * calls blastCookers so cookers chain), burst(point) (cooker effects),
  * shatter(point) (icicle effects).
  */
-export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = () => {} }) {
+export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = () => {}, onSound = () => {} }) {
+  // (Step 30: onSound(name, pos) plays a hazard's warning or hit sound from where it is.)
   let built = null;
   let colliders = [];
   let time = 0;
@@ -42,6 +43,9 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
   /** Back to the start of a life: cookers back, timers and cold cleared. */
   function reset() {
     time = 0;
+    // (Flare counts start over, so the warning sounds start over too.)
+    for (const b of built?.burners ?? []) b.warnedId = undefined;
+    for (const v of built?.vents ?? []) v.hissed = false;
     heatTimer = 0;
     you.burnKeys.clear();
     you.mixerCooldown = 0;
@@ -80,6 +84,10 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     built.burners.forEach((b, i) => {
       const s = burnerState(b);
       b.glow.setEnabled(s.warning && Math.floor(time * 10) % 2 === 0); // flickering warning
+      if (s.warning && b.warnedId !== s.id) {
+        b.warnedId = s.id; // (once per flare, when its glow starts)
+        onSound('warn_burner', b.pos);
+      }
       b.flame.setEnabled(s.flaring);
       if (s.flaring) b.flame.scaling.y = B.flameHeight * (0.85 + 0.15 * Math.sin(time * 40 + i));
       if (!s.flaring) return;
@@ -87,6 +95,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
       if (onBurner(b, p, player.half) && !you.burnKeys.has(key)) {
         you.burnKeys.add(key);
         hurtPlayer(B.damage, b.pos);
+        onSound('burn', b.pos);
       }
       for (const e of [...enemies.list]) {
         e.burnKeys ??= new Set();
@@ -124,7 +133,10 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     if (heatTimer < O.tick || !built.ovens.length) return;
     heatTimer -= O.tick;
     const h = heatAt(player.state.position);
-    if (h.rate > 0) hurtPlayer(h.rate * O.tick, h.from);
+    if (h.rate > 0) {
+      hurtPlayer(h.rate * O.tick, h.from);
+      onSound('sizzle', player.state.position); // (a quiet sizzle each heat tick)
+    }
     for (const e of [...enemies.list]) {
       const eh = heatAt(e.pos);
       if (eh.rate > 0) hurtEnemy(e, eh.rate * O.tick);
@@ -181,6 +193,8 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
       if (s.puffing) v.setPuff(0.6 + 0.4 * Math.sin(Math.min(1, s.k * 4) * Math.PI * 0.5), false);
       else if (s.warning) v.setPuff(Math.floor(time * 12) % 2 ? 1 : 0.6, true); // a flickering hiss of mist
       else v.setPuff(0);
+      if (s.warning && !v.hissed) onSound('warn_vent', v.pos);
+      v.hissed = s.warning; // (one hiss when each warning starts)
       if (!s.puffing) continue;
       if (inPuff(v, player.state.position, player.half)) you.ventTime = V.slowTime;
       for (const e of enemies.list) if (inPuff(v, e.pos, e.half)) e.ventTime = V.slowTime;
@@ -210,6 +224,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
     const low = ic.pos[1] - 0.3;
     const high = ic.y + IC.length / 2;
     if (underIcicle(ic, player.state.position, player.half, low, high)) hurtPlayer(IC.damage, [ic.pos[0], high, ic.pos[2]]);
+    onSound('icicleBreak', tip);
     for (const e of [...enemies.list]) if (underIcicle(ic, e.pos, e.half, low, high)) hurtEnemy(e, IC.damage);
     shatter(tip);
     ic.state = 'gone';
@@ -226,6 +241,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
         const near = Math.hypot(p[0] - ic.pos[0], p[2] - ic.pos[2]) < IC.trigger && player.feetY < ic.top && player.feetY > ic.pos[1] - 2;
         if (near) {
           ic.state = 'shake';
+          onSound('warn_icicle', ic.pos);
           ic.timer = IC.shake;
           ic.shadow.setEnabled(true);
         }
@@ -287,6 +303,7 @@ export function createHazards({ hurtPlayer, hurtEnemy, blast, burst, shatter = (
         you.mixerCooldown = MX.hitCooldown;
         player.knock(push[0] * MX.knockback, MX.knockUp, push[1] * MX.knockback);
         hurtPlayer(MX.damage, m.pos);
+        onSound('mixerHit', m.pos);
       }
       for (const e of [...enemies.list]) {
         e.mixerCooldown = Math.max(0, (e.mixerCooldown ?? 0) - dt / built.mixers.length);

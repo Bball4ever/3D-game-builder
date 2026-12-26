@@ -56,9 +56,12 @@ export function createDoors() {
    * (set by tick, at most once every CONFIG.keys.lockedNote seconds per door).
    */
   let lockedNear = null;
+  /** Where doors started opening this tick (Step 30: their sound). */
+  const opened = [];
 
   function tick(dt, player, enemies, hasKey = () => true) {
     let changed = false;
+    opened.length = 0;
     time += dt;
     lockedNear = null;
     const p = player.state.position;
@@ -76,6 +79,7 @@ export function createDoors() {
       for (let i = 0; !blocked && i < enemies.length; i++) blocked = overlaps(enemies[i].pos, enemies[i].half, d);
       const want = near || s.away < closeDelay || (blocked && d.amount > 0);
       if (want !== s.want) {
+        if (want) opened.push([d.pos[0], d.floor + 1, d.pos[2]]);
         s.want = want;
         d.setPassable(want);
         changed = true;
@@ -97,6 +101,10 @@ export function createDoors() {
     },
     get lockedNear() {
       return lockedNear;
+    },
+    /** Doors that started opening on the last tick: [x, y, z] each. */
+    get opened() {
+      return opened;
     },
     get timing() {
       return { openDistance, closeDelay };

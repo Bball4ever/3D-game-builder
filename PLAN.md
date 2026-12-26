@@ -110,6 +110,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 27: the audit's first fixes. Holiday skin leftovers removed; Cancel on the leave box goes back to where you came from and Resume never locks into a finished screen (no more freeze after dying); Restart this world asks first; the Builder's Help box sits above the layer buttons; the You Win screen has a Shop button; the Fruitcake shows all 10 fruits; coin wording fixed; old bench results deleted.
 - Step 28: fair hits. A bite, slam or swing needs you close to the enemy's height (your head no more than 0.5 m below its feet) with nothing solid in between, so enemies can't hit you from a counter edge or through a floating shelf; out of reach below you, they come down by their path instead of waiting at the edge.
 - Step 29: gun switching. The wheel switches once per swipe (a swipe ends after 0.2 s with no scrolling), so a touchpad's tiny scrolls don't flip guns wildly; each gun has its own wait between shots, so a Mortar shot no longer locks the Pistol, and swapping never makes a gun fire faster than it does alone (switching still takes 0.25 s).
+- Step 30: sound effects, all made in code with Web Audio (no files): every gun its own sound, hits and center hits, the smack, reloads, enemy hurt and deaths, every enemy, boss and hazard attack warning (panned left or right toward it), blasts, pickups, coins, keys, doors, checkpoints, the exit, jump, landing, dash, footsteps, getting hurt, a low-health heartbeat and menu clicks. Each sound is made once and reused, with at most 16 playing (warnings win over gunfire); Settings get Master, Effects and Mute (saved, with room for music).
 
 ## Steps
 
@@ -404,7 +405,7 @@ Rules for all parts:
 - Each gun has its own wait between shots, so after a Mortar shot I can switch and fire my other gun after a short switch time, also in the config.
 - Switching back and forth can never fire faster than either gun on its own. Test both of these.
 
-### Step 30: Sound effects (audit D: ADD 1)
+### Step 30: Sound effects (audit D: ADD 1) (done)
 - All sound is made in code with the browser's Web Audio, no sound files, the same as the no outside stuff rule for models.
 - Sounds for every gun's shot (each gun sounds different), hits and center hits, the smack, reload done, enemy hits and deaths, every enemy and boss attack warning, Cherry Bombs and blasts, pickups, coins, keys, doors, checkpoints, jumping, the dash, footsteps, hazards like stoves and pressure cookers, getting hurt, low health and menu clicks.
 - Warnings come from where the enemy is, left or right, so attacks from behind me are fair.

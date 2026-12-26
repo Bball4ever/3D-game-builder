@@ -559,7 +559,10 @@ function makeTypes(scene) {
  *   onPuddle(point, cfg)                 an Ice Cream Scoop's scoop lands: a slippery puddle there
  *   onSplit(e)                           a Fortune Cookie splits: the game makes its shards
  */
-export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {} }) {
+export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKilled, onSummon = () => null, onKernels = () => {}, onIcing = () => {}, onPuddle = () => {}, onSplit = () => {}, onWarn = () => {} }) {
+  // Step 30: an attack warning starts (the sound for it pans toward the enemy).
+  const warn = (e, kind) => onWarn(kind, e.pos, e);
+  const TELL = CONFIG.looks.biteTell; // (the bite and spit tells start this long before the hit)
   const types = makeTypes(scene);
   const list = [];
   let colliders = [];
@@ -853,6 +856,8 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       hitFlash: 0,
       attackTimer: (cfg.attackWindup ?? 0) * (0.5 + Math.random()), // swarms don't all bite at once
       fireTimer: cfg.firstShotDelay ?? 0,
+      rattleWarned: false, // Step 30: a Sourdough Starter's rattle sound played for this dough
+      spitWarned: false, // Step 30: a Crumb Spitter's warning sound played for this spit
       strafeDir: Math.random() < 0.5 ? -1 : 1,
       strafeTimer: cfg.strafeSwitchTime ?? 0,
       // Yeast Bomb
@@ -948,6 +953,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       setFlash(e, true);
       if (e.health <= half) {
         e.cracking = 0;
+        warn(e, 'crack');
         e.warning = true;
       }
       return false;
@@ -1326,7 +1332,9 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     e.biting = c.dist <= cfg.attackRange && canReach;
     if (e.biting) {
+      const biteBefore = e.attackTimer;
       e.attackTimer -= c.dt;
+      if (biteBefore > TELL && e.attackTimer <= TELL) warn(e, 'bite'); // (its bite tell starts)
       if (e.attackTimer <= 0) {
         onMeleeHit(cfg.damage, center(e));
         e.attackTimer = cfg.attackCooldown;
@@ -1360,6 +1368,11 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     }
     // Spit only when it can see you.
     e.fireTimer -= dt;
+    // Its tell shows while it can see you in the last moment before a spit: warn once per spit.
+    if (e.canSee && e.fireTimer <= TELL && !e.spitWarned) {
+      e.spitWarned = true;
+      warn(e, 'spit');
+    }
     if (e.fireTimer <= 0) {
       if (e.canSee) {
         const origin = [e.pos[0] + nx * 0.6, e.pos[1] - e.half[1] + cfg.mouthHeight, e.pos[2] + nz * 0.6];
@@ -1373,6 +1386,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         const low = [origin[0], origin[1] - CONFIG.crumb.radius, origin[2]];
         if (raycast(origin, dir, colliders) > len && raycast(low, dir, colliders) > len - 0.5) {
           onSpit(origin, dir);
+          e.spitWarned = false;
           e.fireTimer = cfg.fireInterval;
           e.shotBlocked = false;
         } else {
@@ -1390,7 +1404,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     const { cfg } = e;
     if (e.fuse === null) {
       const close = c.dist <= cfg.fuseRange && Math.abs(c.p[1] - e.pos[1]) < 2.5 && e.canSee;
-      if (close) e.fuse = 0;
+      if (close) {
+        e.fuse = 0;
+        warn(e, 'fuse');
+      }
       else approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     }
     if (e.fuse === null) return;
@@ -1426,7 +1443,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (tooLow(e, c)) headDown(e, c); // (Step 28: below you, out of reach: the way down)
     else if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
-    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
+    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) {
+      e.windup = cfg.attackWindup;
+      warn(e, 'rear');
+    }
   }
 
   /** Fly toward `target`: straight when the way is clear, else along the walking path, staying high. */
@@ -1481,7 +1501,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (e.mode === 'hover') {
       fly(e, [p[0], Math.min(p[1] + cfg.hoverHeight, top), p[2]], spd, dt, top);
       const side = Math.hypot(p[0] - e.pos[0], p[2] - e.pos[2]);
-      if (e.diveCool <= 0 && e.canSee && side < cfg.diveRange && e.pos[1] - p[1] > 1.5) toMode('warn');
+      if (e.diveCool <= 0 && e.canSee && side < cfg.diveRange && e.pos[1] - p[1] > 1.5) {
+        toMode('warn');
+        warn(e, 'dive');
+      }
     } else if (e.mode === 'warn') {
       e.root.rotation.z = Math.sin(e.modeTime * 40) * 0.25; // wobble: here it comes
       if (e.modeTime >= cfg.diveWarning) {
@@ -1535,6 +1558,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
         e.lane.scaling.set(e.half[0] * 2, 1, Math.max(0.5, len));
         e.lane.setEnabled(true);
         toMode('coil');
+        warn(e, 'coil');
       } else if (c.dist < near && e.canSee) {
         walk(e, -c.nx, -c.nz, c.spd, c.dt, { noDrop: true }); // too close to get going: back off
       } else {
@@ -1602,7 +1626,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (tooLow(e, c)) headDown(e, c); // (Step 28: below you, out of reach: the way down)
     else if (c.dist > cfg.attackRange * 0.85) approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     else if (!canReach && !followPath(e, c.spd, c.dt) && stranded(e)) waitAround(e, c.nx, c.nz, c.spd, c.dt);
-    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) e.windup = cfg.attackWindup;
+    if (c.dist <= cfg.attackRange && canReach && e.cooldown <= 0) {
+      e.windup = cfg.attackWindup;
+      warn(e, 'shield');
+    }
   }
 
   /**
@@ -1629,11 +1656,16 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
     if (!canMake || c.dist > cfg.range) {
       // Waits with the warning still ahead: the next dough always rattles first.
       e.spawnTimer = Math.max(e.spawnTimer, cfg.rattleTime);
+      e.rattleWarned = false; // (and warns again when it does)
       return;
     }
     e.spawnTimer -= c.dt;
     if (e.spawnTimer <= cfg.rattleTime) {
       e.rattling = true; // (the Models look stretches during it too)
+      if (!e.rattleWarned) {
+        e.rattleWarned = true;
+        warn(e, 'rattle');
+      }
       e.lid.rotation.z = Math.sin(e.spawnTimer * 50) * 0.12;
       e.lid.position.y = cfg.size[1] * 0.86 + Math.abs(Math.sin(e.spawnTimer * 37)) * 0.08;
     }
@@ -1654,6 +1686,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       break;
     }
     e.spawnTimer = cfg.spawnInterval;
+    e.rattleWarned = false; // (the next dough rattles, and warns, again)
   }
 
   /** Popcorn Kernel: hop at you, then puff up (the warning) and pop into hot kernels. */
@@ -1663,7 +1696,10 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       e.bob += c.dt;
       e.hop.position.y = Math.abs(Math.sin(e.bob * 9)) * cfg.hopHeight;
       const close = c.dist <= cfg.popRange && Math.abs(c.p[1] - e.pos[1]) < 2.5 && e.canSee;
-      if (close) e.fuse = 0;
+      if (close) {
+        e.fuse = 0;
+        warn(e, 'fuse');
+      }
       else approach(e, c.p, c.nx, c.nz, c.spd, c.dt, c.feet);
     }
     if (e.fuse === null) return;
@@ -1756,6 +1792,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       // Lock the arc on where you are now.
       e.whipYaw = Math.atan2(c.nx, c.nz);
       e.windup = cfg.windup;
+      warn(e, 'swirl');
       e.warning = true;
       e.arcMark.position.set(e.pos[0], feetY + 0.05, e.pos[2]);
       e.arcMark.rotation.y = e.whipYaw;
@@ -1806,6 +1843,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       // The ring goes where you're standing now: keep moving and it misses.
       e.target = [c.p[0], c.feet, c.p[2]];
       e.windup = cfg.windup;
+      warn(e, 'scoop');
       e.warning = true;
       e.ring.position.set(e.target[0], e.target[1] + 0.06, e.target[2]);
       e.ring.scaling.set(cfg.splashRadius * 2, 1, cfg.splashRadius * 2);
@@ -1889,6 +1927,7 @@ export function createEnemies(scene, { onMeleeHit, onSlam, onSpit, onPop, onKill
       return;
     }
     e.hop = { from: [e.pos[0], e.pos[1] - e.half[1], e.pos[2]], to, t: 0 };
+    warn(e, 'hop');
     e.warning = true;
     e.ring.position.set(to[0], to[1] + 0.06, to[2]);
     e.ring.scaling.set(cfg.shockRadius * 2, 1, cfg.shockRadius * 2);

@@ -276,6 +276,7 @@ export function createBoss(scene, hooks) {
           boss.attack = { kind: k, time: 0, windup: kind.windups[k] };
           boss.lastSummon = k === 'summon';
           kind.startAttack?.(boss, boss.attack, player);
+          hooks.onWarn?.(k, boss.pos); // Step 30: the attack's warning sound, panned toward the boss
         } else boss.attackTimer = 0.3; // nothing to do from here: look again soon
       }
     }

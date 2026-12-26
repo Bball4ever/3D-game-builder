@@ -309,6 +309,12 @@ export const CONFIG = {
     fullVolumeDistance: 6, // m: sounds this close are full volume...
     halfVolumeDistance: 14, // ...then half volume this much farther...
     maxDistance: 45, // ...and silent past this
+    step: 0.38, // s between footsteps while walking...
+    stepFast: 0.3, // ...and when moving faster than stepFastSpeed (m/s)
+    stepFastSpeed: 7,
+    stepMinSpeed: 1.5, // m/s: slower than this makes no footsteps
+    landSpeed: 6, // m/s: landing from a fall faster than this makes a thump
+    hazardRange: 14, // m: hazard warnings (burners, vents, icicles) only sound this close
   },
 
   enemies: {
