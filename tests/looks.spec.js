@@ -2,8 +2,12 @@
 // enemy and boss models: built in code, fitting their hit boxes, with faces,
 // squash and stretch, hit flashes, and switching looks mid-level.
 import fs from 'node:fs';
-import { test, expect, freezeSim, setCustomLevels, openCustom, play } from './helpers.js';
+import { useModels, test, expect, freezeSim, setCustomLevels, openCustom, play } from './helpers.js';
+
 import { CONFIG } from '../src/config.js';
+
+// These test the Models look, so each starts in it (the game starts on Simple).
+test.beforeEach(async ({ game }) => useModels(game));
 
 const ARENA = fs.readFileSync(new URL('./maps/arena.txt', import.meta.url), 'utf8');
 const L = CONFIG.looks;
@@ -46,18 +50,18 @@ const H = `
 `;
 
 test('Graphics and Show FPS: saved, checked when loaded, reset with the rest, and the FPS number shows under the coins', async ({ game: p }) => {
-  // A bad saved value falls back to Models; Show FPS starts off.
+  // A bad saved value falls back to the default, Simple; Show FPS starts off.
   await p.evaluate(() => localStorage.setItem('3dgb.settings.v1', JSON.stringify({ graphics: 'fancy', showFps: 'yes' })));
   await p.reload();
   await p.waitForFunction(() => window.game?.update);
   await p.click('#settingsBtn');
-  await expect(p.locator('#graphicsMode')).toHaveValue('models');
+  await expect(p.locator('#graphicsMode')).toHaveValue('simple');
   await expect(p.locator('#showFps')).not.toBeChecked();
   // Saved when changed.
-  await p.selectOption('#graphicsMode', 'simple');
+  await p.selectOption('#graphicsMode', 'models');
   await p.check('#showFps');
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('3dgb.settings.v1')));
-  expect([saved.graphics, saved.showFps]).toEqual(['simple', true]);
+  expect([saved.graphics, saved.showFps]).toEqual(['models', true]);
   // The FPS number shows (from a timer) and hides again.
   await expect(p.locator('#fpsBox')).toBeVisible({ timeout: 3000 });
   expect(Number(await p.textContent('#fpsText'))).toBeGreaterThanOrEqual(0);
@@ -66,7 +70,7 @@ test('Graphics and Show FPS: saved, checked when loaded, reset with the rest, an
   // Reset puts both back.
   await p.check('#showFps');
   await p.click('#resetBtn');
-  await expect(p.locator('#graphicsMode')).toHaveValue('models');
+  await expect(p.locator('#graphicsMode')).toHaveValue('simple');
   await expect(p.locator('#showFps')).not.toBeChecked();
 });
 

@@ -1,6 +1,6 @@
 // Step 23 part 1b: the number editor and edit sets.
 import { readFileSync } from 'node:fs';
-import { test, expect, freezeSim, startSettled, setCustomLevels, openBuilder } from './helpers.js';
+import { useModels, test, expect, freezeSim, startSettled, setCustomLevels, openBuilder } from './helpers.js';
 import { CONFIG } from '../src/config.js';
 import { buildEntries, ruleFor, SIZE_CAP } from '../src/game/editLimits.js';
 
@@ -76,6 +76,7 @@ const EDITS = {
 };
 
 test('an active set shows in the Sandbox and custom levels, and a main level and the shop always use normal numbers', async ({ game: p }) => {
+  await useModels(p); // (it checks the Models look is scaled to match)
   await makeActive(p, EDITS);
   await p.click('#mainSandboxBtn');
   await startSettled(p);

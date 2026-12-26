@@ -8,7 +8,7 @@ import {
 } from './actions.js';
 
 const STORAGE_KEY = '3dgb.settings.v1';
-export const GRAPHICS_MODES = ['models', 'simple'];
+export const GRAPHICS_MODES = ['simple', 'models'];
 const listeners = new Set();
 
 function defaults() {
@@ -17,7 +17,10 @@ function defaults() {
     sensitivity: DEFAULT_SENSITIVITY,
     scopeMode: 'hold',
     showStats: false, // health bars and damage numbers
-    graphics: 'models', // 'models' (built-in-code models) or 'simple' (plain shapes)
+    graphics: 'simple', // 'simple' (plain shapes, the default) or 'models' (cartoon models built in code)
+    // Step 31: true once you pick Graphics yourself. Saves from before Step 31 wrote 'models' (the old
+    // default) whenever any setting changed, so a saved Graphics only counts when this is true.
+    graphicsPicked: false,
     showFps: false,
     shadows: false, // shadows from the main light (only with Graphics on Models)
     // Step 30: sound. Volumes 0-1. (Music has its own volume later: room is left for it.)
@@ -49,7 +52,10 @@ function load() {
       if (saved.sensitivity !== undefined) state.sensitivity = clampSensitivity(saved.sensitivity);
       if (SCOPE_MODES.includes(saved.scopeMode)) state.scopeMode = saved.scopeMode;
       if (typeof saved.showStats === 'boolean') state.showStats = saved.showStats;
-      if (GRAPHICS_MODES.includes(saved.graphics)) state.graphics = saved.graphics;
+      if (saved.graphicsPicked === true && GRAPHICS_MODES.includes(saved.graphics)) {
+        state.graphics = saved.graphics;
+        state.graphicsPicked = true;
+      }
       if (typeof saved.showFps === 'boolean') state.showFps = saved.showFps;
       if (saved.sound && typeof saved.sound === 'object') state.sound = cleanSound(saved.sound, state.sound);
       if (typeof saved.shadows === 'boolean') state.shadows = saved.shadows;
@@ -118,7 +124,7 @@ export function setShowStats(on) {
   save();
 }
 
-/** Graphics: 'models' (enemies built from many shapes, with faces and motion) or 'simple'. */
+/** Graphics: 'simple' (plain shapes, the default) or 'models' (enemies built from many shapes, with faces and motion). */
 export function getGraphics() {
   return state.graphics;
 }
@@ -126,6 +132,7 @@ export function getGraphics() {
 export function setGraphics(mode) {
   if (!GRAPHICS_MODES.includes(mode) || mode === state.graphics) return;
   state.graphics = mode;
+  state.graphicsPicked = true;
   save();
 }
 

@@ -89,7 +89,7 @@ async function saveEnemies(p, enemies, graphics = 'simple') {
   await p.evaluate(
     ([enemies, graphics]) => {
       localStorage.setItem('doughm.workshop.v1', JSON.stringify({ sets: [], active: null, enemies }));
-      localStorage.setItem('3dgb.settings.v1', JSON.stringify({ graphics }));
+      localStorage.setItem('3dgb.settings.v1', JSON.stringify({ graphics, graphicsPicked: true }));
     },
     [enemies, graphics],
   );
