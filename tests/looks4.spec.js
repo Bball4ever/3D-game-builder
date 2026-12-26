@@ -1,6 +1,9 @@
 // Step 22 part 3b: hazard models and shadows.
 import { readFileSync } from 'node:fs';
-import { test, expect, play, freezeSim, setCustomLevels, openBuilder } from './helpers.js';
+import { useModels, test, expect, play, freezeSim, setCustomLevels, openBuilder } from './helpers.js';
+
+// These test the Models look, so each starts in it (the game starts on Simple).
+test.beforeEach(async ({ game }) => useModels(game));
 
 const setLook = (p, v) =>
   p.evaluate((v) => {

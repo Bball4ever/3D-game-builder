@@ -32,6 +32,17 @@ export const test = base.extend({
   },
 });
 
+/**
+ * Start in Graphics: Models (the game starts on Simple since Step 31) by saving it and reloading,
+ * for tests of the models, textures and shadows.
+ */
+export async function useModels(p) {
+  await p.evaluate(() => localStorage.setItem('3dgb.settings.v1', JSON.stringify({ graphics: 'models', graphicsPicked: true })));
+  await p.reload();
+  await p.waitForFunction(() => window.game?.update);
+  await p.waitForTimeout(500); // (the same settle time as the fixture)
+}
+
 /** Press Play. Headless mouse-lock sends fake mouse moves, so mouse look is turned off. */
 export async function play(p) {
   await p.click('#playBtn');

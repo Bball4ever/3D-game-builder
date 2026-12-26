@@ -1,5 +1,8 @@
 // Step 22 part 2a: the guns, oven mitts and rolling pin in the Models look.
-import { test, expect, play, freezeSim } from './helpers.js';
+import { useModels, test, expect, play, freezeSim } from './helpers.js';
+
+// These test the Models look, so each starts in it (the game starts on Simple).
+test.beforeEach(async ({ game }) => useModels(game));
 
 const IDS = ['pistol', 'shotgun', 'whisk', 'baguette', 'frosting', 'sniper', 'cutter', 'mortar', 'zapper', 'chili', 'croissant', 'gumdrop'];
 const TWO = ['shotgun', 'baguette', 'sniper', 'mortar', 'zapper', 'gumdrop'];

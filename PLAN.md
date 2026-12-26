@@ -111,6 +111,7 @@ WASD to move, mouse to look, Space to jump, left click to shoot, 1 for the pisto
 - Step 28: fair hits. A bite, slam or swing needs you close to the enemy's height (your head no more than 0.5 m below its feet) with nothing solid in between, so enemies can't hit you from a counter edge or through a floating shelf; out of reach below you, they come down by their path instead of waiting at the edge.
 - Step 29: gun switching. The wheel switches once per swipe (a swipe ends after 0.2 s with no scrolling), so a touchpad's tiny scrolls don't flip guns wildly; each gun has its own wait between shots, so a Mortar shot no longer locks the Pistol, and swapping never makes a gun fire faster than it does alone (switching still takes 0.25 s).
 - Step 30: sound effects, all made in code with Web Audio (no files): every gun its own sound, hits and center hits, the smack, reloads, enemy hurt and deaths, every enemy, boss and hazard attack warning (panned left or right toward it), blasts, pickups, coins, keys, doors, checkpoints, the exit, jump, landing, dash, footsteps, getting hurt, a low-health heartbeat and menu clicks. Each sound is made once and reused, with at most 16 playing (warnings win over gunfire); Settings get Master, Effects and Mute (saved, with room for music).
+- Step 31: the game starts on Graphics: Simple (plain shapes); Models (faces, gun and pickup models, the textured kitchen) and Shadows stay in Settings. Old saves move to Simple once, a choice picked since is kept, and Reset to defaults gives Simple.
 
 ## Steps
 
@@ -413,6 +414,10 @@ Rules for all parts:
 - Browsers block sound until the first click, so start the sound on my first click.
 - Keep it Chromebook friendly: make each sound once and reuse it, and cap how many play at once.
 - Tests: the right events play their sounds, volume and mute save, and the cap works. The try this checklist has me listen to everything.
+### Step 31: Start on plain shapes (done)
+- The game starts on Graphics: Simple (plain shapes). The cartoon models, textures and the rest stay in Settings under Graphics: Models, and Shadows still needs Models.
+- A Graphics choice you pick is kept. Saves from before this step stored Models even if you never picked it (any settings change saved the old default), so they start on Simple once; their other settings stay. Reset to defaults goes back to Simple.
+- Tests: a first visit starts on Simple, Settings lists Simple first, and switching to Models still works.
 
 ## Later ideas
 Nothing yet. New ideas go here until they're scheduled as steps.
