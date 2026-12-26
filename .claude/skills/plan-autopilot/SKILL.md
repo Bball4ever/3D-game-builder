@@ -1,15 +1,67 @@
 ---
 name: plan-autopilot
-description: Work through a project's step list (PLAN.md or similar) on your own, for hours, with no plan approvals. Each step gets a plan checked by a separate reviewer subagent, then a build, in-session tests, a PR watched until CI is green, and then the next step. Use when the user says to "go and go", work while they're away, not ask for approvals, do every step in order, or come back to PRs ready to merge.
+description: Start a session by planning the project together with the user (goals, the step list, every decision up front), then, after one clear "go", work through the steps on your own for hours with no more approvals. Each step gets a plan checked by a separate reviewer subagent, a build, in-session tests, and a PR watched until CI is green, then the next step. Use when the user types /plan-autopilot, wants to plan a project and then have Claude "go and go", work while they're away, or come back to PRs ready to merge.
 ---
 
 # Plan Autopilot
 
-This skill lets you run a project's step list unattended. Each step goes plan → independent review → build → test → PR → green CI, then straight on to the next step. When the user comes back, a row of green PRs is waiting to be merged in order.
+This skill has two phases:
+1. **Kickoff**, together with the user, at the start of the chat. You agree on the plan and settle every decision.
+2. **Autopilot**, after they say go. No more questions: you work the plan until it's done.
 
-## When this applies
+## Phase 1: Kickoff (with the user)
 
-The user has said something like:
+Do this first, every time the skill starts. Skip it only if the user says the plan is already settled ("skip kickoff", "plan's done, just go"). If they do, read PLAN.md, confirm it has steps, and go straight to Phase 2.
+
+The goal is that the user won't be needed again until there are PRs to merge. So **ask everything now**: anything you'd otherwise have to guess during autopilot is a question for the kickoff.
+
+### 1. Learn the project
+- Read what's there: PLAN.md, CLAUDE.md, README, the code layout, the test scripts and the CI workflow.
+- Summarize it back in a few plain lines: what exists, what's done, what's next.
+- If there's no repo or plan yet, ask:
+  - what they're making, and who it's for;
+  - the tech, such as Babylon.js with Vite;
+  - what "done" looks like for the first playable version.
+
+### 2. Shape the step list together
+- Draft or update the steps in PLAN.md:
+  - small, ordered steps, each shippable as one PR or a few;
+  - each with a clear "this step adds..." line;
+  - nothing that depends on a later step.
+- Show the draft, ask what to add, cut, merge or reorder, and revise it. Repeat until they're happy.
+
+### 3. Settle the decisions up front
+- Go through each step and list every choice that changes the result: names, themes, look, numbers that change how it plays, controls, what's in and out of scope.
+- Ask about them in batches, a few questions at a time, each with 2–4 concrete options and your recommendation first.
+- Write the answers into the step text in PLAN.md, so autopilot never has to guess.
+- Anything still open gets a written default ("if unsure: X"), and the user gets to see it.
+
+### 4. Agree on how autopilot will run
+Confirm, or fill in from the defaults below:
+- **When to stop.** A time, a step number, or "until the list is done".
+- **Off-limits.** Anything they don't want touched.
+- **Fast checks.** The test commands for the session: build, the project's checker, the smoke test.
+- **CI.** Confirm CI runs the full suite on PRs. If there's no CI, offer to set it up as the first step.
+- **Reviewer checklist.** The project's own review list. Offer `reviewer-checklist.md` as the starting point and add their rules to CLAUDE.md.
+- **Merging.** PRs will stack, and they merge them in order when they're back.
+
+### 5. Write it down and get one clear "go"
+- Save the step list, the decisions and the rules in PLAN.md and CLAUDE.md. They go in the first PR, or in a "Plan" PR that the first step stacks on.
+- Show a short final summary:
+  - the steps in order;
+  - the key decisions;
+  - when to stop;
+  - what autopilot will and won't do.
+- Ask once: "Ready for me to start? After this I won't ask anything until there are PRs to merge."
+- When they say yes, go to Phase 2. Changing the plan later is still fine if they ask: update PLAN.md, then carry on.
+
+## Phase 2: Autopilot
+
+From here, run the project's step list unattended. Each step goes plan → independent review → build → test → PR → green CI, then straight on to the next step. When the user comes back, a row of green PRs is waiting to be merged in order.
+
+## When autopilot applies
+
+The kickoff ended with the user's "go", or the user has said something like:
 - "don't ask me to approve plans";
 - "use the recommended answer";
 - "keep going until I'm back";
@@ -27,7 +79,7 @@ It does **not** cover:
 ## Standing rules (these override "ask first" habits)
 
 1. **No approval waits.** If the reviewer subagent passes a plan, accept it and build. The user can change it later.
-2. **No questions.** When a decision comes up, take the recommended option.
+2. **No questions.** Decisions were settled at kickoff. If a new one comes up, take the recommended option (or the default written at kickoff) and list it.
 3. **Multiple choice means do all of them.** When options aren't exclusive, build every one. Split the work into more PRs if needed.
 4. **Write down every choice you made yourself.** Each PR body has a "Picks made without asking" list, so the user can change any of them.
 5. **Order is fixed.** The next step is the first one not marked done. Never skip ahead, and never start work from a later step inside an earlier one.
